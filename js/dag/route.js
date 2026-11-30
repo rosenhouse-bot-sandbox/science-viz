@@ -55,7 +55,7 @@ export function routeOrtho(g, pos, boxes, o, only) {
         if (own >= 0 && own !== s && own !== t) continue;
         const len = Math.abs(xs[jx] - xs[ix]) + Math.abs(ys[jy] - ys[iy]);
         const used = nd === 0 ? usedH[v] : nd === 2 ? usedH[w] : nd === 1 ? usedV[v] : usedV[w];
-        let pen = inBox[w] >= 0 && inBox[w] !== Math.max(0, g.group[s]) && inBox[w] !== Math.max(0, g.group[t]) ? len * 1.5 : 0;   // a box the edge has no business in
+        let pen = inBox[w] >= 0 && inBox[w] !== g.group[s] && inBox[w] !== g.group[t] ? len * 1.5 : 0;   // a box the edge has no business in
         let taken = false;
         if (used) for (const f of used) if (g.edges[f][0] !== s && g.edges[f][1] !== t && !(strict < 2 && ((g.edges[f][1] === s && by(s, ix, iy, jx, jy)) || (g.edges[f][0] === t && by(t, ix, iy, jx, jy))))) { taken = true; pen += len * 2 + 25; }
         if (taken && strict) continue;

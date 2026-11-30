@@ -4,7 +4,7 @@
 //   - layered: once the chosen edges are turned, no cycle is left, and every edge runs forward
 //     through the layers (turned edges run backward)
 //   - a routed edge starts on its source's border and ends on its target's
-//   - with boxes, every node is inside its group's box and no two boxes overlap
+//   - with boxes, every node is inside its group's box and no other (a node with no group is in none), and no two boxes overlap
 //   - the same settings give the same layout twice (the search is seeded, not random)
 //   - the crossings the page counts are the crossings of the lines as drawn, counted here a second way, at every step
 //   - in the finished picture no edge runs through a node it does not join, and no two edges without
@@ -19,7 +19,7 @@
 //   node tests/dag/run.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { SAMPLES, parseTopology } from '../../js/dag/graphs.js';
+import { SAMPLES, parseTopology, makeGraph } from '../../js/dag/graphs.js';
 import { layered, breakCycles } from '../../js/dag/layered.js';
 import { gridSearch } from '../../js/dag/search.js';
 import * as common from '../../js/dag/common.js';
@@ -28,6 +28,9 @@ const { measure, flatten, straightCrossings } = common;
 
 const root = path.resolve(import.meta.dirname, '../..');
 const graphs = SAMPLES.map((s) => [s.id, s.graph || parseTopology(fs.readFileSync(path.join(root, 'dag', s.url), 'utf8'))]);
+// not on the page: a graph where some nodes have a group and some have none, which no sample is
+graphs.push(['loose', makeGraph(['In', 'A', 'B', 'C', 'Log', 'D', 'Out'], { A: 'p', B: 'p', C: 'q', D: 'q' },
+  [['In', 'A'], ['In', 'C'], ['A', 'B'], ['C', 'D'], ['B', 'Log'], ['D', 'Log'], ['Log', 'Out'], ['B', 'Out'], ['Out', 'In']])]);
 let fails = 0, runs = 0;
 const fail = (what) => { fails++; console.log('FAIL ' + what); };
 const base = { nodeW: 44, nodeH: 26, aspect: 1.4, gap: 22, dir: 'down', cyc: 'greedy', lay: 'longest', wmax: 4, sweeps: 6, lgap: 44, rt: 'ortho', grp: 'colour', seed: 1, tries: 2, flow: 3, cross: 5 };
@@ -210,15 +213,23 @@ function checks(tag, g, o, out) {
   if (!Number.isFinite(m.length)) fail(`${tag}: length is not a number`);
 }
 
-// every node inside its own group's box, and no two boxes overlapping
+// every node inside its own group's box and no other, and no two boxes overlapping
 function boxed(tag, g, o, snap) {
   const B = snap.boxes;
   if (B.length !== g.groups.length) return fail(`${tag}: ${B.length} boxes for ${g.groups.length} groups`);
-  snap.pos.forEach((p, v) => { const b = B.find((x) => x.k === g.group[v]); if (p[0] - o.nodeW / 2 < b.x - 0.01 || p[0] + o.nodeW / 2 > b.x + b.w + 0.01 || p[1] - o.nodeH / 2 < b.y - 0.01 || p[1] + o.nodeH / 2 > b.y + b.h + 0.01) fail(`${tag}: ${g.names[v]} is outside its box`); });
+  const inside = (p, b) => p[0] - o.nodeW / 2 >= b.x - 0.01 && p[0] + o.nodeW / 2 <= b.x + b.w + 0.01 && p[1] - o.nodeH / 2 >= b.y - 0.01 && p[1] + o.nodeH / 2 <= b.y + b.h + 0.01;
+  const meets = (p, b) => p[0] + o.nodeW / 2 > b.x && p[0] - o.nodeW / 2 < b.x + b.w && p[1] + o.nodeH / 2 > b.y && p[1] - o.nodeH / 2 < b.y + b.h;
+  snap.pos.forEach((p, v) => {
+    for (const b of B) {
+      if (b.k === g.group[v]) { if (!inside(p, b)) fail(`${tag}: ${g.names[v]} is outside its box`); }
+      else if (meets(p, b)) fail(`${tag}: ${g.names[v]} is in the box of ${g.groups[b.k]}`);
+    }
+  });
   for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) if (B[i].x < B[j].x + B[j].w && B[j].x < B[i].x + B[i].w && B[i].y < B[j].y + B[j].h && B[j].y < B[i].y + B[i].h) fail(`${tag}: two boxes overlap`);
 }
 
 for (const [id, g] of graphs) {
+  const units = common.unitsOf(g), U = units.unit;   // a box, or a node with no group by itself
   for (const cyc of ['greedy', 'dfs', 'file']) {
     const rev = breakCycles(g, cyc), deg = new Int32Array(g.n), out = Array.from({ length: g.n }, () => []);
     g.edges.forEach(([s, t], i) => { const [u, v] = rev[i] ? [t, s] : [s, t]; out[u].push(v); deg[v]++; });
@@ -236,11 +247,11 @@ for (const [id, g] of graphs) {
       // why each edge was turned
       {
         const T = r.facts.turned, mine = { cycle: 0, boxes: 0, file: 0 }, boxes = grp === 'box';
-        const boxEdges = boxes ? g.edges.filter(([s, t]) => g.group[s] !== g.group[t]).map(([s, t]) => [g.group[s], g.group[t]]) : [];
+        const boxEdges = boxes ? g.edges.filter(([s, t]) => U[s] !== U[t]).map(([s, t]) => [U[s], U[t]]) : [];
         g.edges.forEach(([s, t], e) => {
           if (!r.rev[e]) return;
           if (reaches(g.n, g.edges, t, s)) return mine.cycle++;
-          if (boxes && g.group[s] !== g.group[t]) { mine.boxes++; if (cyc !== 'file' && !reaches(g.groups.length, boxEdges, g.group[t], g.group[s])) fail(`${tag}: ${g.names[s]} to ${g.names[t]} is turned, and it is on no cycle of nodes or of boxes`); return; }
+          if (boxes && U[s] !== U[t]) { mine.boxes++; if (cyc !== 'file' && !reaches(units.count, boxEdges, U[t], U[s])) fail(`${tag}: ${g.names[s]} to ${g.names[t]} is turned, and it is on no cycle of nodes or of boxes`); return; }
           mine.file++;
           if (cyc !== 'file') fail(`${tag}: ${g.names[s]} to ${g.names[t]} is turned, and it is on no cycle`);
           else if (t > s) fail(`${tag}: ${g.names[s]} to ${g.names[t]} is turned by File order, and it does not point back in the file`);
@@ -249,7 +260,7 @@ for (const [id, g] of graphs) {
       }
       const pos = r.snaps[4].pos, ax = dir === 'down' ? 1 : 0;
       // forward through the layers: every edge without boxes, and with boxes the edges inside one box
-      g.edges.forEach(([s, t], e) => { if ((grp === 'colour' || g.group[s] === g.group[t]) && (pos[t][ax] - pos[s][ax]) * (r.rev[e] ? -1 : 1) <= 0) fail(`${tag}: edge ${g.names[s]} to ${g.names[t]} does not run forward`); });
+      g.edges.forEach(([s, t], e) => { if ((grp === 'colour' || U[s] === U[t]) && (pos[t][ax] - pos[s][ax]) * (r.rev[e] ? -1 : 1) <= 0) fail(`${tag}: edge ${g.names[s]} to ${g.names[t]} does not run forward`); });
       if (grp === 'box') boxed(tag, g, o, r.snaps[5]);
     }
   }
