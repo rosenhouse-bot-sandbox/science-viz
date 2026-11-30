@@ -1,12 +1,12 @@
 // Engine: the controller. Two numbers drive the page: the zoom (0 = car ... 4 = molecules) and the crank
 // angle of the cylinder we follow (0 to 720 degrees, one cycle). Time runs slower the further in the zoom is.
 // The picture is redrawn only when something changes.
-import * as M from './model.js?v=b5b7ec31';
-import { makeGroup, place, centre, tiles, copies, LAYERS, MAX_COPIES, MAX_ATOMS } from './mol.js?v=b5b7ec31';
-import { WORLD_FS, FULL_VS, BLIT_FS, BALL_VS, BALL_FS, DOT_VS, DOT_FS } from './shaders.js?v=b5b7ec31';
-import * as Flow from './flow.js?v=b5b7ec31';
-import { gamepad } from '../gamepad/gamepad.js?v=b5b7ec31';
-import { touchSliders } from '../touch/slider.js?v=b5b7ec31';
+import * as M from './model.js?v=48b5d866';
+import { makeGroup, place, centre, tiles, copies, LAYERS, MAX_COPIES, MAX_ATOMS, ATOM } from './mol.js?v=48b5d866';
+import { WORLD_FS, FULL_VS, BLIT_FS, BALL_VS, BALL_FS, DOT_VS, DOT_FS } from './shaders.js?v=48b5d866';
+import * as Flow from './flow.js?v=48b5d866';
+import { gamepad } from '../gamepad/gamepad.js?v=48b5d866';
+import { touchSliders } from '../touch/slider.js?v=48b5d866';
 
 const { clamp, smooth, mix, wrap } = M;
 const $ = (id) => document.getElementById(id);
@@ -126,9 +126,10 @@ const hash = (a, b, c, d) => { let h = (a * 374761393 + b * 668265263 + c * 2147
 const DOT_R = [85e3, 8.5e3, 850, 85, 8.5, 0.85];         // nm
 // A size of dot is drawn while it is between a few pixels and a fair part of the screen across; the next size takes over from it.
 const dotShow = (rpx, rmin) => smooth(rmin, rmin * 2.2, rpx) * (1 - smooth(28, 70, rpx));
-// The part of the picture the gas must fill, in nm from the spot looked at: the free part of the screen and a little under the panel's edge.
-function gasBox(pxPerNm, hNm) {
-  const cx = free.x + free.w / 2, cy = free.y + free.h / 2, pad = 48;
+// The part of the picture the gas must fill, in nm from the spot looked at: the free part of the screen and a little under the panel's edge,
+// or, for the dots, the whole screen, since the panel can be seen through and the gas goes on under it.
+function gasBox(pxPerNm, hNm, whole) {
+  const cx = free.x + free.w / 2, cy = free.y + free.h / 2, pad = whole ? Infinity : 48;
   return { x0: -Math.min(cx, free.w / 2 + pad) / pxPerNm, x1: Math.min(W - cx, free.w / 2 + pad) / pxPerNm, y0: -Math.min(H - cy, free.h / 2 + pad) / pxPerNm, y1: Math.min(cy, free.h / 2 + pad) / pxPerNm, dist: hNm / (2 * BALL_TAN) };
 }
 // How fully the molecules are drawn, 0 to 1. They come into view once their atoms are big enough to see, and never as
@@ -344,8 +345,9 @@ function draw() {
     const hNm = view.h * 1e9, pxPerNm = H / hNm, box = gasBox(pxPerNm, hNm);
     let mols = molShow(box, pxPerNm); if (mols > 0 && copies(tiles(box, M.groupEdge(st.phi))) > MAX_COPIES) mols = 0;
     molsDrawn = mols;
-    let n = gasDots(0, box, pxPerNm, mols);      // the dots first: the molecules are drawn over them
-    if (mols > 0) n = place(group, st.phi, tau, ballData, box, mols, n);
+    let n = gasDots(0, gasBox(pxPerNm, hNm, true), pxPerNm, mols);      // the dots first: the molecules are drawn over them
+    atomsAt = [n, n];
+    if (mols > 0) { n = place(group, st.phi, tau, ballData, box, mols, n); atomsAt[1] = n; }
     if (n) {
       gl.useProgram(balls.p); gl.bindVertexArray(ballVao); gl.bindBuffer(gl.ARRAY_BUFFER, ballBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, ballData, 0, n * 8);
       const dist = hNm / (2 * BALL_TAN);
@@ -407,6 +409,26 @@ for (const L of MOL_LABELS) {
   L.line = document.createElementNS(NS, 'line'); L.dot = document.createElementNS(NS, 'circle'); L.dot.setAttribute('r', 3); $('leaders').append(L.line, L.dot); L.line.style.display = L.dot.style.display = 'none';
 }
 let placed = [];
+// The atoms drawn this frame are ballData[atomsAt[0]] to ballData[atomsAt[1]]. A molecule's label points at the atom of that
+// molecule nearest the eye, and only where no other atom is drawn in front of that point. Its own atoms are those within its reach of its middle.
+let atomsAt = [0, 0];
+const REACH = new Map();
+for (const a of group.atoms) REACH.set(a.mR, Math.max(REACH.get(a.mR) || 0, Math.hypot(...a.offR) + ATOM[a.el].r));
+function seenAt(m, c, dist) {
+  const toPx = (x, y, z) => { const zc = z + dist; return [((x / (zc * BALL_TAN) * (H / W)) + view.cx + 1) / 2 * W, (1 - (y / (zc * BALL_TAN) + view.cy)) / 2 * H]; };
+  const reach = REACH.get(m) || 0.5, own = (j) => Math.hypot(ballData[j] - c[0], ballData[j + 1] - c[1], ballData[j + 2] - c[2]) < reach;
+  let front = -1;      // its own atom nearest the eye
+  for (let i = atomsAt[0]; i < atomsAt[1]; i++) { const j = i * 8; if (own(j) && (front < 0 || ballData[j + 2] < ballData[front + 2])) front = j; }
+  if (front < 0) return null;
+  const q = toPx(ballData[front], ballData[front + 1], ballData[front + 2]), zf = ballData[front + 2];
+  for (let i = atomsAt[0]; i < atomsAt[1]; i++) {
+    const j = i * 8, z = ballData[j + 2];
+    if (z >= zf || own(j) || z + dist <= 0) continue;
+    const p = toPx(ballData[j], ballData[j + 1], z), r = ballData[j + 3] / ((z + dist) * BALL_TAN) * H / 2;
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) < r) return null;      // another molecule's atom covers it
+  }
+  return q;
+}
 function putLabel(L, pt, op) {
   const on = !!pt && op > 0.02 && pt[0] > free.x + 8 && pt[0] < free.x + free.w - 8 && pt[1] > free.y + 8 && pt[1] < free.y + free.h - 8;
   const disp = on ? '' : 'none';
@@ -440,16 +462,15 @@ function labels() {
   for (const L of MOL_LABELS) {
     let pt = null;
     if (op > 0.02 && L.when(x, g)) {
-      let best = null, bd = 1e9;
-      const dist = hNm / (2 * BALL_TAN);      // the one in view that is nearest the middle and nearest the eye; the one already labeled is kept while it stays
+      const dist = hNm / (2 * BALL_TAN), near = [];      // the one in view that is nearest the middle and nearest the eye, and not covered; the one already labeled is kept while it stays
       for (const m of L.pick) {
         const c = centre(m, st.phi, tau, Lg), zc = c[2] + dist; if (Math.abs(c[2]) > hNm || zc <= 0) continue;
         const q = [((c[0] / (zc * BALL_TAN) * (H / W)) + view.cx + 1) / 2 * W, (1 - (c[1] / (zc * BALL_TAN) + view.cy)) / 2 * H];
         if (q[0] < free.x + 30 || q[0] > free.x + free.w - 30 || q[1] < free.y + 30 || q[1] > free.y + free.h - 30) continue;
-        const d = Math.hypot(q[0] - free.x - free.w / 2, q[1] - free.y - free.h / 2) / free.h + c[2] / hNm * 0.6 + (L.cur === m ? -0.25 : 0);
-        if (d < bd) { bd = d; best = q; L.next = m; }
+        near.push({ m, c, d: Math.hypot(q[0] - free.x - free.w / 2, q[1] - free.y - free.h / 2) / free.h + c[2] / hNm * 0.6 + (L.cur === m ? -0.25 : 0) });
       }
-      if (best) { L.cur = L.next; pt = best; }
+      near.sort((a, b) => a.d - b.d);
+      for (const k of near) { const q = seenAt(k.m, k.c, dist); if (q) { L.cur = k.m; pt = q; break; } }
     }
     putLabel(L, pt, op);
   }

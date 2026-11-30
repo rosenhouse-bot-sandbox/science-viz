@@ -153,7 +153,11 @@ for (let l = 400; l <= 700; l += 10) ok(M.wavelengthRGB(l).every((v) => v >= 0 &
   ok(through <= 2 + 2 * want / all * out, `after the date changes, a red leaf lets through no more dots at 495 to 575 nm than the model says (${through} of ${out}; the model gives ${(want / all * out).toFixed(1)})`);
   let early = 0; const L2 = makeSunlight(lane, () => 1, 22); for (let i = 0; i < 400; i++) L2.step(0.05, green);
   for (let t = 0; t < cross + 0.05; t += 0.05) L2.step(0.05, red, (b) => { if (b.l > 495 && b.l < 575) early++; });
-  ok(early > 0, 'just after the change, dots already past the leaf\'s layers still come out (the test sees the dots)'); }
+  ok(early > 0, 'just after the change, dots already past the leaf\'s layers still come out (the test sees the dots)');
+  // a dot taken in by chlorophyll or carotenoids in the loose cells flashes at a chloroplast there, not beside it
+  let loose = 0, beside = 0; const shifted = { tall: lane.tall, loose: lane.loose.map((c) => ({ ...c, x: c.x + 4, plast: c.plast.map((q) => [q[0] + 4, q[1], q[2]]) })) }, L3 = makeSunlight(shifted, () => 1, 23);   // loose cells moved aside, so that half the tall cells' chloroplasts have none below
+  for (let i = 0; i < 2000; i++) { L3.step(0.05, green); for (const b of L3.beams) if (b.dying > 0 && b.dying < 0.03 && b.kind !== 'anth' && b.end < DOT.loose) { loose++; let d = 1e9; for (const c of shifted.loose) for (const q of c.plast) d = Math.min(d, Math.abs(q[0] - b.x)); if (d > 1.6) beside++; } }
+  ok(loose > 20 && beside === 0, `a dot taken in at a loose cell's chloroplast flashes in line with it (${beside} of ${loose} more than 1.6 um to the side)`); }
 
 console.log(fails ? `${fails} failed` : `model: all checks passed (${T.leaves.length} leaves)`);
 process.exit(fails ? 1 : 0);
