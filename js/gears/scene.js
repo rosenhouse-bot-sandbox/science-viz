@@ -1,10 +1,10 @@
 // Gears on a cube and an octahedron: the 3D picture. The parts are the ones the brass toy is made of: a core block,
 // and on each face a washer, a toothed gear with a ball bearing fitted into it, and a flanged screw. Sizes come
 // from model.js; nothing here decides how the gears move.
-import { program, meshBuffers } from '../gl/gl.js?v=cbfbfc46';
-import { bodyPlanes, bodyFaces, parts, MM, screwTurn } from './model.js?v=cbfbfc46';
-import { grow, gearMesh, smallParts, faceWithHole, holeWalls } from './mesh.js?v=cbfbfc46';
-import { GLSL, withLit } from './look.js?v=cbfbfc46';
+import { program, meshBuffers } from '../gl/gl.js?v=6f7f5371';
+import { bodyPlanes, bodyFaces, parts, MM, screwTurn } from './model.js?v=6f7f5371';
+import { grow, gearMesh, smallParts, faceWithHole, holeWalls } from './mesh.js?v=6f7f5371';
+import { GLSL, withLit } from './look.js?v=6f7f5371';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aT;
@@ -81,6 +81,7 @@ void main(){
   vec3 c = base * (0.08 + 0.3 * dif) + base * env(r) * fr * mix(1., 0.8, rough);
   c += uHi * vec3(0.1, 0.08, 0.03);
   c = c / (1. + 0.22 * c);
+  c /= max(1., max(c.r, max(c.g, c.b)));   // a highlight too bright to show is drawn as bright as the screen allows in brass's own color: brass keeps its color in a highlight
   o = vec4(pow(c, vec3(0.92)), 1.);
 }`;
 

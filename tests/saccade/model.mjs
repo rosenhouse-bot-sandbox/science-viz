@@ -244,6 +244,10 @@ for (let h = -25; h <= 25; h += 5) for (let v = -15; v <= 15; v += 5) for (const
         const b = bodies[m.id], end = b.rings[ns - 1].C, p = musclePath(m, R, side, WRAP_R);
         if (Math.hypot(end[0] - b.I[0], end[1] - b.I[1], end[2] - b.I[2]) > 0.05) fail(`${m.name} does not end at its insertion at ${h}°, ${v}°`);
         if (b.L !== p.L) fail(`${m.name}'s length is not its path's length`);
+        // the middle line has no step: where it bends, it bends round a radius larger than the ring's reach toward the inside of the bend, so the rings do not fold over each other
+        for (let i = 1; i < ns; i++) { const a = b.rings[i - 1], c = b.rings[i], turn = Math.acos(Math.min(1, a.t[0] * c.t[0] + a.t[1] * c.t[1] + a.t[2] * c.t[2])), ds = c.s - a.s;
+          const k = [c.t[0] - a.t[0], c.t[1] - a.t[1], c.t[2] - a.t[2]], kl = Math.hypot(...k) || 1, dot /* the ring's reach toward the inside of the bend */ = (u, v) => Math.abs(u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / kl;
+          if (Math.hypot(a.hw * dot(a.w, k), a.hh * dot(a.b, k)) * turn > ds) { fail(`${m.name} turns ${(turn * 180 / Math.PI).toFixed(0)}° between two rings ${ds.toFixed(1)} mm apart (${a.s.toFixed(1)} mm along it) at ${h}°, ${v}°`); break; } }
         for (let i = 0; i < ns; i++) for (let j = 0; j < na; j++) { const q = P(b, i, j), rr = Math.hypot(...q); if (rr < EYE_R - 0.5) { fail(`${m.name}'s body goes ${(EYE_R - rr).toFixed(2)} mm into the eye at ${h}°, ${v}°`); i = ns; break; } }
       }
     }

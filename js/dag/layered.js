@@ -5,7 +5,7 @@
 // The work is done in two abstract directions: `a` runs along a layer and `c` runs across the
 // layers. For "down" a is x and c is y; for "right" they swap.
 
-import { inputGrid, along, bounds } from './common.js';
+import { inputGrid, along, bounds, unitsOf } from './common.js';
 import { routeOrtho } from './route.js';
 
 export const LAYERED_STAGES = ['input', 'cycles', 'layers', 'order', 'place', 'route'];
@@ -288,13 +288,13 @@ function layoutPiece(n, E, o, S) {
   const segs = Array.from({ length: Math.max(0, L - 1) }, () => []);
   chains.forEach((ch, e) => { for (let k = 0; k + 1 < ch.length; k++) segs[lay[ch[k]]].push({ e, k, a1: px[e][k], a2: px[e][k + 1], t: -1 }); });
   const tracks = segs.map(() => 0);
-  if (o.rt === 'ortho') {
-    // Each piece that moves sideways runs along a track in the gap. Of two pieces, the one whose
+  if (o.rt === 'ortho' || o.rt === 'curve') {
+    // Each piece that moves sideways runs along a track in the gap (a curve makes its sideways turn there). Of two pieces, the one whose
     // order gives fewer crossings goes nearer the layer above; pieces that do not overlap share a track.
     const inside = (x, s) => x > Math.min(s.a1, s.a2) + 0.25 && x < Math.max(s.a1, s.a2) - 0.25;
     const cost = (p, q) => (inside(q.a1, p) ? 1 : 0) + (inside(p.a2, q) ? 1 : 0);   // crossings if p is above q
     segs.forEach((list, l) => {
-      const sorted = list.filter((s) => Math.abs(s.a1 - s.a2) > 0.5);
+      const sorted = list.filter((s) => Math.abs(s.a1 - s.a2) > (o.rt === 'curve' ? S.layerGap / 2 : 0.5));   // a curve that moves less than half the gap is nearly a straight slant, and turns in the middle
       sorted.sort((p, q) => cost(p, q) - cost(q, p) || p.a1 - q.a1);
       // a piece goes above every piece that enters where it leaves; otherwise the order above stands
       const need = [], over = (p, q) => meets([p.e, p.k], [q.e, q.k]);
@@ -337,8 +337,9 @@ function layoutPiece(n, E, o, S) {
       } else {   // a chain of cubic curves: P, then (control, control, point) for each piece
         if (k === 0) pts.push(P);
         else { const R = pts[pts.length - 1]; pts.push([R[0], R[1] + (P[1] - R[1]) / 3], [R[0], R[1] + (P[1] - R[1]) * 2 / 3], P); }
-        const h = (Q[1] - P[1]) / 2;
-        pts.push([P[0], P[1] + h], [Q[0], Q[1] - h], Q);
+        // both control points at the piece's track, so that two curves that move sideways in one gap turn at different heights
+        const c = s.t >= 0 ? bot(l) + (top[l + 1] - bot(l)) * (s.t + 1) / (tracks[l] + 1) : (P[1] + Q[1]) / 2;
+        pts.push([P[0], c], [Q[0], c], Q);
       }
     }
     if (o.rt !== 'ortho') return pts;
@@ -461,10 +462,10 @@ export function layered(g, o) {
     return { stages: LAYERED_STAGES, snaps, facts: { reversed: G.rev.filter(Boolean).length, turned: reasons(g, G.rev), layers: G.layers, bends: G.bends }, rev: G.rev, grouped: false };
   }
 
-  const K = g.groups.length, pad = 13;
+  // a node with no group is a unit by itself, placed beside the boxes and never in one
+  const B = g.groups.length, { unit: grp, count: K } = unitsOf(g), pad = 13, padOf = (k) => (k < B ? pad : 0);
   const members = Array.from({ length: K }, () => []), local = new Int32Array(N);
-  g.group.forEach((k, v) => { local[v] = members[Math.max(0, k)].length; members[Math.max(0, k)].push(v); });
-  const grp = g.group.map((k) => Math.max(0, k));
+  grp.forEach((k, v) => { local[v] = members[k].length; members[k].push(v); });
   const innerEdges = Array.from({ length: K }, () => []), innerOf = new Int32Array(g.edges.length).fill(-1);
   const between = [], pairOf = new Map(), crossOf = new Int32Array(g.edges.length).fill(-1);
   g.edges.forEach(([s, t], e) => {
@@ -474,12 +475,12 @@ export function layered(g, o) {
     crossOf[e] = pairOf.get(key);
   });
   const inner = members.map((m, k) => layoutGraph(m.length, innerEdges[k], new Array(m.length).fill(o.nodeW), new Array(m.length).fill(o.nodeH), o));
-  const outer = layoutGraph(K, between, inner.map((G) => G.W + 2 * pad), inner.map((G) => G.H + 2 * pad), { ...o, gap: o.gap + 14, lgap: Math.max(o.lgap, 30) });
+  const outer = layoutGraph(K, between, inner.map((G, k) => G.W + 2 * padOf(k)), inner.map((G, k) => G.H + 2 * padOf(k)), { ...o, gap: o.gap + 14, lgap: Math.max(o.lgap, 30) });
   const rev = g.edges.map((_, e) => (innerOf[e] >= 0 ? inner[grp[g.edges[e][0]]].rev[innerOf[e]] : outer.rev[crossOf[e]]));
 
   const place = (st) => { const O = outer.pos[st - 2]; return { O, pos: grp.map((k, v) => [O[k][0] + inner[k].pos[st - 2][local[v]][0], O[k][1] + inner[k].pos[st - 2][local[v]][1]]) }; };
   const end = place(4);
-  const boxesAt = (O) => O.map((c, k) => ({ x: c[0] - inner[k].W / 2 - pad, y: c[1] - inner[k].H / 2 - pad, w: inner[k].W + 2 * pad, h: inner[k].H + 2 * pad, k }));
+  const boxesAt = (O) => O.slice(0, B).map((c, k) => ({ x: c[0] - inner[k].W / 2 - pad, y: c[1] - inner[k].H / 2 - pad, w: inner[k].W + 2 * pad, h: inner[k].H + 2 * pad, k }));
   const cross = [];
   g.edges.forEach((_, e) => { if (innerOf[e] < 0) cross.push(e); });
   const routes = routeOrtho(g, end.pos, boxesAt(end.O), o, cross);

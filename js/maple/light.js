@@ -11,14 +11,15 @@
 // How many dots fall goes with the light reaching the leaf on that date (k, a share of the year's most: lightAt in
 // model.js). A dot that has finished waits before it sets out again: not at all in the most light of the year, longer
 // the less light there is.
-import { thickness, wavelengthRGB, bright, encode, clamp, mix } from './model.js?v=4d18d95f';
-import { rng } from './gl.js?v=4d18d95f';
+import { thickness, wavelengthRGB, bright, encode, clamp, mix } from './model.js?v=f1850747';
+import { rng } from './gl.js?v=f1850747';
 
 // how many at most, where along the wall, from and to what height, micrometres a second, a dot's radius, seconds a flash lasts;
 // where a dot meets the tall cells and the loose cells (the leaf's layers: tall cells 41 um tall above its middle, loose cells from 27 um below it)
 export const DOT = { n: 120, x: [-75, 155], top: 62, end: -128, v: 27, r: 2.7, die: 0.45, tall: 41 / 2 - 1.5, loose: -27 + 3 };
 export const SHARE = { chl: 0.7, car: 0.7, anth: 0.83 };  // how much of each pigment is in the tall cells; the rest is in the loose cells below
 export const PIGS = ['chl', 'car', 'anth'];
+const LOOSE_HALF = 1.6;                                    // a loose cell's chloroplast reaches this far either way along the wall, micrometres (world.js)
 const FALL = (DOT.top + 15 - DOT.end) / DOT.v;             // about how long a dot takes to fall through
 // The chance that a waiting dot sets out in the next dt seconds, when the light is k of the year's most and a dot is in flight for `fall` seconds.
 export const wakeChance = (dt, k, fall) => k >= 1 ? 1 : k <= 0 ? 0 : 1 - Math.exp(-dt * k / ((1 - k) * fall));
@@ -27,10 +28,17 @@ export const wakeChance = (dt, k, fall) => k >= 1 ? 1 : k <= 0 ? 0 : 1 - Math.ex
 export function makeSunlight(lane, lightNow, seed = 311) {
   const RS = rng(seed), beams = Array.from({ length: DOT.n }, () => ({ idle: true }));
   const nearest = (list, x) => { let b = list[0]; for (const c of list) if (Math.abs(c.x - x) < Math.abs(b.x - x)) b = c; return b; };
-  function fresh(b) {                                      // a dot sets out above the leaf, over one of the front row of tall cells, in line with its chloroplasts
+  // A loose cell's chloroplast nearest x along the wall.
+  const under = (x) => { const cell = nearest(lane.loose, x); let c = cell.plast[0]; for (const q of cell.plast) if (Math.abs(q[0] - x) < Math.abs(c[0] - x)) c = q; return c; };
+  function fresh(b) {                                      // a dot sets out above the leaf, over one of the front row of tall cells, in line with a chloroplast there and one in the loose cells below
     b.idle = false; b.l = 400 + 300 * RS(); b.c = bright(wavelengthRGB(b.l), 1.7).map(encode); b.dying = 0; b.kind = ''; b.stage = 0;
-    const cell = nearest(lane.tall, mix(DOT.x[0], DOT.x[1], RS())), c = cell.plast[Math.floor(RS() * cell.plast.length)];
-    b.cell = cell; b.x = c[0] + (RS() - 0.5) * 1.2; b.y = c[1]; b.z = b.z0 = DOT.top + RS() * 30; b.end = DOT.end;
+    let cell, x;
+    for (let tries = 0; tries < 12; tries++) {
+      cell = nearest(lane.tall, mix(DOT.x[0], DOT.x[1], RS())); const c = cell.plast[Math.floor(RS() * cell.plast.length)];
+      x = c[0] + (RS() - 0.5) * 1.2; b.y = c[1];
+      if (Math.abs(under(x)[0] - x) <= LOOSE_HALF) break;   // a dot taken in by the loose cells' chlorophyll ends at a chloroplast, without a sideways step
+    }
+    b.cell = cell; b.x = x; b.z = b.z0 = DOT.top + RS() * 30; b.end = DOT.end;
     b.u = -Math.log(1 - RS()); b.pick = RS();
   }
   // The dot reaches the top of a layer (stage 0: the tall cells, 1: the loose cells): whether it is taken in there is decided now.
@@ -47,7 +55,7 @@ export function makeSunlight(lane, lightNow, seed = 311) {
     } else {
       const cell = nearest(lane.loose, b.x);
       if (k === 2) b.end = cell.z0 + (RS() - 0.5) * 5;
-      else { let c = cell.plast[0]; for (const q of cell.plast) if (Math.abs(q[0] - b.x) < Math.abs(c[0] - b.x)) c = q; b.end = c[2] + (RS() - 0.5) * 2; }
+      else b.end = under(b.x)[2] + (RS() - 0.5) * 2;
     }
     b.end = Math.min(b.end, b.z);
   }

@@ -240,7 +240,7 @@ void main() {
     for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec3 cell = id + vec3(i, j, k); d = min(d, length(cell + vec3(hash3(cell), hash3(cell + 3.1), hash3(cell + 5.7)) - p)); }
     vec3 spot = mix(uBody[idx].rgb * 1.25 + 0.06, uDot[idx].rgb, smoothstep(0.15, 0.6, uDot[idx].a));
     c = mix(spot, uBody[idx].rgb, smoothstep(0.28, 0.42, d)) * (0.62 + 0.5 * ndl) + 0.3 * spec + uBody[idx].rgb * 0.35 * rim;
-    if (kind == 6) a = 0.72 + 0.25 * rim;            // the followed cell's are built in full inside: the envelope lets its stacks show through a little
+    if (kind == 6) a = mix(0.72 + 0.25 * rim, 1.0, smoothstep(3e-6, 8e-6, length(vV)));   // the followed cell's are built in full inside: from close by, the thin envelope lets its stacks show through a little; from further off it hides what is behind it, as the others do
   }
   else if (kind == 5) { vec3 m = uDot[0].rgb * 1.2; c = m * (0.45 + 0.55 * ndl) + 0.3 * spec + m * 0.4 * rim; }
   else if (kind == 14) c = uBody[idx].rgb * (0.75 + 0.5 * ndl) + 0.4 * spec;

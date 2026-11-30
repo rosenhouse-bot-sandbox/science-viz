@@ -34,7 +34,7 @@ export function elkInput(g, o) {
   let children;
   if (boxed(g, o)) {
     children = g.groups.map((_, k) => ({ id: 'g' + k, layoutOptions: opts, children: [] }));
-    g.group.forEach((k, v) => children[Math.max(0, k)].children.push(node(v)));
+    g.group.forEach((k, v) => (k >= 0 ? children[k].children : children).push(node(v)));   // a node with no group is in no box
   } else children = g.names.map((_, v) => node(v));
   return { id: 'root', layoutOptions: { ...opts, 'elk.padding': '[top=0,left=0,bottom=0,right=0]' }, children, edges: g.edges.map(([s, t], e) => ({ id: 'e' + e, sources: ['n' + s], targets: ['n' + t], labels: o.labels ? [{ id: 'l' + e, text: o.labels[e].text, width: o.labels[e].w, height: o.labels[e].h }] : [] })) };
 }
@@ -74,9 +74,9 @@ export function d2Source(g, o) {
   const seeds = []; for (let i = 0; i < o.tries; i++) seeds.push(o.seed + i);
   const lines = ['vars: { d2-config: { data: { tala-seeds: [' + seeds.join('; ') + '] } } }', 'direction: ' + (o.dir === 'right' ? 'right' : 'down')];
   const node = (v) => `n${v}: ${q(g.labels[v])} { width: ${o.nodeW}; height: ${o.nodeH} }`;
-  const id = (v) => (g.groups.length ? 'g' + Math.max(0, g.group[v]) + '.' : '') + 'n' + v;
-  if (g.groups.length) g.groups.forEach((_, k) => { lines.push(`g${k}: "" {`); g.group.forEach((x, v) => { if (Math.max(0, x) === k) lines.push('  ' + node(v)); }); lines.push('}'); });
-  else for (let v = 0; v < g.n; v++) lines.push(node(v));
+  const id = (v) => (g.group[v] >= 0 ? 'g' + g.group[v] + '.' : '') + 'n' + v;
+  g.groups.forEach((_, k) => { lines.push(`g${k}: "" {`); g.group.forEach((x, v) => { if (x === k) lines.push('  ' + node(v)); }); lines.push('}'); });
+  for (let v = 0; v < g.n; v++) if (g.group[v] < 0) lines.push(node(v));   // a node with no group is in no box
   g.edges.forEach(([s, t], e) => lines.push(id(s) + ' -> ' + id(t) + (o.labels ? ': ' + q(o.labels[e].text) + ' { style.font-size: 10 }' : '')));
   return lines.join('\n') + '\n';
 }

@@ -10,18 +10,19 @@
 // edge length, bends, crossings and edges that point against the chosen direction. Several tries
 // are made from different seeds and the lowest score is kept.
 
-import { rng, inputGrid, bounds, straightCrossings } from './common.js';
+import { rng, inputGrid, bounds, straightCrossings, unitsOf } from './common.js';
 import { routeOrtho } from './route.js';
 
 export const SEARCH_STAGES = ['input', 'boxes', 'search', 'route'];
 const done = new WeakMap();
 
 export function gridSearch(g, o) {
-  const N = g.n, boxed = g.groups.length > 0, K = boxed ? g.groups.length : 1, down = o.dir !== 'right';
-  const grp = g.group.map((k) => (boxed ? Math.max(0, k) : 0));
+  // with groups, each group is a box on the outer grid, and a node with no group takes a cell of that grid by itself
+  const N = g.n, B = g.groups.length, boxed = B > 0, units = unitsOf(g), K = boxed ? units.count : 1, down = o.dir !== 'right';
+  const grp = boxed ? units.unit : g.group.map(() => 0);
   const members = Array.from({ length: K }, () => []);
   grp.forEach((k, v) => members[k].push(v));
-  const cw = o.nodeW + o.gap, ch = o.nodeH + o.gap, pad = boxed ? 13 : 0, between = boxed ? Math.max(24, o.gap + 6) : 0;
+  const cw = o.nodeW + o.gap, ch = o.nodeH + o.gap, between = boxed ? Math.max(24, o.gap + 6) : 0, padOf = (k) => (k < B ? 13 : 0);
 
   // grid sizes: a box is a little wider than tall; a graph with no groups gets spare cells to move into
   const cols = [], rows = [];
@@ -38,7 +39,7 @@ export function gridSearch(g, o) {
   const colW = new Float64Array(oc), rowH = new Float64Array(or), colX = new Float64Array(oc), rowY = new Float64Array(or);
   function geom(st) {
     for (let k = 0; k < K; k++) {
-      const C = cols[k], R = rows[k], cell = st.cell[k], uc = cu[k], ur = ru[k];
+      const C = cols[k], R = rows[k], cell = st.cell[k], uc = cu[k], ur = ru[k], pad = padOf(k);
       uc.fill(0); ur.fill(0);
       for (let i = 0; i < cell.length; i++) if (cell[i] >= 0) { uc[i % C] = 1; ur[(i / C) | 0] = 1; }
       let nc = 0, nr = 0;
@@ -118,7 +119,7 @@ export function gridSearch(g, o) {
     for (let v = 0; v < N; v++) { x0 = Math.min(x0, X[v]); x1 = Math.max(x1, X[v]); y0 = Math.min(y0, Y[v]); y1 = Math.max(y1, Y[v]); }
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
     for (let v = 0; v < N; v++) pos.push([X[v] - mx, Y[v] - my]);
-    if (boxed) for (let k = 0; k < K; k++) boxes.push({ x: bx[k] - mx, y: by[k] - my, w: bw[k], h: bh[k], k });
+    for (let k = 0; k < B; k++) boxes.push({ x: bx[k] - mx, y: by[k] - my, w: bw[k], h: bh[k], k });
     return { pos, boxes };
   };
   const straight = (pos) => E.map(([s, t]) => ({ pts: [pos[s], pos[t]], kind: 'line', turned: false, mark: false }));

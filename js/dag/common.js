@@ -219,3 +219,10 @@ export function labelsCovered(labels, pos, o) {
   });
   return hit.reduce((n, v) => n + v, 0);
 }
+
+// The units a grouped layout places: each group is one, and each node with no group is one of its own,
+// numbered after the groups. Only the groups get a box.
+export function unitsOf(g) {
+  let n = g.groups.length;
+  return { unit: g.group.map((k) => (k >= 0 ? k : n++)), count: n };
+}
