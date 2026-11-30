@@ -402,7 +402,9 @@ function draw() {
   // next. Where it cannot be (a routed line has other bends), the nodes move first with a straight line
   // between them, and the routed line comes in once they are at rest.
   const carried = (ea, eb) => ea.kind === 'line' && eb.kind === 'line' && ea.pts.length === eb.pts.length;
-  const lands = raw > 0 && !layout.rest[i] && A.edges.some((ea, k) => !carried(ea, B.edges[k]));
+  // A box holds its members and no others, so a box that one step has and the other has not is drawn only while the nodes are at rest.
+  const boxIn = !A.boxes.length !== !B.boxes.length;
+  const lands = raw > 0 && !layout.rest[i] && (boxIn || A.edges.some((ea, k) => !carried(ea, B.edges[k])));
   const f = ease(lands ? Math.min(1, raw / (1 - LAND)) : raw), land = lands ? Math.max(0, (raw - (1 - LAND)) / LAND) : 0;
   let pos = f === 0 || A.pos === B.pos ? A.pos : mixPts(A.pos, B.pos, f), bb = mixBox(A.bbox, B.bbox, f);
   const gliding = mix < MIX && !!from, m = gliding ? ease(Math.min(1, mix)) : 1;
@@ -422,7 +424,7 @@ function draw() {
   // boxes
   const box = (b, alpha) => { const c = GROUP[b.k % GROUP.length]; ctx.globalAlpha = alpha * 0.07; ctx.fillStyle = c; rounded(b.x, b.y, b.w, b.h, 12); ctx.fill(); ctx.globalAlpha = alpha * 0.55; ctx.strokeStyle = c; ctx.lineWidth = 1.1 / s; ctx.stroke(); };
   if (A.boxes.length && B.boxes.length) A.boxes.forEach((b, k) => box({ ...mixBox(b, B.boxes[k], f), k: b.k }, m));
-  else { A.boxes.forEach((b) => box(b, (1 - f) * m)); B.boxes.forEach((b) => box(b, f * m)); }
+  else { const bf = lands ? land : f; A.boxes.forEach((b) => box(b, (1 - bf) * m)); B.boxes.forEach((b) => box(b, bf * m)); }
 
   // edges
   const size = Math.max(6.5, 5 / s);
