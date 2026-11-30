@@ -1,8 +1,8 @@
 // Overshoot saccades: the 3D picture. Two eyes with their six muscles and optic nerves, and the screen they
 // watch, all at true size in mm. The screen's picture (grid, target, where the eyes land) is drawn on a 2D canvas
 // and shown on the screen as a texture. Nothing here decides anything: it draws what model.js computes.
-import { program, meshBuffers, normals, perspective, lookAt, mul4 } from '../gl/gl.js?v=5e5ad9d2';
-import { EYE_R, MUSCLES, OPTIC, SCREEN, TUBE, tube, eyeMuscles, eyeCenter, rot, onScreen } from './model.js?v=5e5ad9d2';
+import { program, meshBuffers, normals, perspective, lookAt, mul4 } from '../gl/gl.js?v=244a53ac';
+import { EYE_R, MUSCLES, OPTIC, SCREEN, TUBE, tube, eyeMuscles, eyeCenter, rot, onScreen, LOOP_R, BAR_R, LOOP_N } from './model.js?v=244a53ac';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aT;
@@ -159,7 +159,7 @@ export function makeScene(gl) {
   const scr = { pos: new Float32Array([-S.w / 2, -S.h / 2, z + 0.5, S.w / 2, -S.h / 2, z + 0.5, S.w / 2, S.h / 2, z + 0.5, -S.w / 2, S.h / 2, z + 0.5]), nor: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), tt: new Float32Array([0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0]), idx: new Uint16Array([0, 1, 2, 0, 2, 3]) };
   const screen = mk(scr);
   const back = mk({ pos: new Float32Array([-1, -1, 0.9999, 1, -1, 0.9999, 1, 1, 0.9999, -1, 1, 0.9999]), nor: new Float32Array(12), tt: new Float32Array(12), idx: new Uint16Array([0, 1, 2, 0, 2, 3]) });
-  const loop = mk(torus(1.9, 0.55, 20, 8));                 // the trochlea: the loop the superior oblique runs through
+  const loop = mk(torus(LOOP_R, BAR_R, 20, 8));                 // the trochlea: the loop the superior oblique runs through
   // the muscles and optic nerves change shape every frame
   const tIdx = tubeIndex(NS, NA), tubes = [];
   const buffers = () => ({ b: meshBuffers(gl, NS * (NA + 1), tIdx, true), tt: new Float32Array(NS * (NA + 1) * 3) });
@@ -263,7 +263,7 @@ export function makeScene(gl) {
       for (const e of f.eyes) {
         const ctr = eyeCenter(e.side), mir = (p) => [e.side * p[0], p[1], p[2]];
         const so = MUSCLES.find((m) => m.id === 'so');
-        one(loop, 0, facing([e.side * 0.2, 0.3, -1], add(ctr, mir(so.troch))), [0.9, 0.88, 0.8]);
+        one(loop, 0, facing([e.side * LOOP_N[0], LOOP_N[1], LOOP_N[2]], add(ctr, mir(so.troch))), [0.9, 0.88, 0.8]);
       }
       // the clear corneas and the lines of sight, see-through, last
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);

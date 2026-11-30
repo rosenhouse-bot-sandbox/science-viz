@@ -330,10 +330,12 @@ export function muscleShape(m, s, e) {
   const tw = m.width / 2;
   if (m.id === 'so') {
     // the superior oblique: a round belly to near the loop at the front, then a round tendon through it, which
-    // fans out flat on its way to the eye
-    if (e > m.tendon + 10) return [1.0 + 1.3 * smooth(s / 10), 1.0 + 1.1 * smooth(s / 10)];
-    if (e > m.tendon) { const f = smooth((e - m.tendon) / 10); return [1.0 + 1.3 * f, 0.9 + 1.2 * f]; }
-    const f = smooth(1 - e / m.tendon * 1.25); return [1.1 + (tw - 1.1) * f, 1.0 - 0.84 * f];
+    // fans out flat on its way to the eye. The belly has become tendon a little before the loop, where the tendon bends
+    // round the loop's curve.
+    const pre = LOOP_R + 1;
+    if (e > m.tendon + pre + 10) return [1.0 + 1.3 * smooth(s / 10), 1.0 + 1.1 * smooth(s / 10)];
+    if (e > m.tendon) { const f = smooth((e - m.tendon - pre) / 10); return [1.0 + 1.3 * f, 0.9 + 1.2 * f]; }
+    const f = smooth(1 - e / m.tendon * 1.25); return [1.0 + (tw - 1.0) * f, 0.9 - 0.74 * f];   // from the round tendon's own size, so that its outline has no step
   }
   const belly = m.id === 'io' ? [4.3, 1.8] : [4.6, 2.0];
   const w0 = 1.4 + (belly[0] - 1.4) * smooth((s - 2) / 12), h0 = 1.0 + (belly[1] - 1.0) * smooth((s - 2) / 12);
@@ -377,6 +379,9 @@ export function tube(at, L, frame, shape, center, extra = null, ringsOnly = fals
 // under the superior rectus [shumway]. The inferior oblique passes between the inferior rectus and the floor of the
 // orbit, so it is the outer one, and it ends under the lateral rectus [gupta]. Each rider: those beneath it.
 export const RIDES = { sr: ['so'], io: ['ir'], lr: ['io', 'so'] };
+// The loop the superior oblique's tendon runs through (scene.js draws it from these): mm from its middle to its ring's
+// middle, the ring's own radius, and the way it faces (right eye). LOOP_LEAD: how far either side the tendon is led to it.
+export const LOOP_R = 1.9, BAR_R = 0.55, LOOP_N = [0.2, 0.3, -1], LOOP_LEAD = 5;
 const RIDE_GAP = 0.3;                                    // mm kept between the two where they cross
 const NEAR_EYE = EYE_R + 10;                             // one muscle rides over another only this near the eye: farther back they lie side by side
 // On the shortest path the superior oblique's tendon would hang in the air over the inner edge of the superior rectus
@@ -404,7 +409,32 @@ export function muscleBody(m, R, side = 1, center = [0, 0, 0], under = null, hol
   if (m.troch && holder) { const O = [side * m.troch[0], m.troch[1], m.troch[2]], w0 = parts[1], sign = vdot(vcross(w0.on(0), w0.on(0.1)), w0.normal) < 0 ? -1 : 1;
     const held = wrap(O, path.I, WRAP_R, 0, contactFor({ on: w0.on, thT: w0.thT, normal: vmul(w0.normal, sign) }, holder, 1.5)); parts = [parts[0], held]; Ld = parts[0].L + held.L; }
   const last = parts[parts.length - 1];
-  const at0 = (s) => { for (const p of parts) { if (s <= p.L || p === last) return p.at(Math.min(1, s / p.L)); s -= p.L; } return null; };
+  const along = (s) => { for (const p of parts) { if (s <= p.L || p === last) return p.at(Math.min(1, s / p.L)); s -= p.L; } return null; };
+  // A tendon bends round what it bends on, not at a point. Through the loop it wraps round the part of the loop's ring on
+  // the inside of the bend: its middle line is an arc about that part, BAR_R + its own half thickness from it, and straight
+  // runs lead to the arc and away from it, reaching the original runs LOOP_LEAD mm either side. Where a tendon held down
+  // meets the eye short of where it would come to it by itself, it bends within LOOP_R of that place (a quadratic Bezier
+  // with its control there).
+  const bent = [];
+  if (m.troch) {
+    const s0 = parts[0].L, K = along(s0), u1 = vnorm(vsub(K, along(s0 - 0.5))), u2 = vnorm(vsub(along(s0 + 0.5), K)), th = Math.acos(clamp(vdot(u1, u2), -1, 1));
+    const H = Math.min(LOOP_LEAD, s0 * 0.5, parts[1].straight * 0.5);
+    if (th > 1e-3) {
+      const N = vnorm([side * LOOP_N[0], LOOP_N[1], LOOP_N[2]]), bend = vsub(u2, u1), nb = vnorm(vsub(bend, vmul(N, vdot(N, bend)))), Cb = vadd(K, vmul(nb, LOOP_R)), rb = BAR_R + muscleShape(m, s0, L - s0)[1];
+      const n1 = vnorm(vsub(nb, vmul(u1, vdot(nb, u1)))), n2 = vnorm(vsub(nb, vmul(u2, vdot(nb, u2))));
+      const S1 = vsub(Cb, vmul(n1, rb)), S2 = vsub(Cb, vmul(n2, rb)), Pa = along(s0 - H), Pb = along(s0 + H);
+      const e1 = vnorm(vsub(S1, Cb)), e2 = vnorm(vsub(vsub(S2, Cb), vmul(e1, vdot(vsub(S2, Cb), e1)))), phi = Math.atan2(vdot(vsub(S2, Cb), e2), vdot(vsub(S2, Cb), e1));
+      const l1 = Math.hypot(...vsub(S1, Pa)), la = rb * Math.abs(phi), l2 = Math.hypot(...vsub(Pb, S2)), tot = l1 + la + l2;
+      bent.push([s0, H, (s) => { const q = (s - s0 + H) / (2 * H) * tot;
+        if (q <= l1) return vadd(Pa, vmul(vsub(S1, Pa), q / l1));
+        if (q <= l1 + la) { const f = phi * (q - l1) / la; return vadd(Cb, vadd(vmul(e1, rb * Math.cos(f)), vmul(e2, rb * Math.sin(f)))); }
+        return vadd(S2, vmul(vsub(Pb, S2), (q - l1 - la) / l2)); }]);
+    }
+    const h = parts[1];
+    if (h.arc > LOOP_R && h.straight > LOOP_R + H) { const s1 = s0 + h.straight, A = along(s1 - LOOP_R), Q = along(s1), B = along(s1 + LOOP_R);
+      bent.push([s1, LOOP_R, (s) => { const u = (s - s1 + LOOP_R) / (2 * LOOP_R), a = (1 - u) * (1 - u), b = 2 * u * (1 - u), e = u * u; return [a * A[0] + b * Q[0] + e * B[0], a * A[1] + b * Q[1] + e * B[1], a * A[2] + b * Q[2] + e * B[2]]; }]); }
+  }
+  const at0 = (s) => { for (const [s0, d, f] of bent) if (s > s0 - d && s < s0 + d) return f(s); return along(s); };
   const at = (s) => vadd(at0(s), center);
   if (!(key in L0)) L0[key] = musclePath(m, I3, side, WRAP_R).L;
   const swell = Math.sqrt(L0[key] / L), nW = last.normal, frame = () => nW;
