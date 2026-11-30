@@ -8,7 +8,7 @@
 //   - the same settings give the same layout twice (the search is seeded, not random)
 //   - the crossings the page counts are the crossings of the lines as drawn, counted here a second way, at every step
 //   - in the finished picture no edge runs through a node it does not join, and no two edges without
-//     a node in common lie on one line (straight pieces only: two curved edges are not held to this)
+//     a node in common lie on one line (curved edges too: each turns sideways on a track of its own)
 //   - before the edges are routed, the page knows every node that a straight edge passes (it draws that stretch over the node)
 //   - an edge is turned only for a reason the page can state: it is on a cycle of nodes, its boxes are
 //     on a cycle of boxes, or File order was chosen and it points back in the file
@@ -164,7 +164,6 @@ function pictures(tag, g, o, out, deep) {
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
     const [a, b] = g.edges[i], [c, d] = g.edges[j];
     if (a === c || b === d || a === d || b === c) continue;
-    if (S[last].edges[i].kind === 'curve' && S[last].edges[j].kind === 'curve') continue;   // two curves that cross at a shallow angle run close for a way; that is not held against them here
     if (sharedRun(L[i], L[j]) > 2) return fail(`${tag}: ${g.names[a]} to ${g.names[b]} and ${g.names[c]} to ${g.names[d]} are drawn on one line`);
   }
 }

@@ -288,13 +288,13 @@ function layoutPiece(n, E, o, S) {
   const segs = Array.from({ length: Math.max(0, L - 1) }, () => []);
   chains.forEach((ch, e) => { for (let k = 0; k + 1 < ch.length; k++) segs[lay[ch[k]]].push({ e, k, a1: px[e][k], a2: px[e][k + 1], t: -1 }); });
   const tracks = segs.map(() => 0);
-  if (o.rt === 'ortho') {
-    // Each piece that moves sideways runs along a track in the gap. Of two pieces, the one whose
+  if (o.rt === 'ortho' || o.rt === 'curve') {
+    // Each piece that moves sideways runs along a track in the gap (a curve makes its sideways turn there). Of two pieces, the one whose
     // order gives fewer crossings goes nearer the layer above; pieces that do not overlap share a track.
     const inside = (x, s) => x > Math.min(s.a1, s.a2) + 0.25 && x < Math.max(s.a1, s.a2) - 0.25;
     const cost = (p, q) => (inside(q.a1, p) ? 1 : 0) + (inside(p.a2, q) ? 1 : 0);   // crossings if p is above q
     segs.forEach((list, l) => {
-      const sorted = list.filter((s) => Math.abs(s.a1 - s.a2) > 0.5);
+      const sorted = list.filter((s) => Math.abs(s.a1 - s.a2) > (o.rt === 'curve' ? S.layerGap / 2 : 0.5));   // a curve that moves less than half the gap is nearly a straight slant, and turns in the middle
       sorted.sort((p, q) => cost(p, q) - cost(q, p) || p.a1 - q.a1);
       // a piece goes above every piece that enters where it leaves; otherwise the order above stands
       const need = [], over = (p, q) => meets([p.e, p.k], [q.e, q.k]);
@@ -337,8 +337,9 @@ function layoutPiece(n, E, o, S) {
       } else {   // a chain of cubic curves: P, then (control, control, point) for each piece
         if (k === 0) pts.push(P);
         else { const R = pts[pts.length - 1]; pts.push([R[0], R[1] + (P[1] - R[1]) / 3], [R[0], R[1] + (P[1] - R[1]) * 2 / 3], P); }
-        const h = (Q[1] - P[1]) / 2;
-        pts.push([P[0], P[1] + h], [Q[0], Q[1] - h], Q);
+        // both control points at the piece's track, so that two curves that move sideways in one gap turn at different heights
+        const c = s.t >= 0 ? bot(l) + (top[l + 1] - bot(l)) * (s.t + 1) / (tracks[l] + 1) : (P[1] + Q[1]) / 2;
+        pts.push([P[0], c], [Q[0], c], Q);
       }
     }
     if (o.rt !== 'ortho') return pts;
