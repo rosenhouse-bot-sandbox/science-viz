@@ -1,12 +1,12 @@
 // Gears on a cube and an octahedron: the controller. The state is which solid, how far the gears have turned, and
 // the camera. Dragging a gear turns it about its own axis, and every gear it meshes with follows.
-import { SHAPES, angles, rest, drive, dot, cross, norm, R_IN, R_OUT, MM, unitMM } from './model.js?v=cbfbfc46';
-import { makeScene } from './scene.js?v=cbfbfc46';
-import { makeLook } from './look.js?v=cbfbfc46';
-import { KEY } from './facts.js?v=cbfbfc46';
-import { perspective, lookAt, mul4 } from '../gl/gl.js?v=cbfbfc46';
-import { gamepad } from '../gamepad/gamepad.js?v=cbfbfc46';
-import { touchSliders } from '../touch/slider.js?v=cbfbfc46';
+import { SHAPES, angles, rest, drive, dot, cross, norm, R_IN, R_OUT, MM, unitMM } from './model.js?v=6f7f5371';
+import { makeScene } from './scene.js?v=6f7f5371';
+import { makeLook } from './look.js?v=6f7f5371';
+import { KEY } from './facts.js?v=6f7f5371';
+import { perspective, lookAt, mul4 } from '../gl/gl.js?v=6f7f5371';
+import { gamepad } from '../gamepad/gamepad.js?v=6f7f5371';
+import { touchSliders } from '../touch/slider.js?v=6f7f5371';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
