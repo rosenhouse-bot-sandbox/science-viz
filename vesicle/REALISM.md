@@ -40,8 +40,10 @@ A protein is a chain of fixed length, and a vesicle carries a counted number of 
 Heat keeps every molecule and every vesicle moving at random, as far in one direction as in another. A free body also tumbles.
 
 - A vesicle that is not held wanders up, down and sideways alike, and turns as it goes. Nothing steers it to the
-  membrane. Its path is one random walk with the same steps in all three directions, and it ends where the
+  membrane. Its path is one random walk alike in all three directions, and it ends where the
   tethers can reach.
+- A body moves through every place between two others. Played at a frame rate, the vesicle does not jump between
+  frames; where its real jitter is too fast to draw, the path is smoothed and the page says so.
 - A free vesicle tumbles as one body. Everything on it turns with it, the SNARE end too, until something holds it.
 - A vesicle that is held by tethers moves less. A docked one hardly moves.
 - Glutamate leaves only through the open pore, by random motion. None leaves before the pore opens.
