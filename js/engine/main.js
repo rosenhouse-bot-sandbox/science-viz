@@ -1,12 +1,12 @@
 // Engine: the controller. Two numbers drive the page: the zoom (0 = car ... 4 = molecules) and the crank
 // angle of the cylinder we follow (0 to 720 degrees, one cycle). Time runs slower the further in the zoom is.
 // The picture is redrawn only when something changes.
-import * as M from './model.js?v=48b5d866';
-import { makeGroup, place, centre, tiles, copies, LAYERS, MAX_COPIES, MAX_ATOMS, ATOM } from './mol.js?v=48b5d866';
-import { WORLD_FS, FULL_VS, BLIT_FS, BALL_VS, BALL_FS, DOT_VS, DOT_FS } from './shaders.js?v=48b5d866';
-import * as Flow from './flow.js?v=48b5d866';
-import { gamepad } from '../gamepad/gamepad.js?v=48b5d866';
-import { touchSliders } from '../touch/slider.js?v=48b5d866';
+import * as M from './model.js?v=56cdd4ac';
+import { makeGroup, place, centre, tiles, copies, LAYERS, MAX_COPIES, MAX_ATOMS, ATOM } from './mol.js?v=56cdd4ac';
+import { WORLD_FS, FULL_VS, BLIT_FS, BALL_VS, BALL_FS, DOT_VS, DOT_FS } from './shaders.js?v=56cdd4ac';
+import * as Flow from './flow.js?v=56cdd4ac';
+import { gamepad } from '../gamepad/gamepad.js?v=56cdd4ac';
+import { touchSliders } from '../touch/slider.js?v=56cdd4ac';
 
 const { clamp, smooth, mix, wrap } = M;
 const $ = (id) => document.getElementById(id);
@@ -186,28 +186,39 @@ let flow = null;
   setTimeout(more, 250); }
 const DOT_COL = { air: [0.36, 0.64, 1.0], fuel: [0.30, 0.95, 0.42], hot: [1.0, 0.42, 0.08], cool: [0.56, 0.47, 0.40] };
 const RHO_BDC = Flow.density(180.5), DOT_RADIUS = 0.00085;
-// The burned gas glows (drawn by the world shader) and hides what is behind it. How far the straight line from the eye to a
-// dot runs through one cylinder's glowing gas, m: inside the bore, between the piston and the roof, behind the flame front
-// while there is one, and not where the cuts `g` have taken the gas away.
+// The burned gas glows, and the flame front is bright (both drawn by the world shader), and each hides what is behind it. How much
+// of a dot's light gets to the eye through one cylinder's glowing gas: along the straight line between them, the part inside the
+// bore, between the piston and the roof, behind the flame front while there is one, and not where the cuts `g` have taken the gas
+// away; and the front itself wherever the line passes through it, more the more slantwise it does. So gas that has not
+// burned yet, beyond the flame, is not seen as if it were in it.
 const seg = [0, 0];
 const clipFlat = (o, d, lim, below) => {      // keep the part of the line where the coordinate is below (or above) lim
   if (Math.abs(d) < 1e-9) { if (below ? o >= lim : o <= lim) seg[1] = -1; return; }
   const s = (lim - o) / d; if ((d > 0) === below) seg[1] = Math.min(seg[1], s); else seg[0] = Math.max(seg[0], s);
 };
-const clipRound = (ox, oy, oz, ux, uy, uz, r) => {      // keep the part inside a ball about the origin
+const clipRound = (ox, oy, oz, ux, uy, uz, r) => {      // keep the part inside a ball about the origin; returns half the line's length inside the ball
   const a = ux * ux + uy * uy + uz * uz, b = ox * ux + oy * uy + oz * uz, disc = b * b - a * (ox * ox + oy * oy + oz * oz - r * r);
-  if (a < 1e-12 || disc <= 0) { seg[1] = -1; return; }
-  const q = Math.sqrt(disc); seg[0] = Math.max(seg[0], (-b - q) / a); seg[1] = Math.min(seg[1], (-b + q) / a);
+  if (a < 1e-12 || disc <= 0) { seg[1] = -1; return 0; }
+  const q = Math.sqrt(disc); seg[0] = Math.max(seg[0], (-b - q) / a); seg[1] = Math.min(seg[1], (-b + q) / a); return q;
 };
-function glowPath(eye, x, y, z, cx, top, Rf, g) {
+function glowThrough(eye, x, y, z, cx, top, Rf, glow, g) {
   const dx = x - eye[0], dy = y - eye[1], dz = z - eye[2], len = Math.hypot(dx, dy, dz), ux = dx / len, uy = dy / len, uz = dz / len;
   seg[0] = 0; seg[1] = len;
+  let front = 0;
+  if (Rf < 0.5) {
+    const oy = eye[1] - M.PLUG_GAP[1], half = clipRound(eye[0] - cx, oy, eye[2], ux, uy, uz, Rf); if (seg[1] <= seg[0]) return 1;
+    // the front is crossed where the line goes in or out of the ball, if there is gas there
+    const mid = -((eye[0] - cx) * ux + oy * uy + eye[2] * uz), slant = Math.max(half / Rf, 0.12);
+    for (const s of [mid - half, mid + half]) if (s > 0 && s < len) {
+      const px = eye[0] + ux * s, py = eye[1] + uy * s, pz = eye[2] + uz * s;
+      if (py > top && Flow.inChamber(px - cx, py, pz) && !(g.end && px < (g.slab ? M.GAS_CUT : M.XC)) && !(g.lift && py < M.DECK && pz < 0)) front += M.FRONT_DEPTH / slant;
+    }
+  }
   clipRound(eye[0] - cx, 0, eye[2], ux, 0, uz, M.BORE); clipFlat(eye[1], uy, top, false); clipFlat(eye[1], uy, M.DECK + M.ROOF, true);
-  if (Rf < 0.5) clipRound(eye[0] - cx, eye[1] - M.PLUG_GAP[1], eye[2], ux, uy, uz, Rf);
   if (g.end) clipFlat(eye[0], ux, g.slab ? M.GAS_CUT : M.XC, false);
-  const all = seg[1] - seg[0]; if (all <= 0 || !g.lift) return Math.max(0, all);
-  clipFlat(eye[1], uy, M.DECK, true); clipFlat(eye[2], uz, 0, true);      // less the part in the near half below the head, which is cut away
-  return all - Math.max(0, seg[1] - seg[0]);
+  let all = Math.max(0, seg[1] - seg[0]);
+  if (all > 0 && g.lift) { clipFlat(eye[1], uy, M.DECK, true); clipFlat(eye[2], uz, 0, true); all -= Math.max(0, seg[1] - seg[0]); }      // less the part in the near half below the head, which is cut away
+  return Math.exp(-glow * all - front);
 }
 // Fills dotData for the picture; `was` and `now` are which cut pieces are gone in the two pictures that are mixed during a fade.
 // Every cylinder's gas is drawn, cut where its metal is cut: nearer the end than the cross cut, and in the near half below the head.
@@ -288,8 +299,8 @@ function gasDotsWorld(c, on) {
       const p = q * 8, x = F[p], y = F[p + 1], z = F[p + 2], near = U[q] === 2;
       let a0 = x < cut0 || (near && was.lift) ? 0 : 1, a1 = x < cut1 || (near && now.lift) ? 0 : 1; if (!a0 && !a1) continue;
       if (glow > 0) {      // a dot is dimmed by the glow between it and the eye
-        const d1 = a1 ? Math.exp(-glow * glowPath(eye, x, y, z, cx, top, Rf, now)) : 0;
-        a0 *= !a0 ? 0 : two || !a1 ? Math.exp(-glow * glowPath(eye, x, y, z, cx, top, Rf, was)) : d1; a1 *= d1;
+        const d1 = a1 ? glowThrough(eye, x, y, z, cx, top, Rf, glow, now) : 0;
+        a0 *= !a0 ? 0 : two || !a1 ? glowThrough(eye, x, y, z, cx, top, Rf, glow, was) : d1; a1 *= d1;
       }
       const o = n * 9, s = F[p + 7] * on; dotData[o] = x; dotData[o + 1] = y; dotData[o + 2] = z; dotData[o + 3] = F[p + 3];
       dotData[o + 4] = F[p + 4]; dotData[o + 5] = F[p + 5]; dotData[o + 6] = F[p + 6]; dotData[o + 7] = s * a0; dotData[o + 8] = s * a1;
@@ -311,7 +322,7 @@ function draw() {
   gl.uniform1f(u.uTan, TAN); gl.uniform1f(u.uPhi, wrap(st.phi + 360));
   gl.uniform1f(u.uCutCar, c.car); gl.uniform1f(u.uCutLift, c.lift); gl.uniform1f(u.uCutEnd, c.end); gl.uniform1f(u.uCutSlab, c.slab);
   for (let j = 0; j < 4; j++) { const phi = M.phiOf(st.phi, j + 1); frontOf[j] = M.flameR(phi); glowOf[j] = M.glow(phi); }      // each cylinder's flame front and glow, from the model
-  gl.uniform4fv(u.uRf, frontOf); gl.uniform4fv(u.uGlow, glowOf);
+  gl.uniform4fv(u.uRf, frontOf); gl.uniform4fv(u.uGlow, glowOf); gl.uniform1f(u.uFront, M.FRONT_DEPTH / (0.0007 * Math.sqrt(Math.PI)));
   gl.uniform1f(u.uGas, st.z < 0.3 ? 0 : st.z < 0.8 ? 1 : 2); gl.uniform1f(u.uGasStep, clamp(view.hw / 420, 0.00028, 0.003)); gl.uniform1f(u.uRoad, road % 900); gl.uniform2f(u.uWheel, (road / M.TIRE_R) % (2 * Math.PI), M.SPEED / slowNow(st.z) / M.TIRE_R / 60);
   const eng = e2w([0.02, 0.105, 0]), far = Math.hypot(view.cam[0] - eng[0], view.cam[1] - eng[1], view.cam[2] - eng[2]), tr = [Math.max(0, far - 0.6), far + 0.6];
   gl.uniform2f(u.uTr, tr[0], tr[1]);
@@ -518,10 +529,10 @@ const CAP = {
 };
 const NOTE = {
   car: '',
-  engine: 'The near half of the block and its cover are left out to show the pistons. Not drawn: oil, coolant, the throttle, the gearbox and the exhaust system. The engine is drawn set lengthwise with its belt end toward the driver. In a car that end faces the front, or the side when the engine is set crosswise, as in most cars.',
+  engine: 'The near half of the block, its cover and the near engine mount are left out to show the pistons. Not drawn: oil, coolant, the throttle, the gearbox and the exhaust system. The engine is drawn set lengthwise with its belt end toward the driver. In a car that end faces the front, or the side when the engine is set crosswise, as in most cars.',
   cylinder: `The end of the engine is cut off and left out. Dots stand for gas. They are far fewer and far larger than molecules, and are in the picture's own colors, since air and gasoline vapor are colorless. Each dot is followed the whole way, in along the intake pipe or out of the injector and out along the exhaust pipe. So none appears or vanishes on the way, and the number in the cylinder follows the mass of gas there. Burned gas is hotter, so it is thinner. Its dots spread out and push the rest away from the plug. The dots move as a smooth flow. Real gas in a cylinder is turbulent, which mixes it. Here each dot drifts to a place of its own while the gas is squeezed. One dot in ${Math.round(M.AIR_FUEL + 1)} is drawn as fuel, its share of the mixture by mass. By count, fuel is 1 molecule in 60.`,
   flame: 'The cut is now just in front of the spark plug. Burned gas is drawn glowing orange so that it can be told apart. A real gasoline flame gives off only faint light, at short visible wavelengths, which we see as blue.',
-  molecules: `Atoms are drawn in the usual model colors, at their real spacing for this pressure and temperature. Each atom is a little smaller than its real size so that the shapes of the molecules can be seen. Real molecules fly in straight lines between collisions. Here each drifts about one place so that it stays in view. Iso-octane stands for the many hydrocarbons in gasoline. The burn of this group is stretched out so that it can be followed. So is the change from burned gas to fresh air. A real flame front passes a spot this small in a few millionths of a second, the fuel breaks up through many short-lived pieces that are not drawn, and about 1 molecule in 100 of the burned gas is carbon monoxide or nitric oxide. Also not drawn: argon, 1 molecule in 100 of air, and the burned gas left from the last cycle, about 1 molecule in ${Math.round(1 / M.LEFT_OVER)} before the burn. The motion of the molecules is slowed far more than the motion of the engine, or it would be a blur.`,
+  molecules: `Atoms are drawn in the usual model colors, at their real spacing for this pressure and temperature. Each atom is a little smaller than its real size so that the shapes of the molecules can be seen. The space between them is empty, and is drawn dark. Real molecules fly in straight lines between collisions. Here each drifts about one place so that it stays in view. Iso-octane stands for the many hydrocarbons in gasoline. The burn of this group is stretched out so that it can be followed. So is the change from burned gas to fresh air. A real flame front passes a spot this small in a few millionths of a second, the fuel breaks up through many short-lived pieces that are not drawn, and about 1 molecule in 100 of the burned gas is carbon monoxide or nitric oxide. Also not drawn: argon, 1 molecule in 100 of air, and the burned gas left from the last cycle, about 1 molecule in ${Math.round(1 / M.LEFT_OVER)} before the burn. The motion of the molecules is slowed far more than the motion of the engine, or it would be a blur.`,
 };
 const KEYS = { gas: [['#5ca3ff', 'air'], ['#4df26b', 'fuel'], ['#ff8a2a', 'burned gas, hot'], ['#8f7866', 'burned gas, cooled']], atoms: [['#3d3f45', 'carbon'], ['#ececec', 'hydrogen'], ['#e2382f', 'oxygen'], ['#3f66f0', 'nitrogen']], none: [] };
 function key(which) {

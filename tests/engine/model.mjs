@@ -194,6 +194,23 @@ ok(M.burnAt(M.SPOT_BURNS + M.BURN_SPAN[0] - 1e-6) === 0 && M.burnAt(M.SPOT_BURNS
   }
   // the fuel is not at the spot until the mixing gas has brought it: no carbon in view before then
   { let c = 0; for (const a of [60, 120, 200, 250]) for (let k = 0; k < 6; k++) c += seen(a, 0.7 + 3.1 * k).c; ok(c === 0, `${c} carbon atoms are in view before the fuel reaches the spot`); }
+  // molecules do not pass through each other: no atom of one is inside an atom of another, but for the little that is left where three meet
+  {
+    const V = { x0: -9, x1: 9, y0: -6, y1: 6, dist: 40 }, mols = (p) => (p > M.SPARK ? g.atoms.map((a) => (M.gasAt(p).burn >= 1 ? a.mP : a.mR)) : g.atoms.map((a) => a.mR));
+    for (const a of [200, 300, M.SPARK, M.SPOT_BURNS - 3, 400]) {
+      let near = 0, deep = 0, k = 0;
+      for (let tau = 0.4; tau < 12; tau += 1.7, k++) {
+        const n = place(g, a, tau, out, V), each = n / g.atoms.length, of = mols(a), bins = new Map(), key = (x, y, z) => x + ',' + y + ',' + z;
+        for (let i = 0; i < n; i++) { const c = key(...[0, 1, 2].map((j) => Math.floor(out[i * 8 + j] / 0.3))); if (!bins.has(c)) bins.set(c, []); bins.get(c).push(i); }
+        for (let i = 0; i < n; i++) { const [x, y, z] = [0, 1, 2].map((j) => Math.floor(out[i * 8 + j] / 0.3));
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (const j of bins.get(key(x + dx, y + dy, z + dz)) || []) {
+            if (j <= i || (i % each === j % each && of[Math.floor(i / each)] === of[Math.floor(j / each)])) continue;
+            const over = out[i * 8 + 3] + out[j * 8 + 3] - Math.hypot(out[i * 8] - out[j * 8], out[i * 8 + 1] - out[j * 8 + 1], out[i * 8 + 2] - out[j * 8 + 2]); if (over > 0.02) { near++; deep = Math.max(deep, over); }
+          } }
+      }
+      ok(near / k < 1.5, `at ${a.toFixed(0)}° molecules pass through each other: ${(near / k).toFixed(1)} pairs of atoms at a time, up to ${deep.toFixed(2)} nm deep`);
+    }
+  }
   // room: the cube the group fills follows pressure and temperature
   const e0 = M.groupEdge(M.SPARK), e1 = M.groupEdge(M.SPOT_BURNS + 3), e2 = M.groupEdge(100);
   ok(e0 > 7 && e0 < 14 && e1 > e0 && e2 > e0 * 1.6, `the group's cube: ${e2.toFixed(0)} nm at intake, ${e0.toFixed(0)} nm at the spark, ${e1.toFixed(0)} nm just burned`);
@@ -210,7 +227,7 @@ ok(M.burnAt(M.SPOT_BURNS + M.BURN_SPAN[0] - 1e-6) === 0 && M.burnAt(M.SPOT_BURNS
   ok(WORLD_FS.includes(`length(q.xy) - ${(M.TIRE_R - 0.012).toFixed(2)}`) && WORLD_FS.includes(`- 0.012; }`), 'the shader\'s tire is the model\'s size');
   ok(WORLD_FS.includes('vec3(0., 0.9455, 0.3256)') && M.VALVE_AXIS.join() === '0,0.9455,0.3256', 'the shader has the model\'s valve axis');
   ok(!WORLD_FS.includes('phi > 70. && phi < 125.'), 'the shader draws no spray of its own: the fuel is dots that leave the injector (flow.js)');
-  ok(/glow = M\.glow\(phi\)/.test(MAIN_JS) && /Math\.exp\(-glow \* glowPath\(/.test(MAIN_JS), 'main.js dims the dots behind the burned gas by the glow the shader draws');
+  ok(/glow = M\.glow\(phi\)/.test(MAIN_JS) && /glowThrough\(eye, x, y, z, cx, top, Rf, glow,/.test(MAIN_JS) && /u\.uFront, M\.FRONT_DEPTH/.test(MAIN_JS) && /exp\(-e \* e\) \* uFront/.test(WORLD_FS), 'main.js dims the dots behind the burned gas and the flame front by what the shader draws');
   // one cut for the metal and the gas, at fixed planes, and one glow at every zoom
   ok(!/gasCut|uGasCut/.test(MAIN_JS) && !WORLD_FS.includes('uGasCut') && WORLD_FS.includes('float cutX(){ return gSlab ? GAS_CUT : XC; }') && WORLD_FS.includes('if (gEnd && p.x < cutX()) return vec4(0.);'), 'the gas is cut at the metal\'s cross cut, which does not move with the zoom');
   ok(!/j < 3 && was\.end/.test(MAIN_JS) && /cut1 = now\.end \? \(now\.slab \? M\.GAS_CUT : M\.XC\) : -1e9/.test(MAIN_JS), 'every cylinder\'s dots are drawn, cut where the metal is');

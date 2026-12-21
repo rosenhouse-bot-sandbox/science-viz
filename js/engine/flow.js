@@ -14,7 +14,7 @@
 // so it takes three times the room: the dots are moved out from the plug, so that the burned gas fills the flame's
 // sphere and the unburned gas is squeezed into what is left (see expand).
 // Not modeled: turbulence, the tumble and swirl of a real intake, and pressure waves in the pipes.
-import * as M from './model.js?v=48b5d866';
+import * as M from './model.js?v=56cdd4ac';
 
 const { clamp, mix, DECK, BORE, ROOF, ROOF_SLOPE, EVO, IVC, SPARK } = M;
 export const FUEL_SHARE = 1 / (M.AIR_FUEL + 1);                      // the fuel's share of the mixture, by mass
@@ -266,6 +266,7 @@ export function* build() {
   const px = Float64Array.from(X), py = Float64Array.from(Y), pz = Float64Array.from(Z);
   const lab = new Uint8Array(N), gone = new Uint8Array(N), t0 = new Float32Array(N).fill(-1);
   const rec = Array.from({ length: N }, () => []), burns = Array.from({ length: N }, () => []), fuelAt = new Float32Array(N).fill(1e9);
+  const behind = new Float32Array(N).fill(-1);      // how far behind the flame front each dot was at the last step, m (less than 0: ahead of it)
   const lastT = new Float32Array(N).fill(-1e9), prevS = new Float64Array(N * 4), hasPrev = new Uint8Array(N), trav = new Float32Array(N);
   const v = [0, 0, 0], w = [0, 0, 0], q = [0, 0, 0], o3 = [0, 0, 0];
   // where dot i is in the engine: out of the copy, and squeezed with the chamber when the piston is near the top
@@ -295,6 +296,7 @@ export function* build() {
       const top = M.pistonTop(mid), vp = d_(M.pistonTop, mid), rho = density(mid), D = -d_(density, mid) / rho;
       const liftOf = (phi, sd) => (sd > 0 ? M.liftIn(phi) : M.liftEx(phi));
       if (closed) {
+        if (a === IVC) behind.fill(-1);
         if (a === IVC) for (let i = 0; i < N; i++) if (!gone[i]) { const p = phys(i, M.pistonTop(IVC), false, 1, 0); if (inChamber(p[0], p[1] - 0.0001, p[2])) {      // (with the gas that the closing valve pressed flat against its seat)
           toLabel(p[0], p[1], p[2], M.pistonTop(IVC), q); px[i] = unEdge((q[0] + 1) / 2); py[i] = unEdge(q[1]); pz[i] = unEdge(q[2]); lab[i] = 1; hx[i] = 4 * hash(i, 311 + 7 * cyc) - 2; hy[i] = 4 * hash(i, 312 + 7 * cyc) - 2; hz[i] = 4 * hash(i, 313 + 7 * cyc) - 2; } else { px[i] = p[0]; py[i] = p[1]; pz[i] = p[2]; } }
       } else {
@@ -375,7 +377,10 @@ export function* build() {
         if (t0[i] < 0) { if (z < Z_IN) t0[i] = tb; else continue; }
         const inside = inChamber(x, y, z), r = rec[i];
         if (inside) {
-          if (b > SPARK && b < 400 && Math.hypot(x, y - M.PLUG_GAP[1], z) < Rf && (!burns[i].length || tb - burns[i][burns[i].length - 1] > 360)) burns[i].push(tb);
+          if (b > SPARK && b < 400 && (!burns[i].length || tb - burns[i][burns[i].length - 1] > 360)) {      // the moment the front reaches it, between the last step and this one
+            const d = Math.min(Rf, 0.1) - Math.hypot(x, y - M.PLUG_GAP[1], z);
+            if (d >= 0) burns[i].push(tb - (b - a) * (behind[i] < 0 ? d / (d - behind[i]) : 1)); behind[i] = d;
+          }
         }
         const n = r.length, far = n ? Math.hypot(x - r[n - 3], y - r[n - 2], z - r[n - 1]) : 1;
         const end = -z > 0.20;

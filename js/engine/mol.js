@@ -1,7 +1,7 @@
 // Engine: the molecules. One small group of gas at the spot the Molecules scale looks at: two fuel molecules
 // with exactly the oxygen they need and the nitrogen that comes with it in air. Every atom is followed through
 // the burn, so that none appears or disappears: 2 C8H18 + 25 O2 -> 16 CO2 + 18 H2O.
-import { MIX, gasAt, groupEdge, freshAt, SPOT_FUEL, SPARK, wrap, smooth, mix, clamp } from './model.js?v=48b5d866';
+import { MIX, gasAt, groupEdge, freshAt, SPOT_FUEL, SPARK, wrap, smooth, mix, clamp } from './model.js?v=56cdd4ac';
 
 export const ATOM = {      // radius in nm (about 0.85 of the van der Waals radius), and the usual model colors
   C: { r: 0.145, col: [0.17, 0.18, 0.20] }, H: { r: 0.095, col: [0.90, 0.90, 0.90] }, O: { r: 0.130, col: [0.86, 0.13, 0.10] }, N: { r: 0.133, col: [0.16, 0.32, 0.92] },
@@ -70,7 +70,9 @@ export function makeGroup() {
     for (const m of hs) { const o = oAtoms[oi++]; atoms.push({ el: 'O', mR: o.m, offR: SHAPES.o2[o.k][1], mP: m, offP: SHAPES.h2o[0][1], w }); }
   }
   for (const m of n2) SHAPES.n2.forEach(([el, off]) => atoms.push({ el, mR: m, offR: off, mP: m, offP: off, w: null }));
-  return { before, after, atoms, fuel, o2, n2, co2, h2o };
+  const mols = [...before, ...after];      // fuel, oxygen, nitrogen, then what the burn makes: the first `before.length` are there before it, all from the nitrogen on are there after it
+  mols.forEach((m, i) => { m.i = i; m.push = [0, 0, 0]; });
+  return { before, after, atoms, fuel, o2, n2, co2, h2o, mols, nR: before.length, nP0: before.length - n2.length };
 }
 
 const rot = (m, off, tau) => {     // turn a place in the molecule by the molecule's own slow tumbling
@@ -83,10 +85,34 @@ const rot = (m, off, tau) => {     // turn a place in the molecule by the molecu
 function local(m, phi, tau, L) {
   return [0, 1, 2].map((i) => (m.c0[i] - 0.5 + m.amp[i] * Math.sin(m.w[i] * tau * m.slow + m.ph[i])) * L);
 }
+// ---- molecules do not pass through each other. Where two come nearer than they can, each is pushed out of the other, the lighter
+// one farther. The push grows from nothing as they meet, so they turn aside and nothing jumps.
+export const REACH = { fuel: 0.40, o2: 0.19, n2: 0.19, co2: 0.25, h2o: 0.19 };      // nm: how far a molecule's atoms reach from its middle
+const MASS = { fuel: 114, o2: 32, n2: 28, co2: 44, h2o: 18 };
+const CELL = 0.8, HASH = 1 << 15;      // the widest two can be and still touch (nm); how many bins the cells share
+const SOFT = 0.05;                     // nm: two that meet head-on turn aside over a few frames, not in one
+const heads = new Int32Array(HASH);
+let work = null;                       // x, y, z, reach and mass of every molecule in every copy, and the next one in its bin
+const bin = (i, j, k) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791)) & (HASH - 1);
+// at: x y z of N molecules in each of nc copies; lists[c] is the range of molecules that copy c holds. Adds up the pushes in D.
+function apart(mols, at, nc, lists, D) {
+  const N = mols.length; if (!work || work.length < nc * N) work = new Int32Array(nc * N);
+  heads.fill(-1); D.fill(0, 0, nc * N * 3);
+  for (let c = 0; c < nc; c++) for (let m = lists[c][0]; m < lists[c][1]; m++) {
+    const a = c * N + m, x = at[a * 3], y = at[a * 3 + 1], z = at[a * 3 + 2], i = Math.floor(x / CELL), j = Math.floor(y / CELL), k = Math.floor(z / CELL), rA = REACH[mols[m].kind], wA = MASS[mols[m].kind];
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (let dk = -1; dk <= 1; dk++) for (let b = heads[bin(i + di, j + dj, k + dk)]; b >= 0; b = work[b]) {
+      const X = x - at[b * 3], Y = y - at[b * 3 + 1], Z = z - at[b * 3 + 2]; if (Math.floor(at[b * 3] / CELL) !== i + di || Math.floor(at[b * 3 + 1] / CELL) !== j + dj || Math.floor(at[b * 3 + 2] / CELL) !== k + dk) continue;      // another cell in the same bin
+      const o = mols[b % N], need = rA + REACH[o.kind], d2 = X * X + Y * Y + Z * Z; if (d2 >= need * need) continue;
+      const d = Math.sqrt(d2), f = (need - d) / (d + SOFT), wB = MASS[o.kind], fa = f * wB / (wA + wB), fb = f - fa;
+      D[a * 3] += X * fa; D[a * 3 + 1] += Y * fa; D[a * 3 + 2] += Z * fa; D[b * 3] -= X * fb; D[b * 3 + 1] -= Y * fb; D[b * 3 + 2] -= Z * fb;
+    }
+    const h = bin(i, j, k); work[a] = heads[h]; heads[h] = a;
+  }
+}
 // how many cubes above its place in the group the fuel still is, at one angle
 const late = (phi) => { const p = wrap(phi); return p < SPARK ? 3 * (1 - smooth(SPOT_FUEL - 12, SPOT_FUEL + 12, p)) : 0; };
 // Where a molecule's middle is, in nm from the spot (in the copy of the group at the spot itself).
-export function centre(m, phi, tau, L) { const c = local(m, phi, tau, L); if (m.kind === 'fuel') c[1] += late(phi) * L; return c; }
+export function centre(m, phi, tau, L) { const c = local(m, phi, tau, L); if (m.kind === 'fuel') c[1] += late(phi) * L; for (let i = 0; i < 3; i++) c[i] += m.push[i]; return c; }
 // The group is repeated around itself, as many times as it takes to fill the view: gas goes on in every direction.
 // Copies are turned, each its own way, so the repeat is hard to see. The copies in front of and behind the spot are set
 // half a cube to the side, so that their fuel is not all in one line of sight: the view then holds the mixture's share of fuel.
@@ -110,24 +136,38 @@ export const copies = (t) => (t.x1 - t.x0 + 1) * ((t.y1 - t.y0 + 1) + (LAYERS - 
 // Early in each cycle the burned gas at the spot is replaced by fresh air (model.js, freshAt). Both move across the view
 // together, the fresh gas following the burned: every copy slides sideways, and a copy that has left at one side comes
 // in at the other as fresh gas. So the view holds as many molecules as the gas's density gives all through the change.
+let at = null, D = null, E = null;      // where the molecules are, and how far each is pushed: before the burn (or all the gas, outside it), and after it
 export function place(group, phi, tau, out, box, alpha = 1, start = 0) {
   const p = wrap(phi), L = groupEdge(phi), x = gasAt(phi).burn, t = tiles(box, L), al = 1 + clamp(alpha, 0, 1);
   const u = p < SPARK ? freshAt(phi) : 0, nx = t.x1 - t.x0 + 1, slide = u > 0 && u < 1 ? u * nx : 0;
-  const memo = new Map(), v = [0, 0, 0], up = late(phi) * L;
-  const mid = (m) => { let c = memo.get(m); if (!c) { c = local(m, phi, tau, L); memo.set(m, c); } return c; };
+  const v = [0, 0, 0], up = late(phi) * L, { mols } = group, N = mols.length, R = [0, group.nR], P = [group.nP0, N];
+  const cs = [], lists = [], burning = p >= SPARK && x > 0 && x < 1;      // the copies of the group: how each is turned, where it is, whether it is fresh gas
+  let base = 0;
+  for (let iz = -1; iz <= 1; iz++) { const off = iz ? 0.5 : 0, ya = iz ? t.y0 - 1 : t.y0;
+    for (let ix = t.x0; ix <= t.x1; ix++) for (let iy = ya; iy <= t.y1; iy++) {
+      let xs = ix + slide, fresh = p < SPARK && u >= 1;
+      if (xs > t.x1 + 0.5) { xs -= nx; fresh = true; }      // this copy has left at one side: it is fresh gas coming in at the other
+      if (!ix && !iy && !iz) base = cs.length;
+      cs.push({ t: turnOf(ix, iy, iz), x: (xs + off) * L, y: (iy + off) * L, z: iz * L, fresh }); lists.push(p >= SPARK ? (x >= 1 ? P : R) : fresh ? R : P);
+    } }
+  const nc = cs.length; if (!at || at.length < nc * N * 3) { at = new Float32Array(nc * N * 3); D = new Float32Array(nc * N * 3); E = new Float32Array(nc * N * 3); }
+  const mid = mols.map((m) => local(m, phi, tau, L));
+  for (let c = 0; c < nc; c++) { const C = cs[c]; for (let m = 0; m < N; m++) { turn(mid[m], C.t, v); const o = (c * N + m) * 3; at[o] = v[0] + C.x; at[o + 1] = v[1] + C.y + (C.fresh && mols[m].kind === 'fuel' ? up : 0); at[o + 2] = v[2] + C.z; } }
+  apart(mols, at, nc, lists, D); if (burning) apart(mols, at, nc, lists.map(() => P), E);
+  const eN = burning ? smooth(0.04, 0.96, x) : 0;      // the nitrogen is there all through the burn, and passes from one set of neighbors to the other
   let n = start;
   for (const a of group.atoms) {
-    const at = ATOM[a.el], cR = mid(a.mR), oR = rot(a.mR, a.offR, tau), qR = [cR[0] + oR[0], cR[1] + oR[1], cR[2] + oR[2]];
-    let qP = qR, qB = qR;      // in its molecule after the burn; and part way, while the group burns
-    if (a.w) { const cP = mid(a.mP), oP = rot(a.mP, a.offP, tau); qP = [cP[0] + oP[0], cP[1] + oP[1], cP[2] + oP[2]]; const e = smooth(a.w[0], a.w[1], x); qB = e <= 0 ? qR : e >= 1 ? qP : [0, 1, 2].map((i) => mix(qR[i], qP[i], e)); }
-    for (let iz = -1; iz <= 1; iz++) { const off = iz ? 0.5 : 0, ya = iz ? t.y0 - 1 : t.y0;
-      for (let ix = t.x0; ix <= t.x1; ix++) for (let iy = ya; iy <= t.y1; iy++) {
-        let xs = ix + slide, fresh = p < SPARK && u >= 1;
-        if (xs > t.x1 + 0.5) { xs -= nx; fresh = true; }      // this copy has left at one side: it is fresh gas coming in at the other
-        const q = p >= SPARK ? qB : fresh ? qR : qP, o = n * 8; turn(q, turnOf(ix, iy, iz), v);
-        out[o] = v[0] + (xs + off) * L; out[o + 1] = v[1] + (iy + off) * L + (fresh && a.mR.kind === 'fuel' ? up : 0); out[o + 2] = v[2] + iz * L; out[o + 3] = at.r; out[o + 4] = at.col[0]; out[o + 5] = at.col[1]; out[o + 6] = at.col[2]; out[o + 7] = al; n++;
-      } }
+    const el = ATOM[a.el], cR = mid[a.mR.i], oR = rot(a.mR, a.offR, tau), qR = [cR[0] + oR[0], cR[1] + oR[1], cR[2] + oR[2]];
+    let qP = qR, qB = qR, e = burning ? eN : 0;      // in its molecule after the burn; and part way, while the group burns
+    if (a.w) { const cP = mid[a.mP.i], oP = rot(a.mP, a.offP, tau); qP = [cP[0] + oP[0], cP[1] + oP[1], cP[2] + oP[2]]; e = smooth(a.w[0], a.w[1], x); qB = e <= 0 ? qR : e >= 1 ? qP : [0, 1, 2].map((i) => mix(qR[i], qP[i], e)); }
+    for (let c = 0; c < nc; c++) {
+      const C = cs[c], o = n * 8, before = p >= SPARK ? !burning && x <= 0 : C.fresh; turn(p >= SPARK ? qB : C.fresh ? qR : qP, C.t, v);
+      const r = (c * N + a.mR.i) * 3, q = (c * N + a.mP.i) * 3, w = burning ? e : before ? 0 : 1, F = burning ? E : D;      // pushed as its molecule is
+      for (let i = 0; i < 3; i++) v[i] += (w < 1 ? D[r + i] * (1 - w) : 0) + (w > 0 ? F[q + i] * w : 0);
+      out[o] = v[0] + C.x; out[o + 1] = v[1] + C.y + (C.fresh && a.mR.kind === 'fuel' ? up : 0); out[o + 2] = v[2] + C.z; out[o + 3] = el.r; out[o + 4] = el.col[0]; out[o + 5] = el.col[1]; out[o + 6] = el.col[2]; out[o + 7] = al; n++;
+    }
   }
+  for (const m of mols) { const o = (base * N + m.i) * 3; for (let i = 0; i < 3; i++) m.push[i] = !burning ? D[o + i] : m.i >= group.nR ? E[o + i] : m.i < group.nP0 ? D[o + i] : mix(D[o + i], E[o + i], eN); }
   return n;
 }
 export const ATOMS = 2 * 26 + 25 * 2 + 94 * 2, MAX_COPIES = 330, MAX_ATOMS = MAX_COPIES * ATOMS;
