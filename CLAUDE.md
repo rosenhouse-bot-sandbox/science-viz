@@ -183,6 +183,9 @@ Before pushing:
   `node tests/engine/flow.mjs` (no browser needed): it works out the paths of the gas dots and fails if gas is
   made or lost against the model, sits unevenly in the cylinder, is inside metal, passes a shut valve, or leaves
   any way but down the exhaust pipe. A dot of gas is never faded in or out to hide a gap in the flow.
+  After changing a part's shape in `js/engine/shaders.js`, run `node tests/engine/solids.mjs` (about a minute; it needs
+  the browser): it reads the shader's distance functions back as numbers and fails if two parts share space at any crank
+  angle, the rod could not swing on its wrist pin, or a shaft, a pin or the engine is held by nothing.
   Then `node tests/engine/page.mjs` (`--quick` for the desktop only): it presses every control at a
   desktop and a phone size, checks the labels, steps both sliders end to end comparing each picture with
   the one before, and fails on a jump, a control that moved, labels that overlap, or a console error.
@@ -203,7 +206,7 @@ Before pushing:
   `js/shoulder/`, `css/shoulder.css` or `shoulder/data/`, run `node tests/stamp.mjs shoulder`.
 - For Overshoot saccades, run `node tests/saccade/model.mjs` (no browser needed) after changing the model: it fails if
   saccade timing leaves the measured main sequence, a measured gain is not the gain set, a saccade's kind does not fit
-  its definition, a muscle pulls or shortens the wrong way, a muscle enters the eye or another muscle, the trace steps where there is no saccade, a caption is untrue at some target speed, or the eyes twist. Then
+  its definition, a muscle pulls or shortens the wrong way, a muscle enters the eye or another muscle, a muscle or nerve is not a closed solid, the trace steps where there is no saccade, a caption is untrue at some target speed, or the eyes twist. Then
   `node tests/saccade/page.mjs` (`--quick` for the desktop only). Numbers on screen come from `js/saccade/model.js`;
   anything that is the page's own choice, not a measured value, says so in `js/saccade/facts.js`. After changing any
   file under `js/saccade/` or `css/saccade.css`, run `node tests/stamp.mjs saccade`.

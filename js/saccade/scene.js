@@ -1,8 +1,8 @@
 // Overshoot saccades: the 3D picture. Two eyes with their six muscles and optic nerves, and the screen they
 // watch, all at true size in mm. The screen's picture (grid, target, where the eyes land) is drawn on a 2D canvas
 // and shown on the screen as a texture. Nothing here decides anything: it draws what model.js computes.
-import { program, meshBuffers, normals, perspective, lookAt, mul4 } from '../gl/gl.js?v=244a53ac';
-import { EYE_R, MUSCLES, OPTIC, SCREEN, TUBE, tube, eyeMuscles, eyeCenter, rot, onScreen, LOOP_R, BAR_R, LOOP_N } from './model.js?v=244a53ac';
+import { program, meshBuffers, normals, perspective, lookAt, mul4 } from '../gl/gl.js?v=36d5478c';
+import { EYE_R, MUSCLES, SCREEN, TUBE, eyeMuscles, eyeCenter, rot, onScreen, LOOP_R, BAR_R, LOOP_N, whiteTo, opticNerve, IRIS } from './model.js?v=36d5478c';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aT;
@@ -54,7 +54,7 @@ void main(){
     float streak = noise(a * 38.) * 0.6 + noise(a * 91. + q * 4.) * 0.4;
     vec3 outer = vec3(0.22, 0.36, 0.52), inner = vec3(0.55, 0.42, 0.22);
     vec3 base = mix(inner, outer, smoothstep(0.12, 0.45, q)) * (0.7 + 0.55 * streak);
-    base *= 1. - 0.65 * smoothstep(0.82, 1., q);              // the darker ring at the iris edge
+    base *= 1. - 0.65 * smoothstep(0.66, 0.9, q);             // the darker ring at the iris edge, where the white of the eye meets it
     o = vec4(lit(base, n, 0.05, 20.) * 0.9, 1.); return;
   }
   if (uKind == 4) {                    // the clear cornea: only its shine and its edge show
@@ -96,11 +96,11 @@ function sphereCap(r, th0, th1, nTh, nPh, center = [0, 0, 0]) {
   for (let i = 0; i < nTh; i++) for (let j = 0; j < nPh; j++) { const a = i * (nPh + 1) + j, b = a + nPh + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   return { pos: new Float32Array(pos), tt: new Float32Array(tt), idx: new Uint16Array(idx) };
 }
-function disc(r, z, nR, nPh) {
+function disc(r, z, bulge, nR, nPh) {
   const pos = [], tt = [], idx = [], nor = [];
   for (let i = 0; i <= nR; i++) for (let j = 0; j <= nPh; j++) {
     const q = i / nR, ph = 2 * Math.PI * j / nPh, rr = r * q;
-    pos.push(rr * Math.cos(ph), rr * Math.sin(ph), z - 0.25 * q * q); tt.push(q, ph, 0); nor.push(0, 0, -1);
+    pos.push(rr * Math.cos(ph), rr * Math.sin(ph), z - bulge * q * q); tt.push(q, ph, 0); nor.push(0, 0, -1);
   }
   for (let i = 0; i < nR; i++) for (let j = 0; j < nPh; j++) { const a = i * (nPh + 1) + j, b = a + nPh + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   return { pos: new Float32Array(pos), tt: new Float32Array(tt), idx: new Uint16Array(idx), nor: new Float32Array(nor) };
@@ -132,10 +132,23 @@ function torus(R, rt, n1, n2) {
 }
 
 const NS = TUBE.ns, NA = TUBE.na;                        // samples along a muscle and round it (the shapes are made in model.js)
-function tubeIndex(ns, na) {
+// A muscle and a nerve are solid, so each end of a tube is closed by a flat face: the end ring's points again, with the
+// face's own normal, and a point in the middle.
+const SIDE = NS * (NA + 1), CAP = NA + 2, NV = SIDE + 2 * CAP;
+export function tubeIndex(ns = NS, na = NA) {
   const idx = [];
   for (let i = 0; i < ns - 1; i++) for (let j = 0; j < na; j++) { const a = i * (na + 1) + j, b = a + na + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  for (let e = 0; e < 2; e++) for (let j = 0; j < na; j++) { const c = SIDE + e * CAP; idx.push(c + na + 1, c + j, c + j + 1); }
   return new Uint16Array(idx);
+}
+export function closed(body, T) {      // a tube's points, normals and the shader's numbers, with its two faces added (T: the arrays to fill)
+  T.pos.set(body.pos); T.nor.set(body.nor);
+  for (let e = 0; e < 2; e++) {
+    const r = body.rings[e ? NS - 1 : 0], from = (e ? NS - 1 : 0) * (NA + 1), to = SIDE + e * CAP, n = e ? r.t : [-r.t[0], -r.t[1], -r.t[2]], mid = [0, 0, 0];
+    for (let j = 0; j <= NA; j++) for (let k = 0; k < 3; k++) { const v = body.pos[(from + j) * 3 + k]; T.pos[(to + j) * 3 + k] = v; T.tt[(to + j) * 3 + k] = T.tt[(from + j) * 3 + k]; if (j < NA) mid[k] += v / NA; }
+    for (let k = 0; k < 3; k++) { T.pos[(to + NA + 1) * 3 + k] = mid[k]; T.tt[(to + NA + 1) * 3 + k] = T.tt[from * 3 + k]; for (let j = 0; j < CAP; j++) T.nor[(to + j) * 3 + k] = n[k]; }
+  }
+  return T;
 }
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -148,7 +161,7 @@ export function makeScene(gl) {
   const mk = (m) => { const b = meshBuffers(gl, m.pos.length / 3, m.idx); b.setPos(m.pos); b.setNor(m.nor || normals(m.pos, m.idx)); b.setTT(m.tt); return b; };
   const LIMBUS = Math.asin(5.2 / EYE_R);
   const sclera = mk(sphereCap(EYE_R, LIMBUS, Math.PI, 40, 56));
-  const iris = mk(disc(6.1, -10.25, 18, 72));
+  const iris = mk(disc(IRIS.r, IRIS.z, IRIS.bulge, 18, 72));                  // it reaches just past the hole in the white, and stays behind it
   // the cornea: part of a smaller sphere, radius 7.8 mm, standing out in front of the white of the eye
   const cc = [0, 0, -5], c = sphereCap(7.8, 0, Math.acos((10.8 - 5) / 7.8) + 0.02, 14, 56, cc);
   const cornea = mk({ ...c, nor: (() => { const nn = new Float32Array(c.pos.length); for (let i = 0; i < c.pos.length; i += 3) { const d = norm(sub([c.pos[i], c.pos[i + 1], c.pos[i + 2]], cc)); nn.set(d, i); } return nn; })() });
@@ -161,8 +174,9 @@ export function makeScene(gl) {
   const back = mk({ pos: new Float32Array([-1, -1, 0.9999, 1, -1, 0.9999, 1, 1, 0.9999, -1, 1, 0.9999]), nor: new Float32Array(12), tt: new Float32Array(12), idx: new Uint16Array([0, 1, 2, 0, 2, 3]) });
   const loop = mk(torus(LOOP_R, BAR_R, 20, 8));                 // the trochlea: the loop the superior oblique runs through
   // the muscles and optic nerves change shape every frame
-  const tIdx = tubeIndex(NS, NA), tubes = [];
-  const buffers = () => ({ b: meshBuffers(gl, NS * (NA + 1), tIdx, true), tt: new Float32Array(NS * (NA + 1) * 3) });
+  const tIdx = tubeIndex(), tubes = [];
+  const buffers = () => ({ b: meshBuffers(gl, NV, tIdx, true), pos: new Float32Array(NV * 3), nor: new Float32Array(NV * 3), tt: new Float32Array(NV * 3) });
+  const put = (T, body) => { closed(body, T); T.b.setPos(T.pos); T.b.setNor(T.nor); T.b.setTT(T.tt); };
   for (let i = 0; i < 2 * (MUSCLES.length + 1); i++) tubes.push(buffers());
   const beam = meshBuffers(gl, 8, new Uint16Array([0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6]), true);
   // the screen's picture
@@ -224,16 +238,11 @@ export function makeScene(gl) {
       for (const m of MUSCLES) {
         const b = bodies[m.id], T = tubes[k++], tag = e.pick === m.id ? -1 : e.drive[m.id], end = b.rings[NS - 1].s;
         // for the shader: mm from the insertion, how hard the muscle is driven (or -1 for the one picked), tendon length
-        for (let i = 0; i < NS; i++) for (let j = 0; j <= NA; j++) { const q = (i * (NA + 1) + j) * 3; T.tt[q] = end - b.rings[i].s; T.tt[q + 1] = tag; T.tt[q + 2] = m.tendon; }
-        T.b.setPos(b.pos); T.b.setNor(b.nor); T.b.setTT(T.tt);
+        for (let i = 0; i < NS; i++) for (let j = 0; j <= NA; j++) { const q = (i * (NA + 1) + j) * 3; T.tt[q] = end - b.rings[i].s; T.tt[q + 1] = tag; T.tt[q + 2] = whiteTo(m); }
+        put(T, b);
       }
-      // the optic nerve: from the back of the eye, a little toward the nose, to the back of the orbit, with slack
-      const mir = (p) => [e.side * p[0], p[1], p[2]], ex = rot(e.R, mir(OPTIC.exit)), nOut = norm(ex), ap = mir(OPTIC.apex);
-      const P0 = add(ex, mul(nOut, -1.5)), P1 = add(ex, mul(nOut, 11)), P2 = add(ap, [e.side * 3, -1, -9]), P3 = ap;
-      const bez = (s) => { const t = s / 40, a = 1 - t; return add(add(mul(P0, a * a * a), mul(P1, 3 * a * a * t)), add(mul(P2, 3 * a * t * t), mul(P3, t * t * t))).map((x, i) => x + ctr[i]); };
-      const fr = (s) => cross(norm(sub(bez(Math.min(40, s + 0.5)), bez(Math.max(0, s - 0.5)))), [0, 1, 0]);
-      const nerve = tube(bez, 40, fr, () => [1.8, 1.8, 0], ctr), T = tubes[k++];
-      T.tt.fill(0); T.b.setPos(nerve.pos); T.b.setNor(nerve.nor); T.b.setTT(T.tt);
+      const nerve = opticNerve(e.R, e.side, ctr), T = tubes[k++];
+      T.tt.fill(0); put(T, nerve);
     }
   }
 

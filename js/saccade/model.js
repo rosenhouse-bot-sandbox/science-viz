@@ -258,6 +258,9 @@ export function turnOf(dir) {
 // eye's axis here, so it is 25.7° round from the front. Origins: a ring 4.5 mm across at the back of the orbit, which
 // lies 13 mm toward the nose and 32 mm behind the eye's center. The two obliques run from the front of the orbit.
 const LIMBUS = Math.asin(5.2 / EYE_R);
+// The iris: a disc a little behind the hole in the white of the eye (z: its middle; bulge: how much farther forward its edge is).
+// It is wider than the hole, and all of what is behind the white stays behind it.
+export const IRIS = { r: 5.6, z: -10.25, bulge: 0.25, hole: 5.2 };
 const APEX = [-13, 0, 32];
 const recti = (deg, x, y) => { const a = LIMBUS + deg / EYE_R; return [x * Math.sin(a) * EYE_R, y * Math.sin(a) * EYE_R, -Math.cos(a) * EYE_R]; };
 const unitAt = (v) => { const l = Math.hypot(...v); return v.map((x) => x * EYE_R / l); };
@@ -269,6 +272,8 @@ export const MUSCLES = [
   { id: 'so', name: 'Superior oblique', short: 'runs through a loop at the front of the orbit; turns the eye down and twists it', ins: unitAt([0.38, 0.55, 0.74]), org: [APEX[0] - 3, 6, APEX[2] - 2], troch: [-15, 14, -7], width: 8, tendon: 26 },
   { id: 'io', name: 'Inferior oblique', short: 'runs under the eye from the front; turns the eye up and twists it', ins: unitAt([0.6, -0.25, 0.76]), org: [-11, -14, -9], width: 9, tendon: 1.5 },
 ];
+// where the muscle turns from red belly to white tendon, mm from the insertion. The superior oblique has become tendon before it reaches its loop.
+export const whiteTo = (m) => (m.troch ? m.tendon + LOOP_R + 6 : m.tendon);
 export const OPTIC = { exit: unitAt([-0.25, 0.03, 0.96]), apex: APEX };
 
 // the straight run from a fixed point O to the eye, then the arc round the eye to the insertion I (both in the eye's
@@ -348,19 +353,22 @@ export function muscleShape(m, s, e) {
 // direction across the tube's width. shape(s, e): [half width, half thickness, lift]; lift moves the ring's middle
 // outward from `center` (the eye's center). extra[i], if given, lifts ring i further. Near the eye a ring is bent to
 // lie round it. Returns the points, their normals, and each ring's middle and frame (ringsOnly: just the rings).
-export function tube(at, L, frame, shape, center, extra = null, ringsOnly = false) {
+// round: a tube that runs into the eye (the optic nerve). It is not bent round the eye, and no ring is turned over
+// from the one before it, which on a tube that points at the eye's center would leave a crack.
+export function tube(at, L, frame, shape, center, extra = null, ringsOnly = false, round = false) {
   const { ns, na } = TUBE, pos = ringsOnly ? null : new Float32Array(ns * (na + 1) * 3), nor = ringsOnly ? null : new Float32Array(ns * (na + 1) * 3), rings = [];
-  let prevW = null;
+  let prevW = null, prevB = null;
   for (let i = 0; i < ns; i++) {
     const s = L * i / (ns - 1), p = at(s), p2 = at(Math.min(L, s + 0.05)), p1 = at(Math.max(0, s - 0.05));
     const t = vnorm(vsub(p2, p1));
     let w = frame(s, p); w = vnorm(vsub(w, vmul(t, vdot(w, t))));
     if (prevW && vdot(w, prevW) < 0) w = vmul(w, -1);
     prevW = w;
-    let b = vcross(t, w); if (vdot(b, vsub(p, center)) < 0) b = vmul(b, -1);
+    let b = vcross(t, w); if (vdot(b, round && prevB ? prevB : vsub(p, center)) < 0) b = vmul(b, -1);
+    prevB = b;
     const [hw, hh, lift = 0] = shape(s, L - s), C = vadd(p, vmul(b, lift + (extra ? extra[i] : 0))), rC = Math.hypot(...vsub(C, center)), out1 = vnorm(vsub(C, center));
     // near the eye the muscle lies on it: its width curves round the eye instead of standing off it flat
-    const k2 = rC < EYE_R + 4 ? smooth((EYE_R + 4 - rC) / 3) : 0;
+    const k2 = !round && rC < EYE_R + 4 ? smooth((EYE_R + 4 - rC) / 3) : 0;
     for (let j = 0; j <= na && !ringsOnly; j++) {
       const a = 2 * Math.PI * j / na, ca = Math.cos(a), sa = Math.sin(a), k = (i * (na + 1) + j) * 3;
       let q = vadd(C, vadd(vmul(w, hw * ca), vmul(b, hh * sa))), nn = vnorm(vadd(vmul(w, ca / hw), vmul(b, sa / hh)));
@@ -374,6 +382,14 @@ export function tube(at, L, frame, shape, center, extra = null, ringsOnly = fals
     rings.push({ s, C: vsub(C, center), t, w, b, hw, hh, rC, k2 });
   }
   return { pos, nor, rings, L };
+}
+// The optic nerve: from the back of the eye, a little toward the nose, to the back of the orbit, with slack.
+export function opticNerve(R, side = 1, center = [0, 0, 0]) {
+  const mir = (p) => [side * p[0], p[1], p[2]], ex = rot(R, mir(OPTIC.exit)), out = vnorm(ex), P3 = mir(OPTIC.apex);
+  const P0 = vadd(ex, vmul(out, -1.5)), P1 = vadd(ex, vmul(out, 11)), P2 = vadd(P3, [side * 3, -1, -9]);
+  const at = (s) => { const t = s / 40, a = 1 - t; return vadd(center, vadd(vadd(vmul(P0, a * a * a), vmul(P1, 3 * a * a * t)), vadd(vmul(P2, 3 * a * t * t), vmul(P3, t * t * t)))); };
+  const frame = (s) => vcross(vnorm(vsub(at(Math.min(40, s + 0.5)), at(Math.max(0, s - 0.5)))), [0, 1, 0]);
+  return tube(at, 40, frame, () => [1.8, 1.8, 0], center, null, false, true);
 }
 // Where two muscles cross, one lies on the eye and the other rides over it. The tendon of the superior oblique runs
 // under the superior rectus [shumway]. The inferior oblique passes between the inferior rectus and the floor of the
@@ -465,10 +481,10 @@ export function muscleBody(m, R, side = 1, center = [0, 0, 0], under = null, hol
     }
     if (need.some((v) => v > 0)) {
       // spread the lift over W rings each way and smooth it, never below what a ring asked for; it dies away over the
-      // last 1.2 mm, so that the muscle still ends where it is fixed to the eye
+      // last 4 mm, so that the tendon lies on the eye where it is fixed to it
       const wide = new Float32Array(ns); extra = new Float32Array(ns);
       for (let i = 0; i < ns; i++) for (let k = Math.max(0, i - W); k <= Math.min(ns - 1, i + W); k++) wide[i] = Math.max(wide[i], need[k]);
-      for (let i = 0; i < ns; i++) { let a = 0; for (let k = i - W; k <= i + W; k++) a += wide[clamp(k, 0, ns - 1)]; extra[i] = a / (2 * W + 1) * smooth((Ld - body.rings[i].s) / 1.2); }
+      for (let i = 0; i < ns; i++) { let a = 0; for (let k = i - W; k <= i + W; k++) a += wide[clamp(k, 0, ns - 1)]; extra[i] = a / (2 * W + 1) * smooth((Ld - body.rings[i].s) / 4); }
       body = tube(at, Ld, frame, shape, center, extra);
     } else body = tube(at, Ld, frame, shape, center);
   }

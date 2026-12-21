@@ -10,6 +10,16 @@ A rod keeps its length. One end goes round with the crank pin and the other stay
 - Pistons 1 and 4 move together. Pistons 2 and 3 are half a turn from them.
 - No rod stretches, bends or passes through a cylinder wall or a piston.
 - The crank turns one way at a steady speed.
+- A rod can swing only about a pin that lies along the crankshaft's line. The wrist pin runs front to back in the engine, and the piston's skirt is whole on the two sides that take the rod's sideways push.
+
+## Every part is held by another
+
+Nothing in an engine hangs in the air, and no two solid parts share space.
+
+- The crankshaft and both camshafts turn in bearings: one at each end and one between each two cylinders.
+- The engine stands on mounts: rubber blocks on the car's rails.
+- The body of a car is a thin shell round an empty cabin. A cut through it shows a thin edge, not a solid mass.
+- The injector's tip stops above the piston at the top of its stroke.
 
 ## One cycle takes two turns
 
@@ -61,6 +71,7 @@ In a gas, pressure is proportional to density times temperature. Sound crosses t
 The spark lights the mixture at the plug's gap. A thin flame front then moves outward through the mixture, much slower than sound.
 
 - The spark jumps a gap between two electrodes that are part of the plug. The plug reaches the chamber through the head. Body, thread and electrodes are one piece in any cut.
+- The burned gas is a ball about the plug, cut off by the metal. Unburned gas between the eye and the ball is in front of it, and shows in front of it.
 - The flame starts at the plug and nowhere else. It only advances, and it stops at metal.
 - The burn takes time, so the spark comes before the top of the stroke. Some mixture burns while the stroke is still compression.
 - Pressure peaks a little after the top, not at the spark.
@@ -74,6 +85,7 @@ The spark lights the mixture at the plug's gap. A thin flame front then moves ou
 Burning rearranges atoms: 2 C₈H₁₈ + 25 O₂ → 16 CO₂ + 18 H₂O.
 
 - Every carbon, hydrogen and oxygen atom there before the reaction is there after it.
+- Two molecules never share space. They turn aside where they meet.
 - Nitrogen is four fifths of the air and comes through unchanged.
 - About one molecule in sixty of the mixture is fuel. Any view of the mixture holds about that share.
 - Fuel comes out of the injector as a spray of liquid, over a few milliseconds. Air does not turn into fuel.

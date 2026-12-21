@@ -880,7 +880,7 @@ What is computed, not typed:
 - At Molecules, a group of 121 molecules (2 fuel, 25 oxygen, 94 nitrogen) in a cube whose edge
   follows the pressure and temperature at that spot (about 24 nm during intake, 12 nm at the spark).
   Every atom is followed through the reaction into 16 carbon dioxide and 18 water molecules; the
-  nitrogen is unchanged. Early in the intake stroke (about 35°), when the dots bring fresh air to the spot, the burned group and the fresh one cross the view together, so the count goes from 128 back to 121 and the view never empties.
+  nitrogen is unchanged. Where two molecules meet, each is pushed out of the other, the lighter one farther, so none passes through another. Early in the intake stroke (about 35°), when the dots bring fresh air to the spot, the burned group and the fresh one cross the view together, so the count goes from 128 back to 121 and the view never empties.
 
 Where the picture simplifies, which the page also says:
 
@@ -911,6 +911,8 @@ Where the picture simplifies, which the page also says:
 - The valves are 32 mm (intake) and 28 mm (exhaust) across and the spark plug's gap is 0.9 mm, as
   in a real engine of this size. The fuel spray is one narrow cone of dots; a real injector makes
   several, of droplets far smaller than a dot.
+- The engine stands on two mounts, rubber blocks on the rails of the engine bay. The third, on the gearbox, is not drawn.
+  The car's body is a shell 3 cm thick, several times thicker than a real one, round an empty cabin.
 - Not drawn: oil, coolant, the throttle, the flywheel, the gearbox, the exhaust system, the alternator and its belt.
   Knock is left out: it does not happen at this light load.
 
@@ -923,7 +925,8 @@ the page loads itself again at the same zoom and angle.
 Code: `model.js` the engine's geometry, timing, pressure and gas; `flow.js` how the gas moves: the path of
 each dot; `mol.js` the molecules and where each atom goes; `shaders.js` the car, engine and the flame's glow; `main.js` the camera, cuts, labels, panel and
 controls. `css/engine.css` is the stylesheet. `node tests/engine/model.mjs` checks the model without a
-browser, and `node tests/engine/flow.mjs` the gas dots' paths; `node tests/engine/page.mjs` presses every control in a real one and steps both sliders end
+browser, and `node tests/engine/flow.mjs` the gas dots' paths; `node tests/engine/solids.mjs` runs the shader's own shapes
+and checks that no two parts share space and that every part is held; `node tests/engine/page.mjs` presses every control in a real one and steps both sliders end
 to end looking for jumps.
 
 ## Shoulder
@@ -1068,7 +1071,7 @@ this in "What the clinic's note may mean". It opens on poor pursuit with oversho
   last 5 s's saccades overshot, and the last saccade's size, duration and top speed. "Each muscle" lists
   all six with their nerve signals; pointing at one lights it in gold.
 - **Tests**: `node tests/saccade/model.mjs` (no browser) checks the main sequence, gains, how often each kind of saccade happens with each setting at every target speed from 5 to 40°/s, that learned pursuit does not lag, that the trace steps only at saccades, that no two muscles share space, the definitions, a jump to a still target, each muscle's pull and length
-  change, Listing's law, Hering's law and the nerve burst and pause. `node tests/saccade/page.mjs`
+  change, Listing's law, Hering's law, the nerve burst and pause, and that muscles and nerves are closed solids and the iris stays behind the white of the eye. `node tests/saccade/page.mjs`
   (`--quick` for the desktop only) presses every control at a desktop and a phone size. After changing
   any file under `js/saccade/` or `css/saccade.css`, run `node tests/stamp.mjs saccade`.
   `node tests/saccade/shots.mjs <dir>` writes screenshots for a reviewer.

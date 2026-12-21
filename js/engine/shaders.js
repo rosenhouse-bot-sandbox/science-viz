@@ -6,6 +6,7 @@ export const WORLD_FS = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uCenter; uniform vec3 uCam, uRt, uUp, uFw, uSun; uniform float uTan;
 uniform float uPhi, uCutCar, uCutLift, uCutEnd, uCutSlab, uGas, uGasStep, uRoad; uniform vec2 uTr, uWheel;
+uniform float uFront;      // how thickly the flame front hides what is behind it, per m
 uniform vec4 uRf, uGlow;      // for each cylinder, from the model: how far its flame front has got from the plug (m), and how strongly its burned gas glows (per m)
 layout(location = 0) out vec4 o; layout(location = 1) out vec4 o2;      // the picture; and how far away each pixel's surface is, for the dots of gas drawn after
 const vec3 EO = vec3(1.30, 0.36, 0.0);
@@ -53,6 +54,11 @@ float coverD(vec3 p){
   float d = box(p, vec3(0., 0.352, 0.), vec3(0.215, 0.026, 0.09), 0.008);
   return max(d, -box(p, vec3(0., 0.340, 0.), vec3(0.211, 0.034, 0.086), 0.006));
 }
+// the camshafts' bearings: five to a shaft, at the ends and between the cylinders, standing on the head
+float bearD(vec3 p){
+  vec2 c = vec2(p.y - 0.3415, abs(p.z) - 0.0577);
+  return max(min(length(c) - 0.0185, box2(c + vec2(0.0095, 0.), vec2(0.0095, 0.0185))), abs(p.x - 0.096 * clamp(floor(p.x / 0.096 + .5), -2., 2.)) - 0.0075);
+}
 vec2 headD(vec3 p){
   float xl; cylOf(p.x, xl);
   float d = box(p, vec3(0., (DECK + 0.326) * .5, 0.), vec3(0.215, (0.326 - DECK) * .5, 0.09), 0.002);
@@ -69,6 +75,7 @@ vec2 headD(vec3 p){
   float po = portDist(vec3(max(f.x, 0.), f.yz));       // outside the head the two ports of a cylinder are one pipe
   float tube = max(max(po - 0.0145, -(po - 0.011)), max(0.088 - f.z, f.z - 0.19));
   U(r, tube, p.z > 0. ? 22. : 23.);
+  U(r, bearD(p), 7.);
   return r;
 }
 float rearCut(vec3 p){   // negative inside what the cross cut takes away
@@ -77,69 +84,85 @@ float rearCut(vec3 p){   // negative inside what the cross cut takes away
   return min(min(p.x - cutX(), notch), inj);
 }
 
-// ---- the engine's moving parts (never cut)
+// ---- the engine's moving parts (never cut). Each is a function of its own, so that tests/engine/solids.mjs can check one against another.
+// The piston: a crown over a hollow skirt, open below. The skirt is whole on the two sides that take the rod's sideways push
+// (front and back here) and cut back over the ends of the wrist pin, which two bosses hold; a thin wall joins each boss to the skirt.
+float pistonD(vec3 q, float py){
+  float d = cylY(q, 0.0416, py - 0.024, py + 0.030);
+  float cave = max(length(q.xz) - 0.0365, max(abs(q.x) - 0.028, q.y - (py + 0.016)));
+  float boss = max(length(q.yz - vec2(py, 0.)) - 0.0145, 0.0125 - abs(q.x));
+  d = max(d, -max(cave, -boss));
+  return max(d, -max(0.0312 - abs(q.x), q.y - (py + 0.0115)));
+}
+// The wrist pin lies along the crankshaft's line, so that the rod can swing on it as its other end goes round.
+float wristD(vec3 q, float py){ return max(length(q.yz - vec2(py, 0.)) - 0.009, abs(q.x) - 0.0318); }
+float rodD(vec3 q, float py, vec2 pin){
+  vec2 s = q.yz, a = vec2(py, 0.);
+  return max(min(seg2(s, a, pin) - 0.0085, min(length(s - a) - 0.0125, length(s - pin) - 0.0315)), abs(q.x) - 0.0105);
+}
+// pins, webs with counterweights, main journals and the flange
+float crankD(vec3 p, float xl, vec2 pin){
+  float d = max(length(p.yz - pin) - 0.023, abs(xl) - 0.02), xw = abs(abs(xl) - 0.024) - 0.006;
+  float web = min(seg2(p.yz, vec2(0.), pin) - 0.027, max(length(p.yz) - 0.068, dot(p.yz, pin / CR) + 0.012));
+  d = min(d, max(web, xw));
+  d = min(d, max(length(p.yz) - 0.026, max(0.024 - abs(xl), max(p.x - 0.25, -0.262 - p.x))));
+  return min(d, cylX(p, 0.047, -0.262, -0.236));
+}
+float valveD(vec3 p, float phi){      // the head and stem of the nearest valve, lifted off its seat along its own axis
+  float xl; cylOf(p.x, xl); bool in_ = p.z > 0.;
+  vec3 q = vec3(abs(xl) - VX, p.y, abs(p.z)) - (VS - AX * (in_ ? liftIn(phi) : liftEx(phi))); float t = dot(q, AX), rad = length(q - AX * t);
+  return max(rad - mix(in_ ? 0.016 : 0.0138, 0.003, clamp(t / 0.011, 0., 1.)), max(-0.0012 - t, t - 0.098));
+}
+float camD(vec3 p, float phi){      // a shaft with one lobe over each valve, turning at half the crank's speed
+  float xl; cylOf(p.x, xl); bool in_ = p.z > 0.;
+  vec2 c2 = vec2(p.y, abs(p.z)) - (VS + AX * 0.119).yz;
+  float ang = (in_ ? -1. : 1.) * radians((phi - (in_ ? 105. : 610.)) * .5);     // both shafts turn the way the crankshaft does; z is folded here
+  vec2 nose = -AX.yz; nose = vec2(nose.x * cos(ang) - nose.y * sin(ang), nose.x * sin(ang) + nose.y * cos(ang));
+  float lc = length(c2), al = 2. * degrees(acos(clamp(dot(c2 / max(lc, 1e-5), nose), -1., 1.))), hw = in_ ? 115. : 120.;
+  float lobe = (lc - 0.015 - (al < hw ? 0.009 * pow(cos(1.5708 * al / hw), 2.) : 0.)) * .7;     // the bump's height is the valve's lift
+  return min(max(lobe, abs(abs(xl) - VX) - 0.007), max(lc - 0.0105, max(p.x - 0.246, -0.212 - p.x)));
+}
+float plugD(vec3 p, float xl){      // the shell, the middle electrode, and the side electrode bent under it; the hexagon's collar
+  vec3 s = vec3(xl, p.y - DECK, p.z);
+  float d = min(cylY(s, 0.006, 0.0145, 0.046), cylY(s, 0.0013, 0.0096, 0.015));
+  d = min(d, min(seg(s, vec3(0., 0.0145, 0.0048), vec3(0., 0.0078, 0.0048)), seg(s, vec3(0., 0.0078, 0.0048), vec3(0., 0.0078, -0.0008))) - 0.0009);
+  return min(d, cylY(s, 0.0092, 0.046, 0.058));
+}
+float injectorD(vec3 p, float xl){      // its tip is in the edge of the chamber, under the intake port: it narrows to a point that stays above the piston
+  vec3 c = vec3(xl, p.y, p.z); float r = mix(0.0018, 0.0042, clamp(dot(c - INJ0, normalize(INJ1 - INJ0)) / 0.008, 0., 1.));
+  return min(seg(c, INJ0, INJ1) - r, seg(c, INJ1, INJ2) - 0.0068);
+}
 vec2 moving(vec3 p){
   vec2 r = vec2(1e3, 0.);
   float xl; float j = cylOf(p.x, xl); float phi = phiOf(j), th = radians(phi);
   float py = pinY(phi), top = py + 0.030;
   vec2 pin = CR * vec2(cos(th), -sin(th));           // (y, z) of the crank pin: clockwise seen from the belt end
-  // piston
-  if (p.y > 0.02) {
-    vec3 q = vec3(xl, p.y, p.z);
-    float d = cylY(q, 0.0416, py - 0.024, top) - 0.0;
-    d = max(d, -max(length(q.xz) - 0.035, q.y - (py + 0.016)));
-    d = max(d, -max(abs(q.x) - 0.0135, q.y - (py + 0.014)));
-    d = min(d, max(length(q.xy - vec2(0., py)) - 0.009, abs(q.z) - 0.036));   // wrist pin
-    U(r, d, 10.);
-  }
-  // connecting rod
-  { vec2 a = vec2(py, 0.), b = pin, s = p.yz;
-    float d2 = min(seg2(s, a, b) - 0.0085, min(length(s - a) - 0.0155, length(s - b) - 0.0315));
-    U(r, max(d2, abs(xl) - 0.0105), 11.); }
-  // crankshaft: pins, webs with counterweights, main journals, flange and sprocket
-  { float d = max(length(p.yz - pin) - 0.023, abs(xl) - 0.02);
-    float xw = abs(abs(xl) - 0.024) - 0.006; vec2 pd = pin / CR;
-    float web = min(seg2(p.yz, vec2(0.), pin) - 0.027, max(length(p.yz) - 0.068, dot(p.yz, pd) + 0.012));
-    d = min(d, max(web, xw));
-    d = min(d, max(length(p.yz) - 0.026, max(0.024 - abs(xl), max(p.x - 0.25, -0.262 - p.x))));
-    d = min(d, cylX(p, 0.047, -0.262, -0.236));
-    U(r, d, 12.);
-    U(r, cylX(p, 0.026, 0.224, 0.246), 20.); }
+  vec3 q = vec3(xl, p.y, p.z);
+  if (p.y > 0.02) { U(r, pistonD(q, py), 10.); U(r, wristD(q, py), 25.); }
+  U(r, rodD(q, py, pin), 11.);
+  U(r, crankD(p, xl, pin), 12.);
+  U(r, cylX(p, 0.026, 0.224, 0.246), 20.);
   // camshafts, valves, springs, tappets
   if (p.y > 0.18) {
     float sgn = p.z > 0. ? 1. : -1.;
     vec3 f = vec3(abs(xl) - VX, p.y, abs(p.z));
     float lift = sgn > 0. ? liftIn(phi) : liftEx(phi);
-    vec3 q = f - (VS - AX * lift); float t = dot(q, AX), rad = length(q - AX * t);
-    float rv = sgn > 0. ? 0.016 : 0.0138;
-    float hd = max(rad - mix(rv, 0.003, clamp(t / 0.011, 0., 1.)), max(-0.0012 - t, t - 0.098));
-    U(r, hd, sgn > 0. ? 14. : 15.);
+    vec3 v = f - (VS - AX * lift); float t = dot(v, AX), rad = length(v - AX * t);
+    U(r, valveD(p, phi), sgn > 0. ? 14. : 15.);
     U(r, min(max(rad - 0.0124, max(0.091 - t, t - 0.096)), max(rad - mix(0.005, 0.0008, clamp((t - 0.096) / 0.008, 0., 1.)), max(0.096 - t, t - 0.104))), 25.);    // the spring's cap, and the pointed follower the cam's bump rides on
     // spring: rings between the head and the tappet
     vec3 q0 = f - VS; float t0 = dot(q0, AX);
     float lo = 0.052, hi = 0.091 - lift, n = 6., pitch = (hi - lo) / n;
     float tt = clamp(t0, lo, hi), k = (floor((tt - lo) / pitch) + .5) * pitch + lo;
     U(r, length(vec2(length(q0 - AX * t0) - 0.0092, t0 - k)) - 0.0013, 16.);
-    // cam: a shaft with one lobe over each valve, turning at half the crank's speed
-    vec2 cc = (VS + AX * 0.119).yz; vec2 c2 = f.yz - cc;
-    float ang = -sgn * radians((phi - (sgn > 0. ? 105. : 610.)) * .5);     // both shafts turn the way the crankshaft does; z is folded here
-    vec2 nose = -AX.yz; nose = vec2(nose.x * cos(ang) - nose.y * sin(ang), nose.x * sin(ang) + nose.y * cos(ang));
-    float lc = length(c2), al = 2. * degrees(acos(clamp(dot(c2 / max(lc, 1e-5), nose), -1., 1.))), hw = sgn > 0. ? 115. : 120.;
-    float lobe = (lc - 0.015 - (al < hw ? 0.009 * pow(cos(1.5708 * al / hw), 2.) : 0.)) * .7;     // the bump's height is the valve's lift
-    float cam = min(max(lobe, abs(f.x) - 0.007), max(lc - 0.0105, max(p.x - 0.246, -0.212 - p.x)));
-    U(r, cam, 13.);
-    U(r, max(length(c2) - 0.052, abs(p.x - 0.235) - 0.011), 20.);
+    U(r, camD(p, phi), 13.);
+    U(r, max(length(vec2(p.y, abs(p.z)) - (VS + AX * 0.119).yz) - 0.052, abs(p.x - 0.235) - 0.011), 20.);
     // spark plug and its coil
     vec3 s = vec3(xl, p.y - DECK, p.z);
-    float pl = cylY(s, 0.006, 0.0145, 0.046);
-    pl = min(pl, cylY(s, 0.0013, 0.0096, 0.015));
-    pl = min(pl, min(seg(s, vec3(0., 0.0145, 0.0048), vec3(0., 0.0078, 0.0048)), seg(s, vec3(0., 0.0078, 0.0048), vec3(0., 0.0078, -0.0008))) - 0.0009);
-    pl = min(pl, cylY(s, 0.0092, 0.046, 0.058));
-    U(r, pl, 17.);
+    U(r, plugD(p, xl), 17.);
     U(r, cylY(s, 0.0052, 0.058, 0.112), 18.);
     U(r, cylY(s, 0.0085, 0.112, 0.176), 19.);
-    // fuel injector: its tip is in the cylinder, under the intake port
-    { vec3 c = vec3(xl, p.y, p.z); U(r, min(seg(c, INJ0, INJ1) - 0.0042, seg(c, INJ1, INJ2) - 0.0068), 21.); }
+    U(r, injectorD(p, xl), 21.);
   }
   // timing belt
   if (p.x > 0.2) {
@@ -173,13 +196,28 @@ float shellD(vec3 p){      // the body's outside, before the wheel wells and the
   float d = min(lo, cab) - 0.0;
   float h = clamp(.5 + .5 * (cab - lo) / 0.1, 0., 1.); return mix(cab, lo, h) - 0.1 * h * (1. - h);
 }
-float bodyD(vec3 p){
-  float d = shellD(p);
+// the wheel wells and the engine bay
+float hollowD(vec3 p){
   float well = max(length(vec2(abs(p.x) - 1.30, p.y - 0.33)) - 0.40, 0.50 - abs(p.z));
   float bay = box(p, vec3(1.42, 0.455, 0.), vec3(0.60, 0.335, 0.46), 0.02);      // narrower than the wheel wells, so an inner fender is left
-  return max(d, -min(well, bay));
+  return min(well, bay);
 }
-float carCut(vec3 p){ return max(0.75 - p.x, min(0.32 - p.z, 0.70 - p.y)); }   // negative inside the piece that is taken away
+// the cabin, inside a body 3 cm thick
+float cabinD(vec3 p, float shell){ return max(shell + 0.03, max(p.x - 0.72, -0.88 - p.x)); }
+float bodyD(vec3 p){
+  float d = shellD(p);
+  return max(d, -min(hollowD(p), cabinD(p, d)));
+}
+// What holds the engine up: a steel rail along each side of the bay, a block of rubber on it, and an arm from the block's side.
+// (The gearbox behind the engine, which is not drawn, carries the third mount.)
+float railD(vec3 p){ return box(p, vec3(1.42, 0.27, 0.), vec3(0.60, 0.05, 1.), 0.008); }
+float rubberD(vec3 p){ return max(length(p.xz - vec2(1.30, 0.413)) - 0.034, abs(p.y - 0.332) - 0.014); }
+float armD(vec3 p){ return min(box(p, vec3(1.30, 0.356, 0.250), vec3(0.030, 0.011, 0.178), 0.004), box(p, vec3(1.30, 0.356, 0.413), vec3(0.036, 0.011, 0.036), 0.004)); }
+vec2 mountD(vec3 p){      // z is counted from the middle of the car
+  vec2 r = vec2(max(railD(p), abs(p.z - 0.417) - 0.046), 1.); U(r, rubberD(p), 19.); U(r, armD(p), 7.);
+  return r;
+}
+float carCut(vec3 p){ return max(0.70 - p.x, min(0.32 - p.z, 0.70 - p.y)); }   // negative inside the piece that is taken away
 float wheelD(vec3 p, vec3 c){ vec3 q = p - c; return max(length(q.xy) - 0.33, abs(q.z) - 0.105) - 0.012; }
 vec2 car(vec3 p){
   vec2 r = vec2(1e3, 0.);
@@ -189,6 +227,10 @@ vec2 car(vec3 p){
   float w = min(wheelD(p, vec3(-1.3, 0.33, -0.76)), min(wheelD(p, vec3(-1.3, 0.33, 0.76)), wheelD(p, vec3(1.3, 0.33, -0.76))));
   if (!gCar) w = min(w, wheelD(p, vec3(1.3, 0.33, 0.76)));      // the near front wheel goes with the fender
   U(r, w, 3.);
+  if (abs(p.x - 1.42) < 0.75) {      // the near mount goes with the fender and with the near half of the block
+    vec2 m = mountD(vec3(p.xy, -p.z)); U(r, m.x, m.y);
+    if (!gLift) { m = mountD(p); U(r, gCar ? max(m.x, p.z - 0.32) : m.x, m.y); }
+  }
   return r;
 }
 vec3 toE(vec3 p){ return vec3(EO.x - p.x, p.y - EO.y, -p.z); }     // the engine's own frame: it sits in the car with its belt end to the rear
@@ -199,19 +241,34 @@ vec2 map(vec3 p){
 }
 vec3 normal(vec3 p, float e){ vec2 k = vec2(1., -1.);
   return normalize(k.xyy * map(p + k.xyy * e).x + k.yyx * map(p + k.yyx * e).x + k.yxy * map(p + k.yxy * e).x + k.xxx * map(p + k.xxx * e).x); }
-float shadow(vec3 p, vec3 d, float tmax, float k){ float s = 1., t = 0.002 * tmax + 0.0006;
-  // Half steps, and none longer than a tenth of the way gone: whole steps passed an edge at a different point of their stride
-  // from one pixel to the next, and that showed as bands in the soft part of a shadow.
-  for (int i = 0; i < 110; i++) { float h = map(p + d * t).x; s = min(s, k * h / t); t += clamp(h * .5, 0.0008 * tmax, 0.1 * t + 0.002 * tmax); if (s < 0.02 || t > tmax) break; }
+// Each point is measured only to the parts of its own cylinder, so a step may not go more than a little past the plane where the
+// next cylinder's space begins: a longer one could jump through a thin wall there. Every part stays 6 mm clear of that plane but the shafts, which cross it.
+float reach(vec3 p, vec3 d){
+  vec3 e = toE(p); if (abs(e.x) > 0.2 || abs(e.y - 0.12) > 0.3 || abs(e.z) > 0.12) return 1e3;
+  float xl; cylOf(e.x, xl); float to = d.x < 0. ? 0.048 - xl : 0.048 + xl;      // engine x runs against the car's
+  return to < 0. ? 1e3 : to / max(abs(d.x), 1e-5) + 0.004;
+}
+float shadow(vec3 p, vec3 d, float tmax, float k){ float s = 1., t = 0.002 * tmax + 0.0006, was = 0., e = 0.;
+  // Half steps, and none longer than a tenth of the way gone. The nearest the ray comes to an edge falls between two steps, so it
+  // is worked out from the distances at both; taking the nearest step instead showed as bands in the soft part of a shadow.
+  for (int i = 0; i < 110; i++) { float h = map(p + d * t).x;
+    float y = i > 0 ? clamp((e * e + h * h - was * was) / (2. * e), 0., e) : 0.; s = min(s, k * sqrt(max(h * h - y * y, 0.)) / max(t - y, 1e-5));
+    was = h; e = min(clamp(h * .5, 0.0008 * tmax, 0.1 * t + 0.002 * tmax), max(reach(p + d * t, d), 0.0008 * tmax)); t += e; if (s < 0.02 || h < 0. || t > tmax) break; }
   return clamp(s, 0., 1.); }
 float ao(vec3 p, vec3 n, float sc){ float a = 0., w = 1.; for (int i = 1; i <= 4; i++) { float h = sc * float(i); a += w * (h - map(p + n * h).x); w *= .6; } return clamp(1. - 1.6 * a / sc, 0., 1.); }
 
 vec3 sky(vec3 d){
   vec3 c = mix(vec3(0.74, 0.84, 0.95), vec3(0.20, 0.45, 0.85), pow(clamp(d.y, 0., 1.), .55));
-  float hills = 0.035 + 0.035 * noise(vec3(atan(d.x, d.z) * 9., 0., 3.)) + 0.02 * noise(vec3(atan(d.x, d.z) * 31., 2., 1.));
+  vec2 h = normalize(d.xz + vec2(1e-6, 0.));      // the hills go all the way round, with no seam
+  float hills = 0.035 + 0.035 * noise(vec3(h * 9., 3.)) + 0.02 * noise(vec3(h * 31., 1.));
   if (d.y < hills) c = mix(vec3(0.33, 0.47, 0.36), vec3(0.50, 0.62, 0.62), smoothstep(0., 0.07, d.y));
   c += vec3(1., .9, .7) * pow(max(dot(d, uSun), 0.), 300.) * 2.;
   return c;
+}
+// the same sky as a surface reflects it: the rougher the surface, the more the hills run into the sky (the sun's own glint is worked out apart)
+vec3 skyIn(vec3 d, float rough){
+  float w = 0.03 + 1.2 * rough * rough;
+  return mix(vec3(0.42, 0.55, 0.50), mix(vec3(0.74, 0.84, 0.95), vec3(0.20, 0.45, 0.85), pow(clamp(d.y, 0., 1.), .55)), smoothstep(0.06 - w, 0.06 + w, d.y));
 }
 
 // ---- gas: the flame's glow inside the cylinder (engine frame). The burned gas glows only faintly: it is the thinnest gas there. The dots that stand for the gas itself
@@ -226,10 +283,10 @@ vec4 gasAt(vec3 p){
   if (rad < BORE - 0.0006 && p.y > top + 0.0006 && p.y < roof - 0.0004) {
     if (gLift && p.y < DECK && p.z < 0.) return vec4(0.);
     float Rf = uRf[int(j)], glow = uGlow[int(j)];
-    vec3 g = vec3(xl, p.y - (DECK + 0.0092), p.z); float rf = length(g) + 0.0035 * (noise(p * 260.) - .5) + 0.004 * (noise(p * 90.) - .5);
+    vec3 g = vec3(xl, p.y - (DECK + 0.0092), p.z); float rf = length(g) + min(1., Rf / 0.012) * (0.0014 * (noise(p * 260.) - .5) + 0.0020 * (noise(p * 90.) - .5));      // wrinkled, by less than a dot is wide
     vec3 cs = vec3(0.); float as = 0.;
     if (rf < Rf) { float a = glow * (0.55 + 0.9 * noise(p * 110.)), hot = clamp(glow / 60., 0., 1.); cs += mix(BURN, vec3(1.25, 0.5, 0.1), hot * .6) * (0.5 + 0.35 * hot) * a; as += a; }
-    if (Rf > 0. && Rf < 0.5) { float e = (rf - Rf) / 0.0007, f = exp(-e * e) * 2600.; cs += FRONT * 2.6 * f; as += f; }      // the front itself, until it has crossed
+    if (Rf > 0. && Rf < 0.5) { float e = (rf - Rf) / 0.0007, f = exp(-e * e) * uFront; cs += FRONT * 1.6 * f; as += f; }      // the front itself, until it has crossed: a thin, clear layer, so it is brightest at its edge, where the eye looks along it
     if (phi > 335. && phi < 357.) {     // the spark, across the plug's gap: the breakdown, then the glow while the coil empties
       float k = phi - 335., f = exp(-dot(g, g) / (0.0014 * 0.0014)) * 9000. * (k < 1. ? 1. : 0.3 * (1. - smoothstep(12., 22., k)));
       cs += vec3(2.4, 2.2, 3.0) * f; as += f; }
@@ -254,7 +311,7 @@ void main(){
   float gone = pass == 0 ? .999 : .001;
   gCar = uCutCar > gone; gLift = uCutLift > gone; gEnd = uCutEnd > gone; gSlab = uCutSlab > gone;
   float t = 0., m = 0.; bool hit = false; float tmax = 150.;
-  for (int i = 0; i < 260; i++) { vec2 h = map(ro + rd * t); if (h.x < px * t * .5) { hit = true; m = h.y; break; } t += h.x * .82; if (t > tmax) break; }
+  for (int i = 0; i < 260; i++) { vec2 h = map(ro + rd * t); if (h.x < px * t * .5) { hit = true; m = h.y; break; } t += min(h.x * .82, max(reach(ro + rd * t, rd), 0.0005)); if (t > tmax) break; }
   // Land on the surface itself. Stopping within half a pixel of it left each pixel a different small distance short,
   // and the light and the cut faces, which are worked out from where the ray stopped, showed that as contour lines.
   if (hit) for (int i = 0; i < 4; i++) t += map(ro + rd * t).x;
@@ -271,7 +328,7 @@ void main(){
       if (q.x > 2.03 && q.y > 0.52 && q.y < 0.66 && abs(q.z) > 0.42) { base = vec3(1.5, 1.45, 1.2); }
       if (q.x < -2.03 && q.y > 0.56 && q.y < 0.70 && abs(q.z) > 0.45) { base = vec3(0.9, 0.05, 0.03); }
       if (gCar && abs(carCut(q)) < 0.004) { base = hatch(vec3(0.80, 0.77, 0.71), q, 31.); rough = .9; metal = 0.; }
-      else if (shellD(q) < -0.006) { base = vec3(0.07, 0.075, 0.085); rough = .8; metal = 0.; }
+      else if (shellD(q) < -0.006 || hollowD(q) < 0.0015) { base = vec3(0.07, 0.075, 0.085); rough = .8; metal = 0.; }
     }
     else if (m == 3.) { vec2 w = vec2(p.x - sign(p.x) * 1.3, p.y - 0.33); float rr = length(w);
       base = rr < 0.215 ? vec3(0.62, 0.64, 0.68) : vec3(0.035); metal = rr < 0.215 ? .8 : 0.; rough = rr < 0.215 ? .35 : .9;
@@ -321,7 +378,7 @@ void main(){
     vec3 amb = skyC * (0.55 + 0.45 * n.y) + vec3(0.25, 0.22, 0.2) * (0.5 - 0.5 * n.y) * .5;
     vec3 fill = vec3(0.5, 0.55, 0.7) * max(dot(n, normalize(vec3(-uSun.x, 0.25, -uSun.z))), 0.) * .35;
     vec3 rfl = reflect(rd, n);
-    vec3 env = sky(rfl);
+    vec3 env = skyIn(rfl, rough);
     float fr = pow(1. - max(dot(n, -rd), 0.), 5.);
     vec3 hv = normalize(uSun - rd); float spec = pow(max(dot(n, hv), 0.), mix(220., 14., rough)) * mix(2.2, .25, rough) * sh;
     float lit = m >= 6. ? 0.45 + 0.55 * occ : occ;        // inside the engine little sunlight arrives: more even light there, so that nothing is lost in black
@@ -338,9 +395,15 @@ void main(){
     vec3 inv = 1. / ed, t0 = (bmin - eo) * inv, t1 = (bmax - eo) * inv, tn = min(t0, t1), tf = max(t0, t1);
     float a = max(max(tn.x, tn.y), max(tn.z, 0.)), b = min(min(tf.x, tf.y), min(tf.z, hit ? t : 1e3));
     if (b > a) {
-      float st = uGasStep, A = 0.; vec3 acc = vec3(0.);
-      float tt = a + st * hash(vec3(gl_FragCoord.xy, 1.));
-      for (int i = 0; i < 360; i++) { if (tt > b || A > .985) break; vec4 g = gasAt(eo + ed * tt); float w = 1. - exp(-g.a * st); acc += (1. - A) * w * g.rgb; A += (1. - A) * w; tt += st; }
+      float st = uGasStep, A = 0.; vec3 acc = vec3(0.);      // (the steps are finer near the plug, whose spark is thinner than a step)
+      float tt = a, first = 0.1 + 0.9 * hash(vec3(gl_FragCoord.xy, 1.));      // steps of a different length for each pixel at the start hide the steps
+      for (int i = 0; i < 360; i++) {
+        if (tt > b || A > .985) break;
+        vec3 q = eo + ed * tt; float xl; cylOf(q.x, xl);
+        float ds = min(min(st, 0.0001 + 0.12 * length(vec3(xl, q.y - (DECK + 0.0092), q.z))), b - tt + 1e-6); if (i == 0) ds *= first; vec4 g = gasAt(q + ed * ds * .5);      // the gas half way along the step
+        if (g.a > 700. && ds > st * .2) { ds = st * .2; g = gasAt(q + ed * ds * .5); }
+        float w = 1. - exp(-g.a * ds); acc += (1. - A) * w * g.rgb; A += (1. - A) * w; tt += ds;
+      }
       col = col * (1. - A) + acc;
     }
   }

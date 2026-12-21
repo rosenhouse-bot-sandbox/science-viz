@@ -178,7 +178,8 @@ export let PEAK = { p: 0, phi: 0 };
 for (let i = 0; i <= N; i++) if (P[i] > PEAK.p) PEAK = { p: P[i], phi: i * STEP };
 // The burned gas's own light, and the color of its dots, go by its temperature. heat: 0 cooled, 1 hot.
 export const heatOf = (T) => smooth(600, 1600, T);
-export const GLOW = 9.5;      // how strongly the burned gas glows and hides what is behind it, per meter, for gas at 1 atm and 1,000 K as hot as it gets
+export const FRONT_DEPTH = 0.5;      // how much the flame front hides what is behind it where the eye looks straight through it: exp(-0.5) of the light gets through
+export const GLOW = 16;      // how strongly the burned gas glows and hides what is behind it, per meter, for gas at 1 atm and 1,000 K as hot as it gets
 export const glow = (phi) => { const p = wrap(phi); if (p <= SPARK) return 0; const T = tempBurned(p), k = clamp((T - 900) / 1400, 0, 1); return GLOW * (pressure(p) / ATM) / (T / 1000) * k * k; };
 // the temperature of a cylinder's gas where it has burned, at its own angle: this cycle's burned gas (own), or gas left from the last cycle and mixed into the charge
 export const tempOld = (phi, own = true) => { const p = wrap(phi); return own && p > SPARK ? tempBurned(p) : p > IVC && p < EVO ? tempUnburned(p) : tempMean(p); };
