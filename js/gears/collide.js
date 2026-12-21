@@ -71,6 +71,21 @@ function inside(E, A, p, margin) {
   return d > margin ? d : 0;
 }
 
+// Which items reach into the machine's frame. frames: items with solids, a list of boxes [low corner, high corner] in the item's
+// own coordinates (its matrix only turns and moves it). Items are tested every 4 mm; `margin` is how deep still counts as touching.
+export function filled(items, frames, margin = 0.2) {
+  const found = [];
+  for (const F of frames) for (const it of items) {
+    let worst = 0, at = null;
+    const m = F.M, test = (p) => {
+      const d = sub(p, [m[12], m[13], m[14]]), q = [0, 1, 2].map((c) => m[4 * c] * d[0] + m[4 * c + 1] * d[1] + m[4 * c + 2] * d[2]);
+      for (const [lo, hi] of F.solids) { const e = Math.min(...q.map((v, k) => Math.min(v - lo[k], hi[k] - v))); if (e > Math.max(margin, worst)) { worst = e; at = p; } }
+    };
+    triangles(it, 4, (a, b, c) => { test(a); test(b); test(c); });
+    if (worst > 0) found.push({ a: it.name, b: F.name, depth: +worst.toFixed(2), at: at.map((v) => +v.toFixed(1)) });
+  }
+  return found;
+}
 // what runs into what. turning: the roles that turn; pairs whose contact is the cutting itself are skipped, except
 // that the cutting tool is still checked against the part away from its edge (more than `edgeR` from `tip`)
 export function collisions(items, A, tip, { turning, still, skip = [], cutPart = null, edgeR = 1.2, margin = 0.15 }) {

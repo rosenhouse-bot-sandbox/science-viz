@@ -2,11 +2,11 @@
 // carriage, cross slide, compound, tool post, tailstock) and a knee mill (table, vise, spin indexer, tilting dividing
 // head, a head that tilts), drawn round the part being made. All sizes in millimeters; the machines are a typical
 // bench lathe's and a small knee mill's. The part's shape comes from cut.js; nothing here decides it.
-import { program } from '../gl/gl.js?v=6f7f5371';
-import { GLSL, withLit } from './look.js?v=6f7f5371';
-import { grow, lathe, box, poly, sphere, gearMesh } from './mesh.js?v=6f7f5371';
-import { bodyFaces, dot, cross, norm } from './model.js?v=6f7f5371';
-import { outline } from './cut.js?v=6f7f5371';
+import { program } from '../gl/gl.js?v=6684d97b';
+import { GLSL, withLit } from './look.js?v=6684d97b';
+import { grow, lathe, box, poly, sphere, gearMesh } from './mesh.js?v=6684d97b';
+import { bodyFaces, dot, cross, norm } from './model.js?v=6684d97b';
+import { outline } from './cut.js?v=6684d97b';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aT;
@@ -85,7 +85,7 @@ void main(){
       base *= 1. - 0.28 * grime; rr = min(rr + 0.18 * grime, 0.85);
     }
     if (kind == 2) { base = uPaint; rr = 0.85; }                   // (its texture comes from shade)
-    o = vec4(shade(base, rr, mtl, fin, n, v, vW, vL), 1.); return;
+    o = vec4(shade(base, rr, mtl, fin, n, v, vW, vL, 4.), 1.); return;
   }
 #endif
   vec3 nv = uV * n, vv = uV * v, r = normalize(mix(reflect(-vv, nv), nv, rough));
@@ -255,13 +255,35 @@ export function rotaryTool(t) {
 export const TURN = -1;
 // ---- the mill ----
 // x along the table, y toward the column, z up. The table's top is z = 0.
+// how far below the point it tilts about the mill's head reaches, and how far that point is from the work, along the spindle
+export const HEAD = { down: 76, out: 220 };
+// a lug on the foot of something that stands on the table, bolted down into a slot: c is on the table's top over the slot
+function bolted(g, c, half) {
+  box(g, [c[0] - half[0], c[1] - half[1], c[2]], [c[0] + half[0], c[1] + half[1], c[2] + 11], K(2));
+  const m = mark(g); cyl(g, 4, -13, 26, 3, 24); cyl(g, 8, 11, 18, 3, 6); place(g, m, M4.t(...c));
+}
 function millParts() {
   const p = {};
+  // the table: painted sides, a bare top cut by three slots that hold the clamps' bolts
   let g = grow();
-  box(g, [-260, -85, -60], [260, 85, 0], K(2));
-  for (const y of [-50, 0, 50]) box(g, [-260, y - 7, -0.3], [260, y + 7, 0.05], K(12));
-  box(g, [-150, -110, -400], [150, 120, -60], K(2));       // the saddle and knee below
+  box(g, [-260, -85, -60], [260, 85, -14], K(2));
+  for (const [y0, y1] of [[-85, -57], [-43, -7], [7, 43], [57, 85]]) box(g, [-260, y0, -14], [260, y1, 0], K(1));
   p.table = g;
+  // what carries it: the saddle moves in and out on the knee, and the knee moves up and down on the column
+  g = grow(); box(g, [-90, -95, -95], [90, 95, -60], K(2)); p.saddle = g;
+  g = grow(); box(g, [-72, -105, -300], [72, 170, -95], K(2)); cyl(g, 14, -460, -300, 1); p.knee = g;
+  // The machine's frame, which does not move. Upright spindle: the column behind the table, the ram on it, and on the
+  // ram's round face the head, which can tilt. Local: the point the head tilts about, y back toward the column.
+  // solids: what each fills, for the check that nothing on the table is inside it.
+  const solid = (g, list) => { for (const [lo, hi] of list) box(g, lo, hi, K(2)); return list; };
+  g = grow(); p.columnSolids = solid(g, [[[-75, 170, -520], [75, 380, -32]], [[-40, 92, -32], [40, 380, 34]]]); p.column = g;
+  // the head, local: z up the spindle, y back. The quill slides in it.
+  g = grow(); lathe(g, [[35, -40], [35, -HEAD.down], [48, -HEAD.down], [48, 74], [0, 74]], 2, 72); cyl(g, 40, 74, 170, 11);
+  const m2 = mark(g); cyl(g, 36, 30, 92, 2); place(g, m2, ALONG_Y); p.head = g;
+  // Level spindle (the gear cutter's arbor): the column carries the spindle, and an arm over the arbor holds the bracket its
+  // far end runs in. Local: the arbor's middle, y along it toward the column.
+  g = grow(); p.levelSolids = solid(g, [[[-75, 170, -460], [75, 380, 190]], [[-27, -138, 128], [27, 170, 172]], [[-15, -136, 12], [15, -108, 128]]]);
+  const m3 = mark(g); lathe(g, [[4.2, -136], [16, -136], [16, -108], [4.2, -108]], 2, 48); cyl(g, 46, 156, 170, 1); place(g, m3, ALONG_Y); p.level = g;
   // the vise: body, fixed jaw (+y), moving jaw (-y), jaw plates, screw and handle. Jaws open to w; the floor at 30.
   p.vise = (w) => {
     const g = grow(), o = w / 2;
@@ -270,6 +292,7 @@ function millParts() {
     box(g, [-52, -o - 28, 30], [52, -o - 4, 56], K(2)); box(g, [-50, -o - 4, 31], [50, -o, 55], K(1));
     const m0 = mark(g); cyl(g, 7, 0, 60, 1); place(g, m0, M4.mul(M4.t(0, -o - 28, 40), M4.rx(Math.PI / 2)));
     const m1 = mark(g); cyl(g, 4, -70, 70, 1); place(g, m1, M4.mul(M4.t(0, -o - 88, 40), M4.ry(Math.PI / 2)));
+    for (const e of [1, -1]) bolted(g, [e * 63, 0, 0], [12, 11]);
     return g;
   };
   // a drill chuck and a collet nut, local: the nose at z = 0, body up +z
@@ -280,7 +303,8 @@ function millParts() {
 // the spin indexer (5C): body, spindle nose, a collet nut, and a handwheel. Local: spindle axis +x at height 0, nose at x = 0.
 function indexerParts() {
   const g = grow();
-  box(g, [-120, -45, -75], [-20, 45, -55], K(2));
+  box(g, [-120, -45, -70], [-20, 45, -55], K(2));       // (the spindle is 70 above the table)
+  for (const e of [1, -1]) bolted(g, [-70, e * 52, -70], [12, 8]);
   box(g, [-95, -38, -55], [-35, 38, 30], K(2));
   let m0 = mark(g); lathe(g, [[0, -35], [32, -35], [32, -12], [26, -6], [17, -2], [17, 0], [15.2, 0], [15.2, -6], [0, -6]], 1, 72); place(g, m0, ALONG_X);
   m0 = mark(g); lathe(g, [[0, -160], [45, -160], [45, -150], [10, -150], [10, -95], [0, -95]], 1, 72); place(g, m0, ALONG_X);
@@ -288,7 +312,7 @@ function indexerParts() {
 }
 // the tilting dividing head: base fixed, the swivel block tilts by beta about y. Local: spindle along +x, nose at x = 0.
 function dividingParts() {
-  const base = grow(); box(base, [-140, -60, -95], [-10, 60, -75], K(2)); box(base, [-120, -55, -75], [-30, -38, 25], K(2)); box(base, [-120, 38, -75], [-30, 55, 25], K(2));
+  const base = grow(); box(base, [-140, -60, -90], [-10, 60, -75], K(2)); for (const x of [-150, 0]) for (const y of [-50, 50]) bolted(base, [x, y, -90], [11, 11]); box(base, [-120, -55, -75], [-30, -38, 25], K(2)); box(base, [-120, 38, -75], [-30, 55, 25], K(2));
   const head = grow(); box(head, [-100, -38, -38], [-25, 38, 38], K(2));
   let m0 = mark(head); lathe(head, [[0, -25], [30, -25], [30, -10], [20, -4], [12, -1], [12, 0], [0, 0]], 1, 72); place(head, m0, ALONG_X);
   m0 = mark(head); lathe(head, [[0, -170], [42, -170], [42, -160], [8, -160], [8, -100], [0, -100]], 1, 72); place(head, m0, ALONG_X);
@@ -298,7 +322,7 @@ function dividingParts() {
 export function millTool(t) {
   const g = grow();
   if (t.type === 'fly') {
-    cyl(g, 12, 6, 40, 4); box(g, [-15, -6, 6], [15, 6, 16], K(4));
+    cyl(g, 12, 6, 40, 4); box(g, [-14, -6, 6], [14, 6, 16], K(4));     // (the bit stands 1 mm out of its holder)
     box(g, [t.d / 2 - 3.5, -2, 0], [t.d / 2, 2, 10], K(3));   // the bit: its outer corner cuts at radius d / 2
     return g;
   }
@@ -432,7 +456,7 @@ export function makeShop(gl, lit) {
   const prog = program(gl, VS, lit ? withLit(FS) : FS), u = prog.u;
   const L = latheParts(), MP = millParts(), up = (g) => mesh(gl, g);
   const lathe3 = { base: up(L.base), chuck: up(L.chuck), carriage: up(L.carriage), cross: up(L.cross), compound: up(L.compound), top: up(L.top), post: up(L.post), holder: up(L.holder), tail: up(L.tail), quill: up(L.quill), jacobs: up(L.jacobs), die: up(L.die) };
-  const mill = { table: up(MP.table), indexer: up(indexerParts()), jacobs: up(MP.jacobs), nut: up(MP.nut) }; const dv = dividingParts(); mill.dbase = up(dv.base); mill.dhead = up(dv.head);
+  const mill = { table: up(MP.table), saddle: up(MP.saddle), knee: up(MP.knee), column: up(MP.column), head: up(MP.head), level: up(MP.level), columnSolids: MP.columnSolids, levelSolids: MP.levelSolids, indexer: up(indexerParts()), jacobs: up(MP.jacobs), nut: up(MP.nut) }; const dv = dividingParts(); mill.dbase = up(dv.base); mill.dhead = up(dv.head);
   const quill = grow(); lathe(quill, [[0, 0], [17, 0], [17, 22], [22, 26], [34, 28], [34, 160], [0, 160]], 1, 72); mill.quill = up(quill);
   const cache = new Map(), memo = (key, make) => { if (!cache.has(key)) cache.set(key, up(make())); return cache.get(key); };
   const dyn = { part: mesh(gl, null, true), holes: mesh(gl, null, true), slot: mesh(gl, null, true), jaws: mesh(gl, null, true), extra: mesh(gl, null, true), chips: mesh(gl, null, true) };

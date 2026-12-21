@@ -1,12 +1,22 @@
 // Gears on a cube and an octahedron: building the parts as triangle meshes, for the assembled toy (scene.js) and
 // for the workshop (shop.js). Every size comes from model.js. A mesh is plain arrays: positions, normals, and three
 // numbers per corner for the shader (the first says which material).
-import { R_IN, R_OUT, endAt } from './model.js?v=6f7f5371';
+import { R_IN, R_OUT, endAt } from './model.js?v=6684d97b';
 
 export function grow() {
   const P = [], N = [], T = [], I = [];
   return { P, N, T, I, v(p, n, t) { P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); T.push(t[0], t[1], t[2]); return P.length / 3 - 1; },
     tri(a, b, c) { I.push(a, b, c); }, quad(a, b, c, d) { I.push(a, b, c, a, c, d); } };
+}
+// Put every triangle's corners in counterclockwise order seen from outside (the side its normals point to), so that the
+// faces that look away from the viewer can be left undrawn.
+export function orient(g) {
+  const at = (A, k) => [A[3 * k], A[3 * k + 1], A[3 * k + 2]];
+  for (let i = 0; i < g.I.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => at(g.P, g.I[i + k])), m = [0, 1, 2].map((k) => at(g.N, g.I[i + k])), f = crs(sub(b, a), sub(c, a));
+    if ([0, 1, 2].reduce((s, k) => s + f[k] * (m[0][k] + m[1][k] + m[2][k]), 0) < 0) [g.I[i + 1], g.I[i + 2]] = [g.I[i + 2], g.I[i + 1]];
+  }
+  return g;
 }
 export const dir = (th, ps) => [Math.sin(th) * Math.cos(ps), Math.sin(th) * Math.sin(ps), Math.cos(th)];
 export const sc = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
@@ -129,7 +139,7 @@ export function gearMesh(pr, P, cut = null, kind = 0, gapKind = kind) {
       g.I.push(c0, f0, f1, c0, f1, c1);
     }
   }
-  lathe(g, [[bore, P.back], [bore, P.front]], kind, 96);
+  lathe(g, [[bore, P.front], [bore, P.back]], kind, 96);
   return g;
 }
 
@@ -157,10 +167,10 @@ export function smallParts(P) {
   const B = P.bearing, mid = B.mid, w = B.width / 2, ch = 0.15 * (B.outer - B.outerID);
   const outer = grow(); lathe(outer, [[B.outerID, mid - w], [B.outer - ch, mid - w], [B.outer, mid - w + ch], [B.outer, mid + w - ch], [B.outer - ch, mid + w], [B.outerID, mid + w], [B.outerID, mid - w]], 3);
   // its two shields: thin steel rings fixed in the outer ring, just clear of the inner one, a little inside each face
-  for (const e of [1, -1]) { const z1 = mid + e * (w - 0.06 / P.u), z0 = z1 - e * 0.1 / P.u; lathe(outer, [[B.innerOD + 0.06 / P.u, z0], [B.outerID, z0], [B.outerID, z1], [B.innerOD + 0.06 / P.u, z1], [B.innerOD + 0.06 / P.u, z0]], 3); }
+  for (const e of [1, -1]) { const a = mid + e * (w - 0.06 / P.u), b = a - e * 0.1 / P.u, z0 = Math.min(a, b), z1 = Math.max(a, b); lathe(outer, [[B.innerOD + 0.06 / P.u, z0], [B.outerID, z0], [B.outerID, z1], [B.innerOD + 0.06 / P.u, z1], [B.innerOD + 0.06 / P.u, z0]], 3); }
   const inner = grow(); lathe(inner, [[B.inner, mid - w], [B.innerOD, mid - w], [B.innerOD, mid + w], [B.inner, mid + w], [B.inner, mid - w]], 3);
   const ball = grow(); sphere(ball, [0, 0, 0], B.ball, 3);
-  const W = P.washer, washer = grow(); lathe(washer, [[W.inner, P.core], [W.inner, W.top], [W.outer, W.top], [W.outer, P.core], [W.inner, P.core]], 4);
+  const W = P.washer, washer = grow(); lathe(washer, [[W.inner, P.core], [W.outer, P.core], [W.outer, W.top], [W.inner, W.top], [W.inner, P.core]], 4);
   const S = P.screw, z0 = P.front + S.bossH, z1 = z0 + S.thick, tEnd = P.core - S.into, c = S.thread * 0.25;
   const screw = grow();
   lathe(screw, [[S.boss, P.front], [S.boss, z0], [S.flange, z0]], 1);

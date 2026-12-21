@@ -1,12 +1,12 @@
 // Gears on a cube and an octahedron: the controller. The state is which solid, how far the gears have turned, and
 // the camera. Dragging a gear turns it about its own axis, and every gear it meshes with follows.
-import { SHAPES, angles, rest, drive, dot, cross, norm, R_IN, R_OUT, MM, unitMM } from './model.js?v=6f7f5371';
-import { makeScene } from './scene.js?v=6f7f5371';
-import { makeLook } from './look.js?v=6f7f5371';
-import { KEY } from './facts.js?v=6f7f5371';
-import { perspective, lookAt, mul4 } from '../gl/gl.js?v=6f7f5371';
-import { gamepad } from '../gamepad/gamepad.js?v=6f7f5371';
-import { touchSliders } from '../touch/slider.js?v=6f7f5371';
+import { SHAPES, angles, rest, drive, dot, cross, norm, R_IN, R_OUT, MM, unitMM } from './model.js?v=6684d97b';
+import { makeScene, deskOf } from './scene.js?v=6684d97b';
+import { makeLook } from './look.js?v=6684d97b';
+import { KEY } from './facts.js?v=6684d97b';
+import { perspective, lookAt, mul4 } from '../gl/gl.js?v=6684d97b';
+import { gamepad } from '../gamepad/gamepad.js?v=6684d97b';
+import { touchSliders } from '../touch/slider.js?v=6684d97b';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -21,28 +21,27 @@ const VIEW = { yaw: 0.35, pitch: 0.85 };                // the camera at the sta
 // t: how far the driving gear (the one the visitor last turned; gear 0 at first) has turned
 const st = { shape: 'octa', t: 0, e: 0, play: !reduced, color: false, yaw: VIEW.yaw, pitch: VIEW.pitch, hi: -1, held: -1, driver: 0 };
 const free = { x: 0, y: 0, w: 1, h: 1 }, view = { W: 1, H: 1, dpr: 1 };
-const FOV = 26 * D, DIST = 6.2;
+const FOV = 26 * D, DIST = 6.5, AIM = -0.22;            // AIM: with the stand in the picture, the camera looks a little below the solid's center
 const GOLD = [1.0, 0.72, 0.3], BLUE = [0.5, 0.64, 0.92], BRASS = [0.95, 0.74, 0.4];
 let scene = null, broken = false, dirty = true, raf = 0, last = 0, cam = null;
 const drawn = { t: 0, shape: '' };                     // what the last picture showed (for the tests)
 const lag = { id: '', p: [] };                         // each gear's own turn: the driven gears lag by the backlash (model.js)
 
 const shape = () => by[st.shape];
-// ---- the camera: it circles the solid's center ----
-// In the lit look the set stands on a desk, so the camera stays above the desk.
-let deskKey = '', deskY = 0;
-function desk() { const sh = shape(), k = sh.id + st.e; if (k !== deskKey) { deskKey = k; deskY = scene.lowest(sh, st.e) - 0.004; } return deskY; }
+// ---- the camera: it circles the solid, whose center is the origin ----
+// In the lit look the set sits on a stand on a desk, so the camera stays above the desk.
+const desk = () => deskOf(shape());
 function camera() {
   // taken apart, the camera backs away; further on a screen narrower than it is tall, so the parts stay on it
-  const R = DIST * (1 + 0.85 * st.e * Math.max(1, 1.12 * free.h / free.w));
-  if (look && scene) st.pitch = Math.max(st.pitch, Math.asin(clamp((desk() + 0.1) / R, -1, 1)));
-  const p = st.pitch, y = st.yaw, pos = [R * Math.cos(p) * Math.sin(y), R * Math.sin(p), R * Math.cos(p) * Math.cos(y)];
+  const R = DIST * (1 + 0.85 * st.e * Math.max(1, 1.12 * free.h / free.w)), at = [0, look ? AIM * (1 - st.e) : 0, 0];
+  if (look && scene) st.pitch = Math.max(st.pitch, Math.asin(clamp((desk() + 0.1 - at[1]) / R, -1, 1)));
+  const p = st.pitch, y = st.yaw, back = [Math.cos(p) * Math.sin(y), Math.sin(p), Math.cos(p) * Math.cos(y)], pos = back.map((v, k) => at[k] + R * v);
   const fov = 2 * Math.atan(Math.tan(FOV / 2) * view.H / free.h);
-  const vp = mul4(perspective(fov, view.W / view.H, 0.5, 40), lookAt(pos, [0, 0, 0], [0, 1, 0]));
+  const vp = mul4(perspective(fov, view.W / view.H, 0.5, 40), lookAt(pos, at, [0, 1, 0]));
   // the picture is centered in the part of the screen the panel leaves free
   const ox = (free.x + free.w / 2) / view.W * 2 - 1, oy = 1 - (free.y + free.h / 2) / view.H * 2;
   for (let c = 0; c < 4; c++) { vp[c * 4] += ox * vp[c * 4 + 3]; vp[c * 4 + 1] += oy * vp[c * 4 + 3]; }
-  const f = norm(pos.map((v) => -v)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
+  const f = back.map((v) => -v), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
   return { vp, pos, rot: LIGHTS, f, r, u, tY: Math.tan(fov / 2) };
 }
 // The plain look's studio lights stay in the room. They are placed as the camera sees them from the opening view
@@ -100,10 +99,9 @@ function draw() {
   cam = camera();
   const f = frameOf();
   if (!look) { scene.draw(f, cam, { x: 0, y: 0, w: cv.width, h: cv.height }); return; }
-  // the set sits on a desk; taken apart, it is held up so that its lowest part just touches it
   f.desk = desk();
   look.frame((c, vpx, hook) => scene.draw(f, c, vpx, hook), cam, cv.width, cv.height,
-    { up: [0, 1, 0], lDir: [0.45, 1, 0.6], unit: 1 / unitMM(f.sh), exposure: 0.62, center: [0, deskY / 2, 0], size: 2.4 + 1.8 * f.e, near: 0.5, far: 40, aoR: 0.12 });
+    { up: [0, 1, 0], lDir: [0.45, 1, 0.6], unit: 1 / unitMM(f.sh), exposure: 0.62, desk: f.desk, center: [0, f.desk / 2, 0], size: 2.4 + 1.8 * f.e, near: 0.5, far: 40, aoR: 0.12 });
 }
 
 // ---- the panel ----
@@ -231,7 +229,7 @@ function start() {
   if (!gl) throw new Error('This browser does not offer WebGL 2.');
   look = makeLook(gl); scene = makeScene(gl, SHAPES, !!look);
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); scene = null; });
-  cv.addEventListener('webglcontextrestored', () => { look = makeLook(gl); scene = makeScene(gl, SHAPES, !!look); deskKey = ''; touch(); });
+  cv.addEventListener('webglcontextrestored', () => { look = makeLook(gl); scene = makeScene(gl, SHAPES, !!look); touch(); });
   $('loading').hidden = true;
   touch();
 }

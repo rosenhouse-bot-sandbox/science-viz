@@ -124,7 +124,7 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
   await page.close();
 }
 // The lit look (js/gears/look.js), which draws slowly without a graphics card: it starts without an error, draws
-// both shapes, taking the set apart (which also lowers the desk under it) does not jump, and the view stays above the desk.
+// both shapes, taking the set apart does not jump, and the view stays above the desk.
 {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   page.on('console', (m) => { if (m.type() === 'error') fail(`lit: console: ${m.text()}`); });
