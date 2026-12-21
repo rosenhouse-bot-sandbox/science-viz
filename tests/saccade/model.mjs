@@ -12,6 +12,9 @@
 //  - each muscle turns the eye the textbook way, and gets shorter when the eye turns its way;
 //  - no muscle path goes into the eye; the eyes do not twist about the line of sight (Listing's law);
 //  - no two muscles' bodies share space, and where two cross the right one rides over the other;
+//  - every muscle and optic nerve is a closed solid with a face on each cut end, the nerve is one unbroken cord that
+//    joins the eye, the iris stays behind the white of the eye and fills its opening, and the superior oblique has
+//    become tendon before its loop;
 //  - the nerve signals: a burst to the muscle that turns the eye, a pause in the one that opposes it,
 //    and the same signal to the two muscles that turn the two eyes the same way (Hering's law);
 //  - two runs give the same result.
@@ -22,6 +25,7 @@ const { makeSim, duration, peakSpeed, PULL, MUSCLES, musclePath, listing, eyeGaz
 // the share of its size by which a saccade may miss the target's middle and still count as on it
 const landTol = M.landTol || (() => NaN);
 import { staleStamp } from '../stamp.mjs';
+import { tubeIndex, closed } from '../../js/saccade/scene.js';
 
 let fails = 0;
 const fail = (what) => { fails++; console.log('FAIL ' + what); };
@@ -253,6 +257,36 @@ for (let h = -25; h <= 25; h += 5) for (let v = -15; v <= 15; v += 5) for (const
     }
     console.log(`muscles: the most any two share is ${worstAll.toFixed(3)} mm within 12° of center, ${worstFar.toFixed(2)} mm at 22°`);
   }
+}
+
+// ---- the shapes as drawn: solid muscles and nerves, and an iris that fits
+{
+  const { ns, na } = M.TUBE, idx = tubeIndex(), nv = Math.max(...idx) + 1;
+  // a solid's surface has no edge: every edge belongs to exactly two faces (points in the same place count as one)
+  const open = (body) => {
+    const T = closed(body, { pos: new Float32Array(nv * 3), nor: new Float32Array(nv * 3), tt: new Float32Array(nv * 3) }), id = new Map(), at = [], edges = new Map();
+    for (let i = 0; i < nv; i++) { const k = [0, 1, 2].map((c) => Math.round(T.pos[i * 3 + c] * 2e3)).join(); if (!id.has(k)) id.set(k, id.size); at.push(id.get(k)); }
+    for (let i = 0; i < idx.length; i += 3) { const t = [at[idx[i]], at[idx[i + 1]], at[idx[i + 2]]]; if (new Set(t).size < 3) continue;
+      for (let e = 0; e < 3; e++) { const a = t[e], b = t[(e + 1) % 3], k = Math.min(a, b) + '|' + Math.max(a, b); edges.set(k, (edges.get(k) || 0) + 1); } }
+    let n = 0; for (const v of edges.values()) if (v !== 2) n++;
+    // the face on each end looks out along the muscle
+    for (const [e, sg] of [[0, -1], [1, 1]]) { const r = body.rings[e ? ns - 1 : 0], q = (ns * (na + 1) + e * (na + 2)) * 3; if (sg * (T.nor[q] * r.t[0] + T.nor[q + 1] * r.t[1] + T.nor[q + 2] * r.t[2]) < 0.99) n++; }
+    return n;
+  };
+  for (const side of [1, -1]) for (const [h, v] of [[0, 0], [15, 0], [-15, 0], [0, 12], [0, -12], [10, 10]]) {
+    const R = listing(eyeGaze(side, onScreen(h, v))), bodies = M.eyeMuscles(R, side);
+    for (const m of MUSCLES) { const n = open(bodies[m.id]); if (n) fail(`${m.name} is not a closed solid at ${h}°, ${v}°: ${n} open edges`); }
+    const nerve = M.opticNerve(R, side), n = open(nerve);
+    if (n) fail(`the optic nerve is not a closed solid at ${h}°, ${v}°: ${n} open edges`);
+    for (let i = 1; i < ns; i++) { const a = nerve.rings[i - 1].b, b = nerve.rings[i].b; if (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < 0.9) { fail(`the optic nerve is broken ${nerve.rings[i].s.toFixed(1)} mm along it at ${h}°, ${v}°`); break; } }
+    const start = Math.hypot(...nerve.rings[0].C); if (start > EYE_R) fail(`the optic nerve starts ${(start - EYE_R).toFixed(1)} mm behind the eye`);
+  }
+  // the iris: wider than the hole in the white, and behind the white wherever the white is
+  const I = M.IRIS; if (I.r <= I.hole) fail('the iris does not fill the opening in the white of the eye');
+  for (let r = I.hole; r <= I.r + 1e-9; r += (I.r - I.hole) / 20) { const white = -Math.sqrt(EYE_R * EYE_R - r * r), iris = I.z - I.bulge * (r / I.r) ** 2; if (iris < white + 0.02) fail(`the iris comes through the white of the eye ${r.toFixed(2)} mm from its middle`); }
+  // the superior oblique's belly ends behind its loop: what runs through the loop is tendon
+  const so = MUSCLES.find((m) => m.troch), p = musclePath(so, listing(eyeGaze(1, onScreen(0, 0)))), past = p.L - p.parts[0].L;   // from the loop to its insertion
+  if (M.whiteTo(so) < past + M.LOOP_R) fail(`the superior oblique is still red at its loop, ${past.toFixed(1)} mm from its insertion`);
 }
 
 // ---- nerve signals

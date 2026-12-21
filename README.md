@@ -1071,7 +1071,7 @@ this in "What the clinic's note may mean". It opens on poor pursuit with oversho
   last 5 s's saccades overshot, and the last saccade's size, duration and top speed. "Each muscle" lists
   all six with their nerve signals; pointing at one lights it in gold.
 - **Tests**: `node tests/saccade/model.mjs` (no browser) checks the main sequence, gains, how often each kind of saccade happens with each setting at every target speed from 5 to 40°/s, that learned pursuit does not lag, that the trace steps only at saccades, that no two muscles share space, the definitions, a jump to a still target, each muscle's pull and length
-  change, Listing's law, Hering's law and the nerve burst and pause. `node tests/saccade/page.mjs`
+  change, Listing's law, Hering's law, the nerve burst and pause, and that muscles and nerves are closed solids and the iris stays behind the white of the eye. `node tests/saccade/page.mjs`
   (`--quick` for the desktop only) presses every control at a desktop and a phone size. After changing
   any file under `js/saccade/` or `css/saccade.css`, run `node tests/stamp.mjs saccade`.
   `node tests/saccade/shots.mjs <dir>` writes screenshots for a reviewer.

@@ -70,6 +70,14 @@ Each eye has six muscles in three pairs. A muscle wraps part of the way round th
 - A muscle's middle line has no step in it. Where its straight run meets the ball it goes on smoothly.
 - A muscle can only pull against something it is fixed to. Its back end is fixed to bone, and the loop of the superior oblique is fixed to bone. A picture that leaves the bone out says so.
 
+## Muscles, nerve and eye are solid
+
+- A muscle or a nerve that is cut shows a filled face. It is not an empty tube.
+- The optic nerve is one unbroken cord. It runs straight into the back of the eye and does not bend round it.
+- The iris fills the opening in the white of the eye and lies behind the white. No ring of anything else shows between them.
+- The superior oblique has turned from red muscle to white tendon before it reaches its loop. What slides through the loop is tendon.
+- The end of a tendon lies on the ball. A tendon that is lifted over another muscle has come down again before it is fixed.
+
 ## Two muscles never share space
 
 Where two muscles cross, one lies on the ball and the other rides over it for the whole crossing.
