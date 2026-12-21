@@ -219,6 +219,15 @@ export const MM = {
   chamfer: { cube: 0.6, octa: 1.2 },
   corner: { octa: 7 },
 };
+// The stand the toy sits on, which is not part of the toy: a turned post under the core, on a round foot. It holds the core
+// by a face that has no gear, so nothing that turns bears the weight. pts: its outline as [radius, depth below the
+// solid's center] in mm, from its seat down; desk: how deep the desk is. The cube sits on a plate under its bare face. The
+// octahedron sits on its corner in a shallow cup that fits the corner. The posts stay inside the clear cone between
+// the gears, and the desk is below everything when the set is taken apart.
+export const STAND = {
+  cube: { pts: [[0, 4.5], [3, 4.5], [3, 5.1], [1.75, 6.2], [1.75, 9.6], [2.1, 10.6], [3.2, 11.3], [8, 11.8], [8, 13], [0, 13]], desk: 13 },
+  octa: { pts: [[0, 7], [2.08, 7], [2.5, 6.6], [2.72, 6.6], [2.4, 6.95], [1.6, 7.3], [1.6, 13.5], [2.1, 15.6], [3.4, 16.6], [9, 17.2], [9, 18.5], [0, 18.5]], desk: 18.5 },
+};
 // A screw moves along its axis only by turning: one turn for each pitch. Backing out (a right-hand thread) it turns
 // counterclockwise seen from its head, until its thread has left the hole. out: how far it has come out, in mm. Radians,
 // right hand about the outward axis.

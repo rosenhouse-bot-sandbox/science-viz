@@ -1112,9 +1112,12 @@ the rest turn with it. A Take apart slider spreads the parts out along each gear
     with shelves, tube lights overhead, a window), and each part carries the marks of how it is made: fine turning
   grooves round a gear's axis (not on the tooth flanks and gap floors, which the form cutter makes), fly cutter
   arcs on the core. The tube lights cast a soft shadow from a shadow map,
-  and gaps that little light reaches are darkened from the depth picture. The set sits on a walnut desk; taken
-    apart, it is held up so that its lowest part just touches the desk, and the view cannot go below the desk. The
-  room, the desk and the marks are the page's own choice, not measured. A browser that cannot draw into a
+  and gaps that little light reaches are darkened from the depth picture. Downward faces reflect the desk. Each
+  reflection is blurred by as much as one pixel sees, so that a small polished cylinder does not break up into
+  stripes. The core sits on a small stand (`STAND` in model.js) that touches no gear, on a walnut desk. The stand is
+  not part of the toy. Taken apart, the core stays on the stand and the other parts are an exploded view, each on
+  its own axis. The view cannot go below the desk. The room, the desk, the stand and the marks are the page's own
+  choice, not measured. A browser that cannot draw into a
     floating-point picture gets the plain lighting the page had before; its lights stay in the room as the view
   turns. In the workshop, steel is a satin mid gray,
   black oxide a dark gray and the machines' cast iron lumpy under its paint, as in photos of real shops.
@@ -1127,7 +1130,9 @@ the rest turn with it. A Take apart slider spreads the parts out along each gear
     another, checks that a gear held still lets its neighbor turn by the backlash and no more, that the backlash is
   within JIS B 1705 grade 0, that each driven tooth rests on its driver's flank, that the driven gears wait while a
   driver turned back crosses the backlash, and that a screw turns once for each thread pitch it comes out, and
-  checks the core and the gears that do not mesh. `node tests/gears/page.mjs` (`--quick` for the desktop only) presses every control at
+  checks the core and the gears that do not mesh. It also checks that every part is a closed solid with its faces looking
+  out, and that the stand holds the core, clears everything that turns, and keeps every part above the desk.
+  `node tests/gears/page.mjs` (`--quick` for the desktop only) presses every control at
     a desktop and a phone size, drags a gear, sweeps Spin and Take apart, and checks that the lit view stays above
   the desk. After changing any file under
   `js/gears/` or `css/gears.css`, run `node tests/stamp.mjs gears`.
@@ -1152,7 +1157,9 @@ the rest turn with it. A Take apart slider spreads the parts out along each gear
     collets; the screw's thread is cut with a die and its slot with a slitting saw. Times are real machine
     times: each pass is its drawn travel over its feed. The animation plays them faster (the page says the total)
     and draws the spindle 60 times slower than its stated speed (the tool line says so). On the mill the table
-    carries the work under a still spindle. Setting a part up again by hand is not shown. Spindle speeds suit HSS tools in
+    carries the work under a still spindle. The mill is drawn with its column, knee and saddle, a head that tilts on
+    its ram, or, for the gear cutter, an arm over the arbor with a bracket at the arbor's far end. What stands on the
+    table is bolted into its slots. Setting a part up again by hand is not shown. Spindle speeds suit HSS tools in
     free-cutting brass. A form cutter on a tilted head is how a home shop makes a bevel gear; the
     tooth is then an approximation, which is why the drawing says to check the mesh in pairs.
   - Tests: `node tests/gears/make.mjs` (no browser) plays every plan and fails if the finished part differs from
@@ -1161,7 +1168,8 @@ the rest turn with it. A Take apart slider spreads the parts out along each gear
     travel over its feed, a tap or die is not backed out, or the center drill or gear cutter is off its drawn shape.
     `node tests/gears/collide.mjs` (about 5 minutes) plays every step in the 3D
     shop and fails if anything runs into anything: tool, post or tailstock into the chuck, jaws, collet or mandrel;
-    a tool's body into the part; a mill cutter into the vise or fixture. `node tests/gears/makepage.mjs` (`--quick` for the desktop only) checks that no
+    a tool's body into the part; a mill cutter into the vise or fixture; anything on the table into the machine's column,
+    head or arm. `node tests/gears/makepage.mjs` (`--quick` for the desktop only) checks that no
     text on a drawing overlaps other text or leaves the frame, steps through every machining step, and fails on a
     control that moved, a blank picture, a tool line that names the wrong tool, words from another setup, a spindle
     that turns while paused, or a spindle axis that moves on the mill.

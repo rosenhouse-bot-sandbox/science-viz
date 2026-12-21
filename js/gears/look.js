@@ -6,11 +6,11 @@
 //   fixed to the world, so reflections slide across the metal as the view turns.
 // - Finishes: a turned part has fine grooves round its axis, which stretch its highlights across them; a milled face
 //   has fly cutter arcs; ground steel has fine lines; cast iron under paint is lumpy.
-// - Light: the tube lights straight overhead cast a soft shadow (a 2048 × 2048 shadow map, 8 samples); the depth
+// - Light: the tube lights straight overhead cast a soft shadow (a 2048 × 2048 shadow map, 8 samples, or 20 on a desk far below); the depth
 //   picture darkens corners and gaps that little light reaches.
 // A browser without floating-point pictures (EXT_color_buffer_float) gets null from makeLook, and the pages draw the
 // way they did before.
-import { program } from '../gl/gl.js?v=6f7f5371';
+import { program } from '../gl/gl.js?v=6684d97b';
 
 // GLSL pasted into both pages' fragment shaders. It and the pages' lit branches are compiled only with LIT
 // defined (withLit), so that the plain lighting pays nothing for them.
@@ -18,25 +18,28 @@ export const withLit = (fs) => fs.replace('precision highp float;', 'precision h
 export const GLSL = `
 #ifdef LIT
 uniform int uDepthOnly; uniform mat4 uLVP, uM, uInvVP; uniform vec3 uLDir, uUp;
-uniform highp sampler2DShadow uShadow; uniform float uUnit;
+uniform highp sampler2DShadow uShadow; uniform float uUnit, uDesk;
+const vec3 DESK_SEEN = vec3(0.165, 0.088, 0.062);   // the walnut desk in the room's light, its own sheen included, as a mirror shows it
 float h13(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float vnoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(mix(h13(i), h13(i + vec3(1,0,0)), f.x), mix(h13(i + vec3(0,1,0)), h13(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(h13(i + vec3(0,0,1)), h13(i + vec3(1,0,1)), f.x), mix(h13(i + vec3(0,1,1)), h13(i + vec3(1,1,1)), f.x), f.y), f.z); }
-// a soft-edged rectangle seen along r: centered on direction d, half sizes w and h (as tangents), edge blur b
+// a soft-edged rectangle seen along r: centered on direction d, half sizes w and h (as tangents), blurred over b each
+// way. The blur spreads the light and makes no more of it: a thin tube blurred wide comes out dim.
 float box(vec3 r, vec3 d, vec3 a, float w, float h, float b){
   float z = dot(r, d); if (z <= 0.) return 0.;
   vec3 bb = cross(d, a); float x = dot(r, a) / z, y = dot(r, bb) / z;
-  return (1. - smoothstep(w - b, w + b, abs(x))) * (1. - smoothstep(h - b, h + b, abs(y)));
+  return (smoothstep(-b, b, x + w) - smoothstep(-b, b, x - w)) * (smoothstep(-b, b, y + h) - smoothstep(-b, b, y - h));
 }
-// the room along r, split into the tube lights (key: they cast the shadow) and the rest
-void room(vec3 r, float rough, out vec3 key, out vec3 rest){
-  vec3 up = uUp; float y = dot(r, up), b = 0.02 + 0.5 * rough * rough;
+// the room along r, split into the tube lights (key: they cast the shadow) and the rest. blur: how wide a cone of
+// directions, beyond what the roughness spreads, is seen at once (a tangent)
+void room(vec3 r, float rough, float blur, out vec3 key, out vec3 rest){
+  vec3 up = uUp; float y = dot(r, up), b = 0.02 + 0.5 * rough * rough + blur;
   vec3 side = normalize(cross(up, abs(up.z) > 0.5 ? vec3(1,0,0) : vec3(0,0,1))), fwd = cross(side, up);
   float az = atan(dot(r, fwd), dot(r, side)) / 6.2832 + 0.5, el = y / (length(r - up * y) + 1e-4);
   // shelves of bins along the walls: soft-edged blocks, some empty, a few colored
   vec2 g = vec2(az * 28., el * 5. + 0.3), gi = floor(g), gf = fract(g);
-  float occ = h13(vec3(gi, 3.)), soft = 0.12 + 0.4 * rough;
+  float occ = h13(vec3(gi, 3.)), soft = min(0.5, 0.12 + 0.4 * rough + 4.5 * blur);
   float blk = smoothstep(0., soft, gf.x - 0.06) * smoothstep(0., soft, 0.94 - gf.x) * smoothstep(0., soft, gf.y - 0.1) * smoothstep(0., soft, 0.85 - gf.y);
   vec3 bin = mix(vec3(0.06, 0.10, 0.22), mix(vec3(0.25, 0.06, 0.05), vec3(0.32, 0.26, 0.08), step(0.5, h13(vec3(gi, 9.)))), step(0.45, h13(vec3(gi, 5.))));
   bin = mix(vec3(0.12, 0.11, 0.10), bin, step(0.55, occ));
@@ -50,18 +53,30 @@ void room(vec3 r, float rough, out vec3 key, out vec3 rest){
   rest += vec3(1.6, 1.8, 2.1) * box(r, normalize(-side + up * 0.15), up, 0.5, 0.3, b);
   rest += 0.25 * rough * smoothstep(0., 1., y);
 }
-float shadowAt(vec3 w, vec3 n){
+// k0: how wide the shadow's soft edge is, in steps of the shadow map
+float shadowAt(vec3 w, vec3 n, float k0){
   vec4 p = uLVP * vec4(w + n * 0.08 * uUnit, 1.); vec3 q = p.xyz / p.w * 0.5 + 0.5;
   if (any(lessThan(q, vec3(0.))) || any(greaterThan(q, vec3(1.)))) return 1.;
-  float s = 0., k = 4. / float(textureSize(uShadow, 0).x), j = h13(w * 97.) * 6.28;
-  for (int i = 0; i < 8; i++) { float a = float(i) * 2.39996 + j, rr = sqrt((float(i) + 0.5) / 8.);
-    s += texture(uShadow, vec3(q.xy + vec2(cos(a), sin(a)) * rr * k, q.z - 0.0015)); }
-  return s / 8.;
+  float s = 0., k = k0 / float(textureSize(uShadow, 0).x), j = h13(w * 97.) * 6.28;
+  // the samples reach k to the side, where a slanted surface is itself nearer the light: that much is no shadow
+  float d = max(abs(dot(n, uLDir)), 0.2), bias = 0.0015 + 0.5 * k * sqrt(1. - d * d) / d;
+  int N = k0 > 8. ? 20 : 8;
+  for (int i = 0; i < 20; i++) { if (i >= N) break; float a = float(i) * 2.39996 + j, rr = sqrt((float(i) + 0.5) / float(N));
+    s += texture(uShadow, vec3(q.xy + vec2(cos(a), sin(a)) * rr * k, q.z - bias)); }
+  return s / float(N);
+}
+// What a reflection that leaves w along r sees below: the desk, where there is one (uDesk: its height along uUp), and
+// otherwise rs, the room's floor.
+vec3 under(vec3 w, vec3 r, vec3 rs){
+  float d = dot(r, uUp), h = dot(w, uUp) - uDesk; if (d > -0.02 || uDesk < -1e8) return rs;
+  vec3 q = w - r * h / d; float far = length(q - uUp * dot(q, uUp)) / uUnit;
+  return mix(DESK_SEEN * mix(1., 0.16, smoothstep(10., 60., far)), rs, smoothstep(120., 400., far));
 }
 // base: the color as seen on screen (for metal, its reflectance); l: the point in the mesh's own frame
+// soft: how wide the soft edge of a shadow on it is, in steps of the shadow map (wider, the farther off what casts it)
 // finish: 0 plain, 1 turned (about the mesh's z), 2 fly cut, 3 painted cast iron, 4 ground (along the mesh's x)
-vec3 shade(vec3 base, float rough, bool metal, int finish, vec3 n, vec3 v, vec3 w, vec3 l){
-  float sh = shadowAt(w, n);
+vec3 shade(vec3 base, float rough, bool metal, int finish, vec3 n, vec3 v, vec3 w, vec3 l, float soft){
+  float sh = shadowAt(w, n, soft);
   base = pow(max(base, 0.), vec3(2.2));   // light adds up in linear terms
   vec3 tp = vec3(0.); float aniso = 0.;
   if (finish == 1) {
@@ -88,24 +103,27 @@ vec3 shade(vec3 base, float rough, bool metal, int finish, vec3 n, vec3 v, vec3 
   vec3 F0 = metal ? base : vec3(0.04);
   float nv = max(dot(n, v), 1e-3);
   vec3 F = F0 + (1. - F0) * pow(1. - nv, 5.) * (1. - rough * 0.7);
-  // the reflection, spread across the grooves by a few samples
-  vec3 key = vec3(0.), rest = vec3(0.);
-  int N = aniso > 0. ? 6 : 1;
-  for (int i = 0; i < 6; i++) { if (i >= N) break;
-    float s = N == 1 ? 0. : (float(i) / 5. - 0.5) * 2.;
+  // The reflection, spread across the grooves by a few samples. Each sample is blurred over as wide a cone as one pixel
+  // sees (on a small round part that is wide) and as far as the next sample, or thin lights come out as false stripes.
+  vec3 key = vec3(0.), rest = vec3(0.), r0 = reflect(-v, n);
+  float blur = max(min(0.4, 0.75 * length(fwidth(r0))), 0.3 * aniso);
+  int N = aniso > 0. ? 8 : 1;
+  for (int i = 0; i < 8; i++) { if (i >= N) break;
+    float s = N == 1 ? 0. : (float(i) / 7. - 0.5) * 2.;
     vec3 nn = normalize(n + tp * s * aniso), r = reflect(-v, nn), k, rs;
-    room(normalize(mix(r, nn, rough * rough * 0.6)), rough, k, rs); key += k; rest += rs; }
+    r = normalize(mix(r, nn, rough * rough * 0.6));
+    room(r, rough, blur, k, rs); key += k; rest += under(w, r, rs); }
   key /= float(N); rest /= float(N);
   vec3 col = F * (key * mix(1., sh, 0.85) + rest);
   if (!metal) {
-    vec3 kd, rd; room(n, 1., kd, rd);
+    vec3 kd, rd; room(n, 1., 0., kd, rd);
     col += base * (rd * 1.3 + vec3(2.2) * max(dot(n, uLDir), 0.) * sh) * (1. - F);
   }
   return col;
 }
 // what is behind everything: the room itself, a little soft
 vec3 backdrop(vec2 ndc, vec3 cam){
-  vec4 p = uInvVP * vec4(ndc, 1., 1.); vec3 k, rs; room(normalize(p.xyz / p.w - cam), 0.35, k, rs);
+  vec4 p = uInvVP * vec4(ndc, 1., 1.); vec3 k, rs; room(normalize(p.xyz / p.w - cam), 0.35, 0., k, rs);
   return rs + k * 0.3;
 }
 #endif
@@ -181,7 +199,7 @@ export function makeLook(gl) {
   return {
     // drawScene(cam, viewport, hook): the page's own drawing; it calls hook(gl, program) after useProgram.
     // o: { up, lDir (toward the light), unit (world units in a millimeter), center and size (what the shadow covers),
-    //      near, far (the camera's), exposure, aoR (how far the gaps' shading reaches: world units, times the picture's height over the distance) }
+    //      desk (the height of a wooden desk under the scene, if there is one), near, far (the camera's), exposure, aoR (how far the gaps' shading reaches: world units, times the picture's height over the distance) }
     frame(drawScene, cam, W, H, o) {
       const t = targets(W, H), l = o.lDir.map((x) => x / Math.hypot(...o.lDir));
       const eye = o.center.map((c, k) => c + l[k] * o.size * 2);
@@ -190,7 +208,7 @@ export function makeLook(gl) {
       const hook = (depthOnly) => (g, p) => {
         const U = (n) => g.getUniformLocation(p, n);
         g.uniform1i(U('uDepthOnly'), depthOnly ? 1 : 0);
-        g.uniformMatrix4fv(U('uLVP'), false, lvp); g.uniformMatrix4fv(U('uInvVP'), false, iv); g.uniform3fv(U('uLDir'), l); g.uniform3fv(U('uUp'), o.up); g.uniform1f(U('uUnit'), o.unit);
+        g.uniformMatrix4fv(U('uLVP'), false, lvp); g.uniformMatrix4fv(U('uInvVP'), false, iv); g.uniform3fv(U('uLDir'), l); g.uniform3fv(U('uUp'), o.up); g.uniform1f(U('uUnit'), o.unit); g.uniform1f(U('uDesk'), o.desk ?? -1e9);
         if (!depthOnly) g.uniform3fv(U('uCam'), cam.pos);
         g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, depthOnly ? null : smTex); g.uniform1i(U('uShadow'), 1); g.activeTexture(g.TEXTURE0);
       };

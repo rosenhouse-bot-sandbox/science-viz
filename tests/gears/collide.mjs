@@ -1,7 +1,7 @@
 // Plays every machining step of every part on the workshop page and checks that nothing runs into anything: the tool,
 // tool post, slides, tailstock and drill chuck against the turning chuck, jaws, collet, mandrel and part on the lathe;
 // the turning cutter, its holder and the spindle against the vise, parallels, indexer, dividing head, collet block,
-// table and part on the mill. The cutting edge itself is let into the part. Each pass is checked at five points and
+// table and part on the mill, and everything on the mill's table against its column, ram, head and overarm. The cutting edge itself is let into the part. Each pass is checked at five points and
 // every 2 s, and the moves between passes at the pull-back, across and the way in.
 //
 //   node tests/gears/collide.mjs              # needs Node 22 and Playwright, installed outside the repository
@@ -37,6 +37,8 @@ for (const shape of pick(SHAPES)) for (const part of pick(PARTS)) {
       const r = c.replay.at(t), s = c.plan[r.op].steps[r.step], key = `${r.op + 1}/${s.title}`;
       for (const h of M.collide(t)) { const k = `${key}: ${h.a} into ${h.b}`; const o = out.get(k); if (!o || h.depth > o.depth) out.set(k, { ...h, t: +t.toFixed(1) }); }
     }
+    // the machine's frame, once a pass (it stands still, and what is on the table moves little)
+    for (const g of segs) if (c.plan[g.op].machine !== 'lathe') for (const h of M.clash((g.t0 + g.t1) / 2)) { const k = `${g.op + 1}: ${h.a} into ${h.b}`; const o = out.get(k); if (!o || h.depth > o.depth) out.set(k, { ...h, t: +g.t0.toFixed(1) }); }
     return [...out.entries()];
   });
   for (const [k, h] of res) fail(`${shape} ${part}, step ${k}, ${h.depth} mm deep at [${h.at}] (t ${h.t} s)`);

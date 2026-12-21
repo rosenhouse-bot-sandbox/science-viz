@@ -8,12 +8,16 @@
 //    another, and when the turn changes way the driven gears stand still until the driver has crossed the backlash;
 //  - gears that do not mesh never come near each other, and the body that holds the axles touches no gear;
 //  - a screw turns one turn for each thread pitch it comes out, and its thread is drawn as a helix of that pitch;
+//  - every part is drawn as a closed solid whose faces look out of the metal;
+//  - the set is held up by its core and not by a gear: the stand touches the core and no other part, whether the set is
+//    together or apart, and every part stays above the desk;
 //  - the numbers the page shows (the angle between axes, the cone angle, the tooth count) are the ones it uses.
 //
 //   node tests/gears/model.mjs
 import fs from 'node:fs';
-import { SHAPES, makeShape, angles, rest, drive, inside, halfWidth, bodyPlanes, bodyFaces, parts, dot, norm, R_IN, R_OUT, MODULE, MM, screwTurn } from '../../js/gears/model.js';
-import { smallParts } from '../../js/gears/mesh.js';
+import { SHAPES, makeShape, angles, rest, drive, inside, halfWidth, bodyPlanes, bodyFaces, parts, dot, norm, R_IN, R_OUT, MODULE, MM, STAND, screwTurn } from '../../js/gears/model.js';
+import { smallParts, gearMesh, grow, lathe } from '../../js/gears/mesh.js';
+import { SPREAD, bodyGeometry, deskOf } from '../../js/gears/scene.js';
 
 let fails = 0;
 const fail = (what) => { fails++; console.log('FAIL ' + what); };
@@ -205,6 +209,64 @@ for (const sh of SHAPES) {
   // the shader draws both threads, screw and hole, with the model's pitch and no number of its own
   const src = fs.readFileSync(new URL('../../js/gears/scene.js', import.meta.url), 'utf8');
   if (/sin\(vT\.y \* (260|20\.944)/.test(src) || (src.match(/thread\(\)/g) || []).length < 5 || !src.includes('vT.y / ${MM.screw.pitch')) fail('scene.js draws a thread with a pitch that is not MM.screw.pitch');
+}
+
+// ---- the parts as drawn ----
+// how many times a closed surface goes round a point: 1 inside, 0 outside (the solid angle of its triangles, over 4π)
+const winding = (g, p) => {
+  let sum = 0; const at = (k) => [g.P[3 * k] - p[0], g.P[3 * k + 1] - p[1], g.P[3 * k + 2] - p[2]];
+  for (let i = 0; i < g.I.length; i += 3) {
+    let [a, b, c] = [at(g.I[i]), at(g.I[i + 1]), at(g.I[i + 2])]; const n = [0, 1, 2].map((k) => g.N[3 * g.I[i] + k] + g.N[3 * g.I[i + 1] + k] + g.N[3 * g.I[i + 2] + k]);
+    const f = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
+    if (dot(f, n) < 0) [b, c] = [c, b];
+    const la = Math.hypot(...a), lb = Math.hypot(...b), lc = Math.hypot(...c), det = a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    sum += 2 * Math.atan2(det, la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb);
+  }
+  return sum / (4 * Math.PI);
+};
+for (const sh of [by.cube4, by.octa]) {
+  const P = parts(sh), stand = grow(); lathe(stand, STAND[sh.solid].pts.map(([r, d]) => [r / P.u, d / P.u]), 10);
+  for (const [name, g] of Object.entries({ gear: gearMesh(sh.profile, P, null, 0, 16), core: bodyGeometry(sh), stand, ...smallParts(P) })) {
+    if (!g.P) continue;
+    const eps = 0.004 / P.u; let bad = 0, n = 0;
+    for (let i = 0; i < g.I.length; i += 3 * Math.max(1, Math.floor(g.I.length / 3 / 160))) {
+      const at = (A) => [0, 1, 2].map((k) => (A[3 * g.I[i] + k] + A[3 * g.I[i + 1] + k] + A[3 * g.I[i + 2] + k]) / 3), c = at(g.P), v = norm(at(g.N));
+      const [p, q, r] = [0, 1, 2].map((k) => [0, 1, 2].map((m) => g.P[3 * g.I[i + k] + m])), e = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      if (Math.min(e(p, q), e(q, r), e(r, p)) < 4 * eps) continue;        // (a sliver: its middle is too near an edge)
+      const out = winding(g, c.map((x, k) => x + v[k] * eps)), into = winding(g, c.map((x, k) => x - v[k] * eps));
+      n++; if (Math.abs(into - 1) > 0.1 || Math.min(Math.abs(out), Math.abs(out - 1)) > 0.1) bad++;     // (out may be 1 where a bearing's shield is fixed in its ring)
+    }
+    if (n < 8 || bad) fail(`${sh.id}: the ${name} is not a closed solid with its faces looking out, at ${bad} of ${n} faces`);
+  }
+}
+
+// ---- the stand ----
+for (const sh of [by.cube4, by.octa]) {
+  const P = parts(sh), planes = bodyPlanes(sh), S = STAND[sh.solid], line = [], pts = []; let gap = Infinity, deep = 0;
+  for (let k = 0; k + 1 < S.pts.length; k++) for (let j = 0; j <= 12; j++) line.push([0, 1].map((m) => (S.pts[k][m] + (S.pts[k + 1][m] - S.pts[k][m]) * j / 12) / P.u));
+  for (const [r, d] of line) for (let a = 0; a < 72; a++) pts.push([r * Math.cos(a / 36 * Math.PI), -d, r * Math.sin(a / 36 * Math.PI)]);
+  for (const p of pts) { const out = Math.max(...planes.map((q) => dot(q.n, p) - q.d)) * P.u; gap = Math.min(gap, Math.abs(out)); deep = Math.max(deep, -out); }
+  if (gap > 0.01) fail(`${sh.id}: the stand is ${gap.toFixed(2)} mm from the core it holds`);
+  if (deep > 0.01) fail(`${sh.id}: the stand goes ${deep.toFixed(2)} mm into the core`);
+  if (S.pts.at(-1)[1] !== S.desk) fail(`${sh.id}: the stand does not reach the desk`);
+  // each part as rings about its axis (radius, height), a little too big; the gear by its teeth's ends as well
+  const R = Math.hypot(P.rootR, P.front), sc = P.screw, near = { gear: Infinity, screw: Infinity }; let low = Infinity;
+  for (let q = 0; q <= 20; q++) { const e = q / 20;
+    for (const n of sh.normals) {
+      for (const p of pts) {
+        const g = p.map((x, k) => x - n[k] * SPREAD.gear * e), al = dot(g, n), r = Math.hypot(...g), off = Math.sqrt(Math.max(0, r * r - al * al)), th = Math.atan2(off, al), s = r * Math.cos(th - sh.alpha);
+        // how far outside the gear's toothed band (a cone, cut by the back and the front cone) and its disc the point is
+        near.gear = Math.min(near.gear, Math.max(r * Math.sin(th - sh.profile.tip), R_IN - s, s - R_OUT), Math.max(P.back - al, al - P.front, off - P.rootR));
+        const w = p.map((x, k) => x - n[k] * SPREAD.screw * e), a2 = dot(w, n), o2 = Math.sqrt(Math.max(0, dot(w, w) - a2 * a2));
+        near.screw = Math.min(near.screw, Math.max(P.front - a2, a2 - P.front - sc.bossH - sc.thick, o2 - sc.flange));
+      }
+      const down = Math.sqrt(1 - n[1] * n[1]);
+      low = Math.min(low, n[1] * (P.front + sc.bossH + sc.thick + SPREAD.screw * e) - down * sc.flange, n[1] * (P.front + SPREAD.gear * e) - down * R, n[1] * (P.back + SPREAD.gear * e) - down * R);
+    }
+  }
+  for (const k in near) if (near[k] * P.u < 0.05) fail(`${sh.id}: the stand comes within ${(near[k] * P.u).toFixed(2)} mm of a ${k}, which turns`);
+  if (low <= deskOf(sh)) fail(`${sh.id}: a part reaches ${((deskOf(sh) - low) * P.u).toFixed(1)} mm below the desk`);
+  console.log(`${sh.id}: the stand clears the gears by ${(near.gear * P.u).toFixed(2)} mm and the screws by ${(near.screw * P.u).toFixed(2)} mm; the lowest part is ${((low - deskOf(sh)) * P.u).toFixed(1)} mm above the desk`);
 }
 
 console.log(fails ? `${fails} failed` : 'all passed');

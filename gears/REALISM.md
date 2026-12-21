@@ -58,8 +58,9 @@ Which way a wheel turns depends on the side it is seen from.
 
 ## A thing at rest is held by what it touches
 
-- What a toy rests on does not turn, or the toy rolls along it.
-- Parts drawn apart in the air are an exploded view.
+- What a toy rests on does not turn, or the toy rolls along it. So a toy whose gears turn stands on its core, on something that fits between the gears.
+- What holds the core reaches it through the clear cone between the gears.
+- Parts drawn apart in the air are an exploded view. The part that is held stays where it is, and so does the desk.
 
 ## A solid is there from every side
 
@@ -115,6 +116,9 @@ A cutter's rim is a circle. The rim meets the work before the cutter's lowest po
 - A tool is the size of its cut. A center drill has the shape of the hole it leaves.
 - A mandrel ends inside the bore it holds, so a tool that faces across the bore's end meets only the part.
 - A tool is held too. A boring bar's holder lies in the tool post's slot.
+- The machine is one frame from the spindle to the table. The spindle runs in a head, the head sits on a column, and the column carries the knee, the saddle and the table.
+- A long thin arbor is held at both ends: by the spindle, and by a bracket on an arm.
+- What stands on the table is bolted to it, and stands on its top and not in it.
 
 ## The work is held against the cut
 
@@ -162,6 +166,13 @@ How sharp a reflection is depends on how smooth the surface is.
 - A turned surface has fine rings round its axis. A face cut by a fly cutter, or by the bottom of an end mill, has arcs. A face cut by a cutter's side has neither.
 - On a gear the faces, the bore, the back cone and the tooth tops are turned and carry the rings. The flanks and the gap floors are cut by the form cutter and do not.
 - A machine is painted cast iron and steel that has been used. Its reflections are broad and dull. Nothing on it is a mirror.
+
+## Polished metal shows what is around it
+
+- A face that looks down at a desk shows the desk. A face that looks up shows the ceiling and its lights.
+- A small round part packs the whole room into a narrow strip. What one pixel shows is the average over all it sees. Without that average, thin lights come out as false stripes, and a smooth shaft looks knurled or threaded.
+- Blurring a light spreads it. It makes the light no brighter in total.
+- A solid shows only its outside. No face is seen from inside the metal.
 
 ## Lights stay in the room
 
