@@ -5,9 +5,9 @@
 //   node tests/maple/model.mjs
 import * as M from '../../js/maple/model.js';
 import { staleStamp } from '../stamp.mjs';
-import { buildTree, place, leafShape, SPOT, DROOP, LOBES, bladeAt, foldOf, onBlade } from '../../js/maple/tree.js';
+import { buildTree, woodMesh, place, leafShape, SPOT, DROOP, LOBES, bladeAt, foldOf, onBlade } from '../../js/maple/tree.js';
 import { qrot } from '../../js/maple/gl.js';
-import { SEC, CELL, loosePlaces } from '../../js/maple/world.js';
+import { SEC, CELL, TOUCH, PIPES, loosePlaces, skinCells, sunWay } from '../../js/maple/world.js';
 import { makeSunlight, DOT, SHARE, PIGS } from '../../js/maple/light.js';
 
 let fails = 0;
@@ -121,6 +121,29 @@ for (let l = 400; l <= 700; l += 10) ok(M.wavelengthRGB(l).every((v) => v >= 0 &
   let worst = 0; for (const n of T.nodes) worst = Math.max(worst, near(n.p));
   ok(worst < 0.005, `every leaf's foot is on a drawn twig (the farthest is ${(worst * 100).toFixed(1)} cm off)`); }
 
+// the wood is one unbroken skin: every limb but the trunk starts inside another, and no ring of it is far from the next
+{ const W = woodMesh(T.limbs), inside = (p, me) => T.limbs.some((l) => l !== me && l.at.some((q, i) => i + 1 < l.at.length && (() => { const e = l.at[i + 1], d = e.map((v, k) => v - q[k]), t = M.clamp(p.reduce((a, v, k) => a + (v - q[k]) * d[k], 0) / d.reduce((a, v) => a + v * v, 0)); return Math.hypot(...p.map((v, k) => v - q[k] - d[k] * t)) <= Math.max(l.w[i], l.w[i + 1]) / 2; })()));
+  ok(T.limbs.slice(1).every((l) => inside(l.at[0], l)), 'every limb grows out of another');
+  ok(W.pos.every(Number.isFinite) && W.nor.every(Number.isFinite), 'the wood has no broken corner');
+  const foot = W.rings.filter((r) => r.at[1] < 0.3); ok(foot[0].at[1] < 0 && foot[0].r > 1.3 * foot[foot.length - 1].r, 'the trunk goes into the ground and spreads at its foot'); }
+
+// the followed leaf is a leaf in the sun: at 4 PM no other leaf and no limb stands between it and the Sun while it hangs, so the light that arrives in its cells is the light of the open sky
+{ const F = T.focus, mid = F.node.map((v, k) => v + F.sd[k] * F.pl + F.u[k] * F.len * 0.45); let shaded = 0, days = 0, low = 1;
+  for (let d = 130; d < F.T.drop; d += 8) { days++; const s = sunWay(d), off = (p) => { const q = p.map((v, k) => v - mid[k]), t = q[0] * s[0] + q[1] * s[1] + q[2] * s[2]; return t > 0.03 ? Math.hypot(...q.map((v, k) => v - s[k] * t)) : Infinity; };
+    low = Math.min(low, F.n[0] * s[0] + F.n[1] * s[1] + F.n[2] * s[2]);
+    if (T.leaves.some((l) => l !== F && l.T.drop > d && off(l.node.map((v, k) => v + l.sd[k] * l.pl + l.u[k] * l.len * 0.45)) < 0.05) || T.segs.some((g) => off(g.a.map((v, k) => (v + g.b[k]) / 2)) < 0.03)) shaded++; }
+  ok(shaded === 0, `the followed leaf is not shaded at 4 PM (${shaded} of ${days} dates)`); ok(low > 0.25, `the Sun shines on its upper side on every date (${low.toFixed(2)})`); }
+
+// a whole leaf in daylight: what comes back and what goes through, against measured leaves
+{ const at = (l) => (l - 400) / 5, leaf = (p) => { const s = M.leafSpectra(p); for (let i = 0; i < M.NS; i++) ok(s.R[i] > 0 && s.T[i] >= 0 && s.R[i] + s.T[i] < 1, 'a leaf sends on no more light than it gets'); return { ...M.leafLight(p), taken: (l) => 1 - s.R[at(l)] - s.T[at(l)], back: s.R[at(550)] }; };
+  const g = leaf(summer), y = leaf({ chl: 0, car: 0.6, anth: 0 }), r = leaf({ chl: 0, car: 0.55, anth: 1 });
+  ok(g.back > 0.08 && g.back < 0.18, `a green leaf sends back about an eighth of the light at 550 nm (${g.back.toFixed(2)})`);
+  ok(Math.abs(y.taken(550) - 0.15) < 0.06, `a pale yellow leaf takes in about 15% at 550 nm (${y.taken(550).toFixed(2)})`); ok(r.taken(550) > 0.93, `a leaf full of anthocyanin takes in about 95% at 550 nm (${r.taken(550).toFixed(2)})`);
+  for (const [n, l, p] of [['green', g, summer], ['yellow', y, { chl: 0, car: 0.6, anth: 0 }], ['red', r, { chl: 0, car: 0.55, anth: 1 }]]) ok(M.colourName(l.R.map(M.encode)) === n && M.colourName(M.leafRGB(p)) === n, `the ${n} leaf is ${n} in daylight and in the panel`);
+  const w = M.rgbOf(new Float64Array(M.NS).fill(1)); ok(w.every((v) => Math.abs(v - 1) < 1e-6), 'a sheet that sends back all light alike is white'); }
+// a low Sun is redder, never bluer
+{ let last = 9; for (const h of [90, 60, 40, 25, 15, 8, 4]) { const c = M.beamRGB(h), q = c[2] / c[0]; ok(q < last, `sunlight reddens as the Sun gets lower (${h} degrees)`); last = q; } }
+
 // the cells: a grown leaf cell is mostly vacuole, which presses the chloroplasts into a thin layer against the wall
 { const half = SEC.tall / 2, R = CELL.r, pl = [];
   for (let j = 0; j < 7; j++) for (let m = 0; m < 5; m++) { const a = -Math.PI / 2 + (m + ((j + 1) & 1) * 0.5) * 2 * Math.PI / 5; pl.push([Math.cos(a) * CELL.wallR, Math.sin(a) * CELL.wallR, (j - 3) * (2 * half - 5) / 7, a]); }   // the followed cell's 35, placed as world.js places them
@@ -130,10 +153,26 @@ for (let l = 400; l <= 700; l += 10) ok(M.wavelengthRGB(l).every((v) => v >= 0 &
     const x = ((i + 0.5) / n * 2 - 1) * R, y = ((j + 0.5) / n * 2 - 1) * R, z = ((k + 0.5) / (4 * n) * 2 - 1) * half; if (!inCap(x, y, z, R, half)) continue; cell++;
     let inP = false; for (const p of pl) { const dx = x - p[0], dy = y - p[1], dz = z - p[2], c = Math.cos(p[3]), s = Math.sin(p[3]); if (((dx * c + dy * s) / CELL.plast[0]) ** 2 + ((dy * c - dx * s) / CELL.plast[1]) ** 2 + (dz / CELL.plast[2]) ** 2 < 1) { inP = true; break; } }
     if (inP) pla++; else if (inCap(x, y, z, CELL.vacR, half - CELL.vacGap)) vac++; }
-  ok(vac / cell > 0.7 && vac / cell < 0.85, `the vacuole is 70 to 85% of a tall cell (${(vac / cell * 100).toFixed(0)}%; chloroplasts ${(pla / cell * 100).toFixed(0)}%)`);
+  ok(vac / cell > 0.76 && vac / cell < 0.82, `the vacuole is about four fifths of a tall cell (${(vac / cell * 100).toFixed(0)}%; chloroplasts ${(pla / cell * 100).toFixed(0)}%)`);
   ok(CELL.r - CELL.vacR < 1 && CELL.wallR + CELL.plast[0] > CELL.vacR && CELL.wallR + CELL.plast[0] < CELL.r, 'the chloroplasts lie in a layer under a micrometre thick between the vacuole and the wall');
-  const top = SEC.tall / 2 - SEC.tall, skinTop = (SEC.lower + SEC.bottom) / 2 + 5.4;
-  for (const c of loosePlaces()) { const reach = Math.max(...c.sc); ok(c.cz + reach <= top && c.cz - reach >= skinTop, `a loose cell lies between the tall cells and the lower skin (${(c.cz - reach).toFixed(1)} to ${(c.cz + reach).toFixed(1)} um)`); }
+  const top = SEC.tall / 2 - SEC.tall, L = loosePlaces(), E = 1e-6;
+  for (const c of L) ok(c.cz + c.rad <= top + E && c.cz - c.rad >= SEC.lower - E && c.cy - c.rad > 0, `a loose cell lies behind the cut, between the tall cells and the lower skin (${(c.cz - c.rad).toFixed(1)} to ${(c.cz + c.rad).toFixed(1)} um)`);
+  // no loose cell hangs in air: each is held, through cells that touch, by the tall cells, the lower skin or a vein; and none runs far into another
+  const near = (x, at, every) => x - at - Math.round((x - at) / every) * every, held = new Set(), todo = [], GAP = 0.35; let deep = 0;
+  L.forEach((c, n) => { if (c.cz + c.rad > top - GAP || c.cz - c.rad < SEC.lower + GAP || Math.hypot(near(c.cx, SEC.veinX, SEC.veinEvery), c.cz - SEC.veinZ) < SEC.veinR + c.rad + GAP) { held.add(n); todo.push(n); } });
+  const gap = (a, b) => Math.hypot(a.cx - b.cx, a.cy - b.cy, a.cz - b.cz) - a.rad - b.rad;
+  while (todo.length) { const a = L[todo.pop()]; L.forEach((b, m) => { if (b === a) return; const g = gap(a, b); deep = Math.max(deep, -g); if (g < GAP && !held.has(m)) { held.add(m); todo.push(m); } }); }
+  ok(L.length > 300 && held.size === L.length, `every loose cell is held by what it touches (${L.length - held.size} of ${L.length} hang in air)`);
+  ok(deep < TOUCH + 0.6, `loose cells press together but do not run through each other (${deep.toFixed(2)} um at most)`);
+  let air = 0, tries = 0; for (let x = -300; x < 300; x += 3.1) for (let y = 2; y < 28; y += 2.9) for (let z = SEC.lower + 2; z < top - 2; z += 2.7) { if (Math.hypot(near(x, SEC.veinX, SEC.veinEvery), z - SEC.veinZ) < SEC.veinR) continue; tries++; if (!L.some((c) => Math.hypot(c.cx - x, c.cy - y, c.cz - z) < c.rad)) air++; }
+  ok(air / tries > 0.35 && air / tries < 0.75, `there is air between the loose cells (${(air / tries * 100).toFixed(0)}%)`);
+  // the skins: cells side by side, none in another, and no gap but the pores
+  for (const low of [false, true]) { const S = skinCells(low), rows = new Map(); for (const c of S) (rows.get(c.at[1]) || rows.set(c.at[1], []).get(c.at[1])).push(c); let pores = 0;
+    for (const [y, r] of rows) { r.sort((a, b) => a.at[0] - b.at[0]); ok(y - r[0].half[1] >= 0, 'no skin cell crosses the cut'); for (let i = 1; i < r.length; i++) { const g = r[i].at[0] - r[i].half[0] - r[i - 1].at[0] - r[i - 1].half[0]; if (low && g > 9) { pores++; continue; } ok(g > 0 && g < 1.2, `skin cells side by side meet and do not overlap (${g.toFixed(2)} um between two)`); } }
+    ok(low ? pores >= 20 : pores === 0, `pores are in the lower skin only (${pores})`); }
+  // a vein's pipes lie side by side inside its ring of cells
+  for (let i = 0; i < PIPES.length; i++) { const p = PIPES[i]; ok(Math.hypot(p.x, p.z) + p.r < SEC.veinR - 5 - 4.3 + 0.1, 'a pipe lies inside the ring of cells round the vein'); for (let j = 0; j < i; j++) ok(Math.hypot(p.x - PIPES[j].x, p.z - PIPES[j].z) > p.r + PIPES[j].r, `two pipes of a vein do not overlap (${i}, ${j})`); }
+  ok(Math.min(...PIPES.filter((p) => p.water).map((p) => p.z)) > Math.max(...PIPES.filter((p) => !p.water).map((p) => p.z)), 'the water pipes lie above the sugar pipes');
   ok(DOT.tall === SEC.tall / 2 - 1.5 && DOT.loose === SEC.loose + 3, 'the dots of light meet the layers where the cells are'); }
 
 // the dots of light: they fall at a rate in step with the light, and each is judged by the pigments of the date shown as it reaches each layer

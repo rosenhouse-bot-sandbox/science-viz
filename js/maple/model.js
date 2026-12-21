@@ -166,16 +166,47 @@ export function thickness(p, l) {
 }
 export const takenIn = (p, l) => { const t = thickness(p, l); return 1 - Math.exp(-(t.chl + t.car + t.anth)); };
 const enc = (v) => { v = clamp(v); return v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055; };
-// sRGB (0..1 each) of light with this spectrum, the illuminant taken as equal at every wavelength.
-export function rgbOf(spec, gain = 1) {
+// Light with this spectrum as red, green and blue in linear light (0..1 each), the illuminant taken as equal at every wavelength.
+// The eye takes the light it stands in for white, so a sheet that sends back all of it equally is drawn white (WHITE below).
+let WHITE = [1, 1, 1];
+function linearOf(spec, gain = 1) {
   let X = 0, Y = 0, Z = 0;
   for (let i = 0; i < NS; i++) { X += spec[i] * CX[i]; Y += spec[i] * CY[i]; Z += spec[i] * CZ[i]; }
   X *= gain / sumY; Y *= gain / sumY; Z *= gain / sumY;
-  let r = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, gg = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, b = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+  let r = (3.2406 * X - 1.5372 * Y - 0.4986 * Z) / WHITE[0], gg = (-0.9689 * X + 1.8758 * Y + 0.0415 * Z) / WHITE[1], b = (0.0557 * X - 0.2040 * Y + 1.0570 * Z) / WHITE[2];
   const lo = Math.min(r, gg, b);                 // outside what a screen can show: move toward grey of the same brightness
   if (lo < 0) { const t = Y / (Y - lo); r = Y + (r - Y) * t; gg = Y + (gg - Y) * t; b = Y + (b - Y) * t; }
-  const hi = Math.max(r, gg, b); if (hi > 1) { r /= hi; gg /= hi; b /= hi; }
-  return [enc(r), enc(gg), enc(b)];
+  return [r, gg, b];
+}
+WHITE = linearOf(new Float64Array(NS).fill(1));
+// The same as display values (sRGB, 0..1 each), brought down as a whole if it is brighter than a screen can show.
+export function rgbOf(spec, gain = 1) {
+  const c = linearOf(spec, gain), hi = Math.max(1, ...c);
+  return c.map((v) => enc(v / hi));
+}
+
+// A whole leaf in daylight: of the light that falls on one side of it, the share that comes back from that side (R) and the share
+// that comes out of the other (T), each as linear red, green and blue. Light is thrown to and fro between a leaf's cell walls and
+// its air spaces, so before it finds a way out it has crossed the pigments more than once: about `back` times as much pigment as
+// one straight pass, or `through` times. With no pigment at all nearly half comes back and a little less goes through. A pale yellow
+// leaf then takes in about 15% at 550 nm and one full of anthocyanin 95%, as measured (Merzlyak et al. 2008, J. Exp. Bot. 59:
+// 3903-3911), and a full green one sends back about an eighth there and a twentieth near 675 nm.
+const SCATTER = { back: 2.1, through: 1.75 }, GLOSS = 0.035, BACK = 0.46, THROUGH = 0.43;
+export function leafSpectra(p, R = new Float64Array(NS), T = new Float64Array(NS)) {
+  const k1 = p.chl * THICK.chl, k2 = p.car * THICK.car, k3 = p.anth * THICK.anth;
+  for (let i = 0; i < NS; i++) { const x = k1 * TAB.chl[i] + k2 * TAB.car[i] + k3 * TAB.anth[i] + 0.4 * TISSUE[i]; R[i] = GLOSS + BACK * Math.exp(-SCATTER.back * x); T[i] = THROUGH * Math.exp(-SCATTER.through * x); }
+  return { R, T };
+}
+const tR = new Float64Array(NS), tT = new Float64Array(NS);
+export function leafLight(p) { leafSpectra(p, tR, tT); return { R: linearOf(tR), T: linearOf(tT) }; }
+
+// The color of direct sunlight, as linear red, green and blue that add up to a brightness of 1: air scatters short wavelengths out of the
+// beam most (Rayleigh's law, 0.0088 / wavelength^4.05 per air mass, wavelength in micrometers), so the more air the beam crosses, the redder it is.
+// It is measured against the light of a Sun overhead, which with the sky's light is what we call white.
+export function beamRGB(deg) {
+  const am = airMass(Math.max(deg, -0.5)) - 1, sp = new Float64Array(NS);
+  for (let i = 0; i < NS; i++) sp[i] = Math.exp(-0.0088 * Math.pow(nm(i) / 1000, -4.05) * am);
+  const c = linearOf(sp), y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; return c.map((v) => v / y);
 }
 const tmp = new Float64Array(NS);
 export const GAIN = 1.75;                  // the leaf is drawn lit from behind, brighter than its surroundings

@@ -1,11 +1,11 @@
 // Japanese maple: the controller. Two numbers drive the page: the zoom (0 = tree ... 4 = molecules)
 // and the season (0 = late March ... 1 = late December). The picture is redrawn only when one changes.
-import { dayOf, dateOf, dayLength, sunAt, takenIn, PHASES, phaseAt, LAT, clamp, smooth, mix, css, leafRGB } from './model.js?v=f1850747';
-import { makeWorld, TARGETS, CUT as LEAF_CUT } from './world.js?v=f1850747';
-import { quatOf, qmul, qrot, slerp, add, mul, unit, cross, lerp3 } from './gl.js?v=f1850747';
-import { drawSpectrum, drawStalk, drawChain } from './figs.js?v=f1850747';
-import { gamepad } from '../gamepad/gamepad.js?v=f1850747';
-import { touchSliders } from '../touch/slider.js?v=f1850747';
+import { dayOf, dateOf, dayLength, sunAt, takenIn, PHASES, phaseAt, LAT, clamp, smooth, mix, css, leafRGB } from './model.js?v=a882d4bd';
+import { makeWorld, TARGETS, CUT as LEAF_CUT } from './world.js?v=a882d4bd';
+import { quatOf, qmul, qrot, slerp, add, mul, unit, cross, lerp3 } from './gl.js?v=a882d4bd';
+import { drawSpectrum, drawStalk, drawChain } from './figs.js?v=a882d4bd';
+import { gamepad } from '../gamepad/gamepad.js?v=a882d4bd';
+import { touchSliders } from '../touch/slider.js?v=a882d4bd';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;

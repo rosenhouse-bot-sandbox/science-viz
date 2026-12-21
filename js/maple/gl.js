@@ -2,7 +2,7 @@
 // Positions and rotations are worked out in JavaScript numbers (64-bit) and only handed to the
 // graphics card at the end, because the page spans from metres down to a tenth of a nanometre.
 
-export { program } from '../gl/gl.js?v=f1850747';   // shared with the other 3D pages
+export { program } from '../gl/gl.js?v=a882d4bd';   // shared with the other 3D pages
 
 // A shape drawn many times. mesh: { pos: Float32Array (xyz), nor: Float32Array, idx: Uint16Array }.
 // layout: sizes of the per-copy numbers, which go to attribute locations 2, 3, ...
@@ -55,6 +55,24 @@ export function box() {
     for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = [0, 0, 0]; p[ax] = s; p[u] = a * s; p[v] = c; P.push(...p); const n = [0, 0, 0]; n[ax] = s; N.push(...n); }
     I.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
+  return finish(P, N, I);
+}
+// A box with round edges, from -1 to 1: a ball blown out toward the corners. The larger p, the squarer.
+export function pillow(n = 3, p = 6) {
+  const b = ball(n), P = [], N = [];
+  for (let i = 0; i < b.pos.length; i += 3) {
+    const v = [b.pos[i], b.pos[i + 1], b.pos[i + 2]], k = Math.pow(v.reduce((a, x) => a + Math.pow(Math.abs(x), p), 0), -1 / p), q = v.map((x) => x * k), g = q.map((x) => Math.sign(x) * Math.pow(Math.abs(x), p - 1)), l = Math.hypot(...g);
+    P.push(...q); N.push(...g.map((x) => x / l));
+  }
+  return finish(P, N, Array.from(b.idx));
+}
+// A pipe along z from -1 to 1, open at both ends: outer radius 1, inner radius `bore`.
+export function pipe(sides = 20, bore = 0.7) {
+  const P = [], N = [], I = [], ring = (r, z, n) => { const b = P.length / 3; for (let i = 0; i <= sides; i++) { const a = i / sides * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a); P.push(c * r, s * r, z); N.push(...n(c, s)); } return b; };
+  const join = (a, b) => { for (let i = 0; i < sides; i++) I.push(a + i, a + i + 1, b + i, b + i, a + i + 1, b + i + 1); };
+  join(ring(1, -1, (c, s) => [c, s, 0]), ring(1, 1, (c, s) => [c, s, 0]));
+  join(ring(bore, 1, (c, s) => [-c, -s, 0]), ring(bore, -1, (c, s) => [-c, -s, 0]));
+  join(ring(bore, -1, () => [0, 0, -1]), ring(1, -1, () => [0, 0, -1])); join(ring(1, 1, () => [0, 0, 1]), ring(bore, 1, () => [0, 0, 1]));
   return finish(P, N, I);
 }
 // A flat square in the xy plane from -1 to 1, facing +z.
