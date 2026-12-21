@@ -664,10 +664,17 @@ What the page shows, and where each part comes from (`js/maple/model.js` unless 
   wavelength. The panel's small chart shows the same numbers: the share of each wavelength that
   comes back, over what each pigment absorbs. The colour's name in its caption is taken from the
   computed hue.
+- **A leaf in daylight** (Tree and Leaf) is lit by its measured kind of numbers (`leafSpectra`): of the light that falls on
+  one side, a share comes back and a share comes out of the other side. A full green leaf sends back about 14% at 550 nm and
+  lets about 13% through; a pale yellow one takes in about 15% there and one full of anthocyanin about 95%, as measured
+  (Merzlyak et al. 2008, *J. Exp. Bot.* 59: 3903–3911). So a leaf with the Sun behind it glows, and leaves, bark, lawn and
+  woods are all drawn in one light, at one exposure.
 - **Tissue** is the leaf's thickness (0.14 mm here): an upper skin of clear cells, a row of tall
   cells packed with chloroplasts (the palisade layer), loose cells with air between (the spongy
   layer), a lower skin with pores (stomata), and a small vein cut across with its water-carrying
-  cells above and sugar-carrying cells below. The tall cells make all of the anthocyanin share
+  cells above and sugar-carrying cells below. Skin cells fit together with no gaps (`skinCells` in `world.js`). Every
+  loose cell touches others that hold it to the tall cells, the lower skin or the vein (`loosePlaces`), with about half of the layer
+  left as air. The pipes of the vein are open where the cut goes through them. The tall cells make all of the anthocyanin share
   shown in the panel and the loose cells a fifth of it, so the leaf reddens from its upper side;
   cells within 75 µm of the vein run up to 7.5 days behind the rest, so green lasts longest there.
   Both numbers are illustrative.
@@ -690,16 +697,21 @@ What the page shows, and where each part comes from (`js/maple/model.js` unless 
   PVEducation) with the air mass AM of Kasten and Young (1989), plus the sky's light: about a tenth
   of the beam, and never less than twilight gives (about 400 lux at sunset, 3.4 lux at the end of
   civil twilight). After sunset only the sky's light would be left: no lit side, no glint, no shadow.
-  The brightness of the lawn, hills and leaves (on a scale of that light against the year's most)
-  and the number of dots of light follow it, so summer is the bright part of the year. The panel
-  prints the Sun's height. The sky stays day-blue until the Sun is near the horizon, yellowed near a
-  low Sun. Low sunlight is also yellower; that is not drawn on the tree, so that each leaf's color
-  stays the one its pigments give. A shadow takes away only the direct light, so the low December
-  Sun gives pale shadows. The crown's is as dark as the crown is full of leaf (bare twigs stop about
-  an eighth as much light), and the trunk and the thicker limbs cast their own. The air is clear
-  (20 km visibility), so the lawn keeps its color out to the hills.
-- **Cells**: tall cells seen from the side. The vacuole fills about three quarters of each (in
-  grown leaf cells it is about four fifths: Winter, Robinson and Heldt 1994) and presses the
+  The view is to the north, so the afternoon Sun is on the left and the followed leaf, on that side of the crown, is in the
+  Sun at 4 PM on every date (the test checks that no leaf or limb stands in the way). The park and the tree are drawn in
+  linear light: the beam, reddened by the air it crosses (`beamRGB`, Rayleigh's law), the blue light of the sky, and light
+  sent up by the lawn. The eye sets itself to the light, so the picture's exposure makes up for most of the change through
+  the year, not all of it: summer stays the bright part. The number of dots of light goes with the light itself. The panel
+  prints the Sun's height. The sky stays day-blue until the Sun is near the horizon, yellowed near a low Sun.
+- **Shadows** are worked out from the tree itself, each time the date changes: a picture of the tree as the Sun sees it gives the
+  shadows of leaves and limbs on each other, and a second one, in four bands of height, gives the shadow on the lawn. The Sun's disc
+  is half a degree wide, so the shadow of a leaf high up is blurred more than that of the trunk. A shadow takes away only the
+  direct light. Leaves deep in the crown also see less of the sky (`shelter` in `tree.js`).
+- **The lawn, the woods and the bark** are drawn patterns. The grass is lit as blades that stand every way, not as a flat sheet
+  (the Lommel-Seeliger law). The trees round the park, 260 m off, and the hills at 2 and 7 km fade toward the sky's color as clear air
+  with 20 km visibility makes them. Close to the followed leaf the lawn behind it is out of focus, as it is for an eye.
+- **Cells**: tall cells seen from the side. The vacuole fills about four fifths of each (as
+  in grown leaf cells: Winter, Robinson and Heldt 1994) and presses the
   chloroplasts into a thin layer along the wall. In autumn the stacks of membrane inside each chloroplast go and drops of fat
   take their place (in the followed cell they are drawn one by one), the chloroplasts shrink and
   turn yellow, and the vacuole turns crimson.
@@ -740,8 +752,9 @@ Simplified or exaggerated, and said so on the page:
   more of the light we see as green than is drawn (about three quarters of it in summer) and sends some back out
   of its upper side; neither is drawn. The split of each pigment between the tall and the loose
   cells (70% of the chloroplast pigments and 83% of the anthocyanin in the tall cells) is illustrative.
-- The sky is always clear, and the brightness that goes with the Sun's height is the picture's
-  own: a leaf's colour is still computed from its pigments and only dimmed or brightened as a whole.
+- The sky is always clear. How far the picture's exposure follows the light is the picture's own choice. A leaf's light is still
+  computed from its pigments, then lit by a Sun that is redder when it is low.
+- Light that goes from leaf to leaf inside the crown is a rough estimate, and the trees round the park cast no shadow on the lawn.
 - A fall takes seconds; it is spread over two and a half days of the slider so that it can be seen.
   Fallen leaves keep their colour (real ones brown within days).
 - A young leaf's cells are drawn smaller: the cut face and its cells are sized by the square root of
@@ -759,8 +772,10 @@ Simplified or exaggerated, and said so on the page:
   cells, smaller.
 - The followed leaf is turned toward the afternoon Sun so that it is lit as the outside of the
   crown is, and the close-ups look down the slope of its blade, away from the tree. The brightest
-  leaves are eased down rather than cut off at the screen's brightest, so a sunlit leaf is drawn
+  light is eased down rather than cut off at the screen's brightest, so a sunlit leaf is drawn
   less bright against a shaded one than it is.
+- Inside the leaf the cells are shaded by light that comes down through the upper skin, bent as it enters (Snell's law), and by
+  some from the viewer's side, since the cut face is open.
 - The cut across the leaf is the picture's own device; no real leaf is cut. Cells are built for
   0.9 mm of the cut face round the marked spot. The rest of the face shows a picture of those same
   cells, taken square on and repeated every 0.9 mm along the cut, so a vein comes round more often

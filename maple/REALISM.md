@@ -13,6 +13,9 @@ Each pigment absorbs its own band of wavelengths. The more pigment the light pas
 - A dot of light keeps its wavelength, so the color it is drawn in never changes. It keeps that color over any background: what lies behind it does not tint it, and it has no white core. A dot that is absorbed is gone.
 - Whether a pigment takes in a dot depends on the pigments there when the dot reaches them, not when it set out. When the date changes, a dot keeps an old fate for at most the time it takes to cross one layer. No dot we see as green comes out under a red leaf.
 - Most light is absorbed near the top of the leaf, and less at each layer below. In a green leaf, light near 550 nm gets deepest.
+- Of the light that falls on a leaf, a share comes back, a share goes through and the rest is taken in. The three add up to one at every wavelength. A green summer leaf sends back about an eighth of the light at 550 nm and lets about as much through, so it is darker than a sheet of paper by far. A leaf brighter than the sky, or as bright as a lamp, is wrong.
+- A leaf with the Sun behind it glows with the light that comes through. That light has crossed all of its pigment, so it is a purer color than the light that comes back.
+- Something that sends back all wavelengths alike is white.
 - A pigment does not give back the light it absorbed. Chlorophyll gives back a little near 685 nm. The others give back none.
 
 ## Each pigment has its place
@@ -55,6 +58,12 @@ At a fixed clock hour the Sun's height and direction depend on the date, the lat
 - After sunset the light comes from the whole sky. There are no lit and shaded sides, no glints and no shadows.
 - A shadow is cast by what is there. A bare crown casts a thin shadow, and the trunk and every limb cast one too.
 - A shadow takes away only the direct sunlight. The sky still lights it, so a low Sun gives paler shadows.
+- Everything in the park is lit by the same Sun and sky. Leaf, bark, lawn and hills keep the brightness against each other that their own reflectances give.
+- The more air sunlight crosses, the more of its short wavelengths are scattered out of it (Rayleigh: as the fourth power of the wavelength). A low Sun is redder, and so is what it lights.
+- A crown casts a shadow with the shape of its leaves, with spots of sunlight in it. The Sun's disc is half a degree across, so a shadow's edge is blurred by about a hundredth of the distance to what casts it.
+- Leaves and limbs shade each other. A leaf deep in the crown gets less of the sky's light too.
+- The dots of light that fall in the followed leaf stand for the light on an open leaf, so nothing may stand between that leaf and the Sun at 4 PM.
+- Light bends as it goes into a leaf, so inside it comes from within about 46° of the upper face's square, however low the Sun is.
 - Clear air dims little over a park: about 1% of the contrast over 60 m with 20 km visibility. The lawn keeps its color out to the hills.
 
 ## Matter is conserved
@@ -62,6 +71,9 @@ At a fixed clock hour the Sun's height and direction depend on the date, the lat
 - A leaf grows from a bud over weeks. It does not appear at full size.
 - A leaf falls down, lands and stays. The leaves on the ground are the leaves the tree has lost.
 - No leaf hangs in the air unattached, and none passes through the ground or a branch. Each pair of leaves sits on a drawn twig.
+- The wood is one unbroken body. Every limb grows out of another, thinner than it, and the trunk spreads into its roots at the ground.
+- Two cells cannot share space, and a cell cannot hang in air. Skin cells meet along their walls with no gap but the pores. A loose cell touches others, and through them the tall cells, the lower skin or a vein.
+- A vein's pipes are hollow, and a cut across them shows them open. They lie side by side.
 
 ## One leaf, one moment, at every scale
 

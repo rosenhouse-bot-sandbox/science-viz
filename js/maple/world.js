@@ -3,49 +3,107 @@
 // window, one cell's chloroplasts and vacuole, one chloroplast's stacks of membrane, and the
 // pigment molecules on one membrane and in the vacuole. Each part is built at its true size in its
 // own units (metres, leaf lengths, micrometres, nanometres) and placed inside the part above.
-import { program, instanced, ball, tube, square, box, add, sub, mul, dot, cross, unit, len, quatOf, qmul, qaxis, qrot, qconj, qalong, rng } from './gl.js?v=f1850747';
-import * as SH from './shaders.js?v=f1850747';
-import { leafRGB, sapRGB, pigments, bandTable, wavelengthRGB, bright, encode, clamp, smooth, mix, NM0, NSTEP, sunAt, lightAt, thickness } from './model.js?v=f1850747';
-import { buildTree, leafShape, place, SPOT, LOBES, DROOP, bladeAt, foldOf, FOLD } from './tree.js?v=f1850747';
-import { pigmentShapes } from './molecules.js?v=f1850747';
-import { makeSunlight, wakeChance, DOT } from './light.js?v=f1850747';
+import { program, instanced, ball, tube, square, box, pillow, pipe, add, sub, mul, dot, cross, unit, len, quatOf, qmul, qaxis, qrot, qconj, qalong, rng } from './gl.js?v=a882d4bd';
+import * as SH from './shaders.js?v=a882d4bd';
+import { leafRGB, leafLight, beamRGB, sapRGB, pigments, bandTable, wavelengthRGB, bright, encode, clamp, smooth, mix, NM0, NSTEP, sunAt, lightAt, thickness } from './model.js?v=a882d4bd';
+import { buildTree, woodMesh, shelter, leafShape, place, SPOT, LOBES, DROOP, bladeAt, foldOf, FOLD } from './tree.js?v=a882d4bd';
+import { pigmentShapes } from './molecules.js?v=a882d4bd';
+import { makeSunlight, wakeChance, DOT } from './light.js?v=a882d4bd';
 
 // The leaf cut through, in micrometres. In the frame of the cut: x runs along the wall of the window,
 // y into the leaf behind the wall, z up through the leaf's thickness. (0, CELL_Y, 0) is the middle of the followed cell.
 export const SEC = { top: 35, skin: 21.5, tall: 41, r: 5.5, pitch: 12.4, loose: -27, lower: -91, bottom: -101, veinX: 92, veinZ: -53, veinR: 21, veinEvery: 390, pore: 47.5, poreEvery: 76 };
 export const CUT = { half: 420, slide: 0.3 };              // the cells built reach this many micrometres either side of the followed cell along the cut; and how far apart the two parts of the cut leaf are moved, in leaf lengths
-const CELL_Y = 6, WALL_R = 4.45;                           // the followed cell's middle is 6 um behind the wall; chloroplasts sit 4.45 um from a cell's axis
+const CELL_Y = 6, WALL_R = 4.6;                            // the followed cell's middle is 6 um behind the wall; chloroplasts sit 4.6 um from a cell's axis
 // A grown leaf cell is mostly vacuole (about four fifths of a spinach leaf cell: Winter, Robinson and Heldt 1994, Planta 193: 530-535).
 // It presses the chloroplasts and the rest of the cell into a thin layer against the wall. In micrometres: a tall cell's inside radius,
 // its chloroplasts' half sizes (across the wall, round it, along the cell), and the vacuole's radius and how far its ends stay from the cell's.
-export const CELL = { r: SEC.r * 0.97, plast: [0.7, 2.2, 2.5], vacR: 5.1, vacGap: 0.25, wallR: WALL_R };
+export const CELL = { r: SEC.r * 0.97, plast: [0.6, 2.0, 2.4], vacR: 5.1, vacGap: 0.25, wallR: WALL_R };
 const PLASTID = [0, CELL_Y - WALL_R, 0], MEMBRANE_Y = PLASTID[1] - 0.0785;   // the followed chloroplast, and the outer face of its middle stack
 // The Cells scale looks at the followed cell's middle. The way into the vacuole runs 4 um above it, through the gap between the followed
 // chloroplast and those of the next rings up, so that the camera does not pass through a chloroplast on its way in.
 export const TARGETS = { cell: [0, CELL_Y, 0], membrane: [0, MEMBRANE_Y, 0], vacuole: [0, CELL_Y, 4] };
-const NORTH = [0.541, 0.841], WEST = [0.841, -0.541];      // compass points on the ground (x, z): the afternoon Sun is to the right, beyond the tree
+const NORTH = [-0.201, -0.98], WEST = [-0.98, 0.201];      // compass points on the ground (x, z): the view is to the north, so the afternoon Sun is on the left and shines on the side of the tree that is seen, where the followed leaf hangs
 const DIRECT_MOST = (() => { let m = 0; for (let d = 1; d <= 365; d++) { const L = lightAt(d); m = Math.max(m, L.beam / (L.beam + L.sky)); } return m; })();   // the share of the light that comes straight from the Sun, at its most
 const NEAR_NM = 11.5, VAC_NM = 15, VAC_PITCH = 4.2, PITCH = 2.9;
+
+// The way to the Sun at 4 PM on a day of the year, in the park (x right, y up, z toward the viewer).
+export function sunWay(day) { const s = sunAt(day), out = (k) => (Math.cos(s.az) * NORTH[k] + Math.sin(s.az) * WEST[k]) * Math.cos(s.el); return [out(0), Math.sin(s.el), out(1)]; }
 
 const hash = (i, j) => { let h = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const ID = [0, 0, 0, 1];
 const veinNear = (x) => SEC.veinX + Math.round((x - SEC.veinX) / SEC.veinEvery) * SEC.veinEvery;
 const poreNear = (x) => SEC.pore + Math.round((x - SEC.pore) / SEC.poreEvery) * SEC.poreEvery;
-// The loose cells below the tall ones, with air between them: where each is, how it is turned and its three half sizes, in micrometres.
-// Each lies wholly between the tall cells above and the lower skin below.
+// The loose cells below the tall ones, with air between them: where each is and how big, in micrometres. A cell cannot hang in air:
+// each is held by cells it touches, and through them by the tall cells, the lower skin or a vein. So they start on a rough grid and are
+// then moved until neighbours touch: cells that overlap push each other apart and cells near each other are drawn together. Where two touch
+// their walls are pressed flat; here they reach TOUCH into each other. None crosses the cut face (y = 0) or lies above a pore, where there is a hollow.
+export const TOUCH = 0.35;
+let placed = null;
 export function loosePlaces() {
-  const out = [], tallFoot = SEC.tall / 2 - SEC.tall;
-  for (let r = 0; r < 5; r++) for (let j = 0; j < 3; j++) for (let i = -34; i <= 34; i++) {
-    const x = (i + (r & 1) * 0.5) * 17, y = 8 + j * 15;
-    if (hash(i * 3 + 1 + r * 131, j * 7 + 2) < 0.26) continue;
-    const rad = 5.6 + 2.4 * hash(i - 7, r + 3 + j), reach = rad * 1.12 + 0.6;
-    const cx = x + (hash(i, r + 30 + j) - 0.5) * 6, cy = y + (hash(i + 17, j + r) - 0.5) * 5, cz = clamp(SEC.loose - 5 - r * 13 + (hash(i + 60, r + j * 5) - 0.5) * 5, SEC.lower + reach, tallFoot - reach);
-    if (Math.hypot(cx - veinNear(cx), cz - SEC.veinZ) < SEC.veinR + rad - 1 && y > 0) continue;
-    if (cz < -70 && Math.abs(cx - poreNear(cx)) < 11) continue;                              // the air chamber above each pore
-    out.push({ cx, cy, cz, i, j, r, rad, q: qaxis(unit([hash(i, j) - 0.5, hash(j, i + 5) - 0.5, 1]), hash(i + 4, r) * 3), sc: [rad * 1.12, rad, rad * 0.92] });
+  if (placed) return placed;
+  const roof = SEC.tall / 2 - SEC.tall, P = [];
+  for (let r = 0; r < 5; r++) for (let j = 0; j < 2; j++) for (let i = -36; i <= 36; i++) {
+    if (hash(i * 3 + 1 + r * 131, j * 7 + 2) < 0.24) continue;
+    const rad = 5.7 + 2.5 * hash(i - 7, r + 3 + j);
+    P.push({ i, j, r, rad, p: [(i + (r & 1) * 0.5) * 15.5 + (hash(i, r + 30 + j) - 0.5) * 7, 7.5 + j * 14.5 + (hash(i + 17, j + r) - 0.5) * 6, SEC.loose - 2 - r * 13.6 + (hash(i + 60, r + j * 5) - 0.5) * 7] });
+  }
+  const keep = (c) => {                                    // inside its layer, behind the cut, out of the veins and of the hollow above each pore
+    const p = c.p; p[1] = clamp(p[1], c.rad + 0.3, 32);
+    const vx = p[0] - veinNear(p[0]), vz = p[2] - SEC.veinZ, vd = Math.hypot(vx, vz) || 1, vr = SEC.veinR - 0.7 + c.rad - TOUCH; if (vd < vr) { p[0] += vx * (vr / vd - 1); p[2] += vz * (vr / vd - 1); }
+    const h = p[0] - poreNear(p[0]); if (p[1] < 20 && p[2] < SEC.lower + 17 && Math.abs(h) < c.rad + 6) p[0] += (h < 0 ? -1 : 1) * (c.rad + 6 - Math.abs(h)) * 0.5;
+    p[2] = clamp(p[2], SEC.lower + c.rad, roof - c.rad);
+  };
+  let near = [];                                           // the pairs close enough to matter, found again now and then
+  const find = () => {
+    const G = new Map(), W = 21, key = (x, y, z) => x * 4096 + y * 64 + z, at = P.map((c) => c.p.map((v, k) => Math.floor((v + (k ? 100 : 1000)) / W))); near = [];
+    at.forEach((g, n) => { const k = key(...g); (G.get(k) || G.set(k, []).get(k)).push(n); });
+    at.forEach((g, n) => { for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) for (const m of G.get(key(g[0] + x, g[1] + y, g[2] + z)) || []) if (m > n && len(sub(P[m].p, P[n].p)) < P[m].rad + P[n].rad + 7) near.push(n, m); });
+  };
+  const step = (pull, push) => {
+    for (let q = 0; q < near.length; q += 2) {
+      const a = P[near[q]], b = P[near[q + 1]], dx = b.p[0] - a.p[0], dy = b.p[1] - a.p[1], dz = b.p[2] - a.p[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, gap = l - (a.rad + b.rad - TOUCH), k = gap < 0 ? push : gap < 4.5 ? pull : 0;
+      if (!k) continue; const m = k * gap / l; a.p[0] += dx * m; a.p[1] += dy * m; a.p[2] += dz * m; b.p[0] -= dx * m; b.p[1] -= dy * m; b.p[2] -= dz * m;
+    }
+    P.forEach(keep);
+  };
+  for (let t = 0; t < 60; t++) { if (t % 12 === 0) find(); step(t < 45 ? 0.1 : 0, 0.32); }
+  // what is left a little short of its neighbours grows until it touches two of them; what nothing holds is left out
+  for (let t = 0; t < 2; t++) {
+    find(); const gaps = P.map((c) => [Math.max(roof - c.rad - c.p[2], 0), Math.max(c.p[2] - c.rad - SEC.lower, 0)]);
+    for (let q = 0; q < near.length; q += 2) { const a = P[near[q]], b = P[near[q + 1]], gap = Math.max(len(sub(b.p, a.p)) - (a.rad + b.rad - TOUCH), 0); gaps[near[q]].push(gap); gaps[near[q + 1]].push(gap); }
+    P.forEach((c, n) => { const g = gaps[n].sort((x, y) => x - y)[1]; if (g > 0 && g < 2.4) c.rad += g * 0.5; });
+    for (let k = 0; k < 40; k++) step(0, 0.36);
+  }
+  find();
+  const NEAR = 0.3, links = P.map(() => []), held = new Set(), todo = [];
+  for (let q = 0; q < near.length; q += 2) { const n = near[q], m = near[q + 1]; if (len(sub(P[m].p, P[n].p)) < P[n].rad + P[m].rad + NEAR) { links[n].push(m); links[m].push(n); } }
+  P.forEach((c, n) => { if (c.p[2] + c.rad > roof - NEAR || c.p[2] - c.rad < SEC.lower + NEAR || Math.hypot(c.p[0] - veinNear(c.p[0]), c.p[2] - SEC.veinZ) < SEC.veinR - 0.7 + c.rad + NEAR) { held.add(n); todo.push(n); } });
+  while (todo.length) for (const m of links[todo.pop()]) if (!held.has(m)) { held.add(m); todo.push(m); }
+  placed = P.filter((c, n) => held.has(n)).map((c) => ({ cx: c.p[0], cy: c.p[1], cz: c.p[2], i: c.i, j: c.j, r: c.r, rad: c.rad, q: qaxis(unit([hash(c.i, c.j) - 0.5, hash(c.j, c.i + 5) - 0.5, 1]), hash(c.i + 4, c.r) * 3), sc: [c.rad, c.rad, c.rad] }));
+  return placed;
+}
+// The two skins, each one layer of flat cells that fit together with no gaps: where each cell ends along the cut (x) and into the leaf (y), in
+// micrometres. low: the lower skin, where pairs of small cells round a pore take the place of a flat cell.
+export function skinCells(low) {
+  const out = [], W = 19, wall = 0.2, h = low ? [SEC.bottom, SEC.lower] : [SEC.skin, SEC.top];
+  for (let j = 0; j < 3; j++) {
+    const edge = (i) => (i + (j & 1) * 0.45) * W + (hash(i, 5 + j + (low ? 40 : 0)) - 0.5) * 7, y0 = j * W + 0.1;
+    for (let i = -31; i <= 31; i++) {
+      let parts = [[edge(i), edge(i + 1)]];
+      if (low && !(j & 1)) { const p = poreNear((parts[0][0] + parts[0][1]) / 2), a = p - 5, b = p + 5; parts = parts.flatMap(([x0, x1]) => x1 <= a || x0 >= b ? [[x0, x1]] : [[x0, a], [b, x1]].filter(([u, v]) => v - u > 0)); }
+      for (const [x0, x1] of parts) if (x1 - x0 > 1) out.push({ at: [(x0 + x1) / 2, y0 + W / 2, (h[0] + h[1]) / 2], half: [(x1 - x0) / 2 - wall, W / 2 - wall, (h[1] - h[0]) / 2 - wall] });
+    }
   }
   return out;
 }
+// The pipes of a vein, by where each lies in it (across, up from the vein's middle) and its radius: water pipes above, sugar pipes below.
+export const PIPES = [
+  ...[0.6, 1.25, 1.9, 2.55].map((a, k) => ({ x: 8.2 * Math.cos(a), z: 1 + 8.2 * Math.sin(a), r: k & 1 ? 2.5 : 2.3, water: true })),
+  ...[0.87, 2.27].map((a) => ({ x: 3.6 * Math.cos(a), z: 1 + 3.6 * Math.sin(a), r: 2.1, water: true })),
+  ...Array.from({ length: 8 }, (_, k) => 3.45 + k * 0.35).map((a) => ({ x: 8.6 * Math.cos(a), z: -1.5 + 8.6 * Math.sin(a), r: 1.42, water: false })),
+  ...Array.from({ length: 4 }, (_, k) => 3.64 + k * 0.71).map((a) => ({ x: 5.2 * Math.cos(a), z: -1.5 + 5.2 * Math.sin(a), r: 1.42, water: false })),
+];
 class Batch { constructor() { this.a = []; } add(p, q, s, c, m) { this.a.push(p[0], p[1], p[2], q[0], q[1], q[2], q[3], s[0], s[1], s[2], c[0], c[1], c[2], c[3], m[0], m[1], m[2]); } data() { return new Float32Array(this.a); } }
 const LAYOUT = [3, 4, 3, 4, 3];
 
@@ -54,13 +112,12 @@ export function makeWorld(gl) {
   L.splice(fi, 1); L.push(F);                             // the followed leaf last, so the others can be drawn without it
   const S = L.map(() => ({})), fo = S[S.length - 1];
   const DEEP = gl.getParameter(gl.DEPTH_BITS) >= 24;
-  const prog = { sky: program(gl, SH.SKY_VS, SH.SKY_FS), land: program(gl, SH.LAND_VS, SH.LAND_FS), leaf: program(gl, SH.LEAF_VS, SH.LEAF_FS), solid: program(gl, SH.SOLID_VS, SH.SOLID_FS), memb: program(gl, SH.MEMB_VS, SH.MEMB_FS) };
-  const M = { box: box(), ball3: ball(3), ball4: ball(4), ball1: ball(1), ball2: ball(2), tube: tube(8, 1, false), disc: tube(20, 1, true), stick: tube(6, 1, false), sq: square(), ring: tube(96, 1, false) };
+  const prog = { sky: program(gl, SH.SKY_VS, SH.SKY_FS), land: program(gl, SH.LAND_VS, SH.LAND_FS), leaf: program(gl, SH.LEAF_VS, SH.LEAF_FS), leafCast: program(gl, SH.LEAF_VS, SH.CAST_FS), wood: program(gl, SH.WOOD_VS, SH.WOOD_FS), woodCast: program(gl, SH.WOOD_VS, SH.CAST_FS), solid: program(gl, SH.SOLID_VS, SH.SOLID_FS), memb: program(gl, SH.MEMB_VS, SH.MEMB_FS) };
+  const M = { box: box(), ball3: ball(3), ball4: ball(4), ball1: ball(1), ball2: ball(2), tube: tube(8, 1, false), disc: tube(20, 1, true), stick: tube(6, 1, false), sq: square() };
   const INK = { chl: leafRGB({ chl: 1, car: 0, anth: 0 }, 1, 2.4), car: leafRGB({ chl: 0, car: 1.3, anth: 0 }, 1, 1.9), anth: leafRGB({ chl: 0, car: 0, anth: 1 }, 1, 2.3) };
 
   // ---- shapes used once ---------------------------------------------------------------------------
   const quad = instanced(gl, M.sq, [3]); quad.set(new Float32Array([0, 0, 0]));
-  const ringMesh = instanced(gl, M.ring, [3]); ringMesh.set(new Float32Array([0, 0, 0]));
   // a leaf: each lobe is a strip between its two edges
   function leafMesh(lobes, fine) {
     const P = [], I = [], lobeOf = [];
@@ -81,8 +138,8 @@ export function makeWorld(gl) {
     const nor = new Float32Array(P.length); lobeOf.forEach((li, k) => { nor[k * 3] = li; });   // which lobe each point is on, for the fold of a young leaf
     return { pos: new Float32Array(P), nor, idx: new Uint16Array(I) };
   }
-  const leaves = instanced(gl, leafMesh(leafShape.mid), [3, 4, 4]), leafData = new Float32Array(L.length * 11);
-  const oneLeaf = instanced(gl, leafMesh(leafShape.toothed, true), [3, 4, 4]);
+  const LEAF = [3, 4, 4, 4], LN = 15, leaves = instanced(gl, leafMesh(leafShape.mid), LEAF), leafCasts = instanced(gl, leafMesh(leafShape.shade), LEAF), leafData = new Float32Array(L.length * LN);      // a copy's place, turn, light sent back and size, light let through and how open to the sky it hangs
+  const oneLeaf = instanced(gl, leafMesh(leafShape.toothed, true), LEAF);
   // the face of the cut, away from the middle where the cells are built one by one: a ribbon as deep as the leaf is thick, wherever the cut line crosses the blade
   const cutFace = (() => {
     const inPoly = (pts, x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i][1] > y) !== (pts[j][1] > y) && x < (pts[j][0] - pts[i][0]) * (y - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) c = !c; return c; };
@@ -93,24 +150,29 @@ export function makeWorld(gl) {
       if (on >= 0) { const b = P.length / 3; P.push(x, y, 0, x, y, 1); Lb.push(on, 0, 0, on, 0, 0); if (prev === on) I.push(b - 2, b - 1, b, b, b - 1, b + 1); }
       prev = on;
     }
-    const m = instanced(gl, { pos: new Float32Array(P), nor: new Float32Array(Lb), idx: new Uint16Array(I) }, [3, 4, 4]); m.set(new Float32Array([0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1]));
+    const m = instanced(gl, { pos: new Float32Array(P), nor: new Float32Array(Lb), idx: new Uint16Array(I) }, LEAF); m.set(new Float32Array([0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]));
     return m;
   })();
   const stalks = instanced(gl, M.tube, LAYOUT), stalkData = new Float32Array(L.length * 17);
   const lobeAngles = new Float32Array(LOBES.map((l) => l.a));
   const lobeDirs = new Float32Array(LOBES.flatMap((l) => [Math.cos(l.a) * l.len, Math.sin(l.a) * l.len]));
 
-  // ---- the tree's branches ------------------------------------------------------------------------
-  const branches = instanced(gl, M.tube, LAYOUT);
-  { const b = new Batch();
-    for (const s of tree.segs) { const d = sub(s.b, s.a), l = len(d), thin = clamp(1 - s.w0 / 0.02); b.add(mul(add(s.a, s.b), 0.5), qalong(d), [s.w0 / 2, s.w0 / 2, l / 2 + s.w0 * 0.2], [0.23 + 0.1 * thin, 0.17 + 0.02 * thin, 0.16, s.w1 / s.w0], [0, 0, 0]); }
-    branches.set(b.data()); }
+  // ---- the tree's wood ------------------------------------------------------------------------------
+  const under = shelter(L, tree.bounds);                  // how much foliage lies between a place and the sky
+  L.forEach((l) => { l.under = under(add(l.node, mul(l.n, 0.03))); });
+  const wood = (() => {
+    const m = woodMesh(tree.limbs), n = m.pos.length / 3, bark = new Float32Array(n * 4), vao = gl.createVertexArray();
+    for (const r of m.rings) { const u = under(r.at); for (let i = r.first; i < r.first + r.n; i++) { bark.set(m.bark.subarray(i * 3, i * 3 + 3), i * 4); bark[i * 4 + 3] = u; } }
+    gl.bindVertexArray(vao);
+    [[m.pos, 3], [m.nor, 3], [bark, 4]].forEach(([data, size], loc) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW); gl.bindVertexArray(null);
+    return { draw() { gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_INT, 0); } };
+  })();
 
   // ---- the cut leaf: cells, in micrometres ----------------------------------------------------------
-  const cells = { ball1: new Batch(), ball2: new Batch(), caps: new Batch(), disc: new Batch(), glassBall: new Batch(), glassCaps: new Batch(), vacBall: new Batch(), vacCaps: new Batch(), env: new Batch(), back: new Batch(), ball3: new Batch(), glassCapsFine: new Batch(), vacCapsFine: new Batch() };
-  // behind the four rows of cells that are drawn, the rest of the leaf: one dark slab
-  cells.back.add([0, CELL_Y + 3 * 10.8 + 7.5, (SEC.top + SEC.bottom) / 2 - 2], [0, 0, 0, 1], [CUT.half + 44, 1.2, (SEC.top - SEC.bottom) / 2 - 9], [0, 0, 0, 1], [15, 0, 0]);
-  cells.back.add([0, CELL_Y + 3 * 10.8 + 7.5, (SEC.top + SEC.skin) / 2 - 1], [0, 0, 0, 1], [CUT.half + 44, 1.2, (SEC.top - SEC.skin) / 2 + 1], [0.4, 0.46, 0.4, 1], [15, 0, 0]);   // and behind the upper skin, more skin
+  const cells = { ball1: new Batch(), ball2: new Batch(), disc: new Batch(), glassBall: new Batch(), glassCaps: new Batch(), vacBall: new Batch(), vacCaps: new Batch(), env: new Batch(), back: new Batch(), ball3: new Batch(), glassCapsFine: new Batch(), vacCapsFine: new Batch(), glassFine: new Batch(), vacFine: new Batch(), skin: new Batch(), skinFine: new Batch(), wide: new Batch(), narrow: new Batch() };
+  // behind the four rows of cells that are drawn, the rest of the leaf: one slab, clear at the two skins
+  for (const [z0, z1, c] of [[SEC.lower, SEC.skin, 0], [SEC.skin, SEC.top, 1], [SEC.bottom, SEC.lower, 1]]) cells.back.add([0, CELL_Y + 3 * 10.8 + 7.5, (z0 + z1) / 2], [0, 0, 0, 1], [CUT.half + 44, 1.2, (z1 - z0) / 2], c ? [0.4, 0.46, 0.4, 1] : [0, 0, 0, 1], [15, 0, 0]);
   const toneOf = (x, low) => Math.round(clamp(1 - Math.abs(x - veinNear(x)) / 75) * 3) + (low ? 4 : 0);   // cells beside a vein run a few days behind; loose cells make little anthocyanin
   const WALL = [0.86, 0.94, 0.82, 0.035], rotZ = (a) => qaxis([0, 0, 1], a), toX = qaxis([0, 1, 0], Math.PI / 2);
   // where cells are: behind the wall of the window, and behind its two side walls. Each gives a place and how many cells deep it is from a cut face.
@@ -151,27 +213,27 @@ export function makeWorld(gl) {
   }
   // loose cells with air between them, below the tall ones
   for (const c of loosePlaces()) {
-    const { cx, cy, cz, i, j, r, q, sc } = c, tone = toneOf(cx, true);
-    cells.glassBall.add([cx, cy, cz], q, sc, WALL, [1, 0, 0]);
-    cells.vacBall.add([cx, cy, cz], q, sc.map((v) => v - 0.6), [0, 0, 0, 1], [2, 0, tone]);       // the vacuole fills the cell inside a thin layer that holds the chloroplasts
+    const { cx, cy, cz, i, j, r, rad, q, sc } = c, tone = toneOf(cx, true);
+    const close = cy < 16 && Math.abs(cx) < 170;          // these are seen from close by: finer shapes
+    (close ? cells.glassFine : cells.glassBall).add([cx, cy, cz], q, sc, WALL, [1, 0, 0]);
+    (close ? cells.vacFine : cells.vacBall).add([cx, cy, cz], q, sc.map((v) => v - 0.6), [0, 0, 0, 1], [2, 0, tone]);       // the vacuole fills the cell inside a thin layer that holds the chloroplasts
     const rec = j === 0 ? { x: cx, y: cy, z0: cz, z1: cz, plast: [] } : null; if (rec) lane.loose.push(rec);
-    for (let k = 0; k < 6; k++) { const d = unit([hash(i * 5 + k, j + r * 9) - 0.5, hash(i + k * 3, j * 5 + r) - 0.5, hash(i - k, j - r * 3) - 0.5]); const cp = add([cx, cy, cz], qrot(q, [d[0] * (sc[0] - 1.5), d[1] * (sc[1] - 1.5), d[2] * (sc[2] - 1.5)])); if (rec) rec.plast.push(cp); cells.ball1.add(cp, qmul(q, qalong(d)), [1.6, 2.0, 1.0], [0, 0, 0, 1], [4, 0, tone]); }
+    for (let k = 0; k < 7; k++) {                          // chloroplasts lie flat against the wall, spread over it: seven places a golden angle apart, a little shifted
+      const u = 1 - 2 * (k + 0.5) / 7 + (hash(i * 5 + k, j + r * 9) - 0.5) * 0.14, a = k * 2.39996 + (hash(i + k * 3, j * 5 + r) - 0.5) * 0.5, w = Math.sqrt(Math.max(1 - u * u, 0)), d = [w * Math.cos(a), w * Math.sin(a), u];
+      const cp = add([cx, cy, cz], qrot(q, mul(d, rad - 0.95))); if (rec) rec.plast.push(cp); (close ? cells.ball3 : cells.ball1).add(cp, qmul(q, qalong(d)), [1.75, 2.1, 0.7], [0, 0, 0, 1], [4, 0, tone]);
+    }
   }
   // the two skins: one layer of clear cells each, with pores in the lower one
-  const skin = (x, y, i, j) => {
-    const up = [x + (hash(i, 5 + j) - 0.5) * 4, y + (hash(j, i + 9) - 0.5) * 4, (SEC.top + SEC.skin) / 2];
-    cells.glassBall.add(up, ID, [11.2, 11.2, (SEC.top - SEC.skin) / 2 + 0.6], [0.9, 0.95, 0.88, 0.1], [1, 0, 0]);
-    const lowZ = (SEC.lower + SEC.bottom) / 2, pore = Math.abs(x - poreNear(x)) < 9.5 && (j & 1) === 0;
-    if (!pore) { cells.glassBall.add([x, y, lowZ], ID, [10.2, 10.2, 5.4], [0.9, 0.95, 0.88, 0.1], [1, 0, 0]); return; }
-    for (const g of [1, -1]) { const p = [poreNear(x) + g * 2.9, y, lowZ]; cells.glassBall.add(p, ID, [1.9, 5.2, 3.6], WALL, [1, 0, 0]); cells.ball1.add(p, ID, [1.0, 3.6, 2.2], [0, 0, 0, 1], [4, 0, 4]); }   // a pore: a gap between two small cells that hold chloroplasts
-  };
-  for (let j = 0; j < 3; j++) for (let i = -30; i <= 30; i++) skin(i * 19, 9 + j * 19, i, j);
-  // veins: water pipes (thick walls) above, sugar pipes (small) below, inside a ring of cells. They run back from the wall.
+  for (const low of [false, true]) for (const c of skinCells(low)) (c.at[1] < 20 && Math.abs(c.at[0]) < 110 ? cells.skinFine : cells.skin).add(c.at, ID, c.half, [0.9, 0.95, 0.88, 0.08], [1, 0, 0]);
+  for (let x = poreNear(-CUT.half - 60); x < CUT.half + 60; x += SEC.poreEvery) for (const y of [9.6, 47.6]) for (const g of [1, -1]) {      // a pore: a gap between two small cells that hold chloroplasts
+    const p = [x + g * 2.95, y, (SEC.lower + SEC.bottom) / 2]; cells.glassFine.add(p, ID, [1.95, 6.6, 3.8], WALL, [1, 0, 0]);
+    for (const k of [-1, 0, 1]) cells.ball3.add(add(p, [0.1 * g, k * 3.1, 0]), ID, [0.8, 1.3, 1.6], [0, 0, 0, 1], [4, 0, 4]);
+  }
+  // veins: water pipes (thick walls) above, sugar pipes (small) below, inside a ring of cells. They run back from the cut, which goes through them.
   for (let v = veinNear(-CUT.half - 20); v <= CUT.half + 20; v += SEC.veinEvery) {
     const along = qaxis([1, 0, 0], -Math.PI / 2);                                           // turns z to point along y
     for (let k = 0; k < 12; k++) for (let j = 0; j < 3; j++) { const a = k * 6.283 / 12; cells.glassCaps.add([v + (SEC.veinR - 5) * Math.cos(a), 11 + j * 21, SEC.veinZ + (SEC.veinR - 5) * Math.sin(a)], along, [4.3, 4.3, 10.2], [0.9, 0.95, 0.88, 0.12], [1, 0, 0]); }
-    for (let k = 0; k < 7; k++) { const a = 0.5 + k * 0.36, d = k % 2 ? 4.2 : 9; cells.caps.add([v + d * Math.cos(a), 28, SEC.veinZ + 1 + d * Math.sin(a) * 0.9], along, [2.7 - 0.25 * (k % 3), 2.7 - 0.25 * (k % 3), 29], [0.86, 0.8, 0.6, 1], [0, 0, 0]); }
-    for (let k = 0; k < 16; k++) { const a = 3.45 + (k % 8) * 0.35, d = k < 8 ? 4.5 : 8.6; cells.caps.add([v + d * Math.cos(a), 28, SEC.veinZ - 1.5 + d * Math.sin(a) * 0.85], along, [1.5, 1.5, 29], [0.55, 0.66, 0.5, 1], [0, 0, 0]); }
+    for (const p of PIPES) (p.water ? cells.wide : cells.narrow).add([v + p.x, 27.6, SEC.veinZ + p.z], along, [p.r, p.r, 27], p.water ? [0.86, 0.8, 0.6, 1] : [0.62, 0.72, 0.55, 1], [18, 0, 0]);
   }
   const capsuleMesh = (sides, rings) => {                  // a ball cut at its middle; the shader pulls the halves apart into a capsule
     const P = [], N = [], I = [];
@@ -183,7 +245,7 @@ export function makeWorld(gl) {
   };
   const capsule = capsuleMesh(12, 4), capsuleFine = capsuleMesh(48, 10);
   const mk = (mesh, batch) => { const o = instanced(gl, mesh, LAYOUT); o.set(batch.data()); return o; };
-  const C = { back: mk(M.box, cells.back), ball1: mk(M.ball1, cells.ball1), caps: mk(capsule, cells.caps), disc: mk(M.disc, cells.disc), glassBall: mk(M.ball2, cells.glassBall), glassCaps: mk(capsule, cells.glassCaps), vacBall: mk(M.ball1, cells.vacBall), vacCaps: mk(capsule, cells.vacCaps), env: mk(M.ball4, cells.env), ball3: mk(M.ball3, cells.ball3), glassCapsFine: mk(capsuleFine, cells.glassCapsFine), vacCapsFine: mk(capsuleFine, cells.vacCapsFine) };
+  const C = { back: mk(M.box, cells.back), ball1: mk(M.ball1, cells.ball1), disc: mk(M.disc, cells.disc), glassBall: mk(M.ball3, cells.glassBall), glassCaps: mk(capsule, cells.glassCaps), vacBall: mk(M.ball1, cells.vacBall), vacCaps: mk(capsule, cells.vacCaps), env: mk(M.ball4, cells.env), ball3: mk(M.ball3, cells.ball3), skin: mk(pillow(2, 6), cells.skin), skinFine: mk(pillow(4, 6), cells.skinFine), glassFine: mk(M.ball4, cells.glassFine), vacFine: mk(M.ball3, cells.vacFine), wide: mk(pipe(28, 0.72), cells.wide), narrow: mk(pipe(18, 0.84), cells.narrow), glassCapsFine: mk(capsuleFine, cells.glassCapsFine), vacCapsFine: mk(capsuleFine, cells.vacCapsFine) };
 
   // ---- molecules, in nanometres -------------------------------------------------------------------
   const EL_PALE = { C: [[0.86, 0.84, 0.88], 0.062], O: [[0.36, 0.02, 0.1], 0.075] };   // in the red water of the vacuole the usual greys and reds would not show
@@ -276,41 +338,45 @@ export function makeWorld(gl) {
   }
 
   // ---- the season -----------------------------------------------------------------------------------
-  let day = -1; const tmp = { chl: 0, car: 0, anth: 0 }, pal = { body: new Float32Array(32), dot: new Float32Array(32), vac: new Float32Array(32), size: new Float32Array(8), back: new Float32Array(3), water: new Float32Array(3) };
+  let day = -1, castDay = NaN; const tmp = { chl: 0, car: 0, anth: 0 }, pal = { body: new Float32Array(32), dot: new Float32Array(32), vac: new Float32Array(32), size: new Float32Array(8), back: new Float32Array(3), water: new Float32Array(3) };
   const focusAt = (dd) => dd ? pigments(day + dd, F.T) : fo.p;
-  const shade = (dd, k = 1) => { const p = pigments(day + dd, F.T); tmp.chl = p.chl; tmp.car = p.car; tmp.anth = p.anth; return leafRGB(tmp).map((v) => clamp(v * k)); };
-  const sun = { dir: [0, 1, 0], light: [0, 1, 0], sky: 0, lit: 0, cover: 1, ground: [1, 0], sin: 0, k: 1, direct: 1, shade: 0 };
-  const limbs = tree.segs.filter((g) => g.w0 >= 0.034).sort((a, b) => b.w0 - a.w0).slice(0, 48), limbEnds = new Float32Array(48 * 4), limbW = new Float32Array(48 * 3);   // the trunk and the thicker limbs, whose shadows are drawn on the lawn
+  // The followed leaf's light a few days earlier or later, and in a vein, which holds less pigment and keeps its green longest.
+  const lightThen = (dd, k = 1, less = 1) => { const p = pigments(day + dd, F.T); tmp.chl = p.chl * less; tmp.car = p.car * less; tmp.anth = p.anth * less; const l = leafLight(tmp); return { R: l.R.map((v) => v * k), T: l.T.map((v) => v * k) }; };
+  const sun = { dir: [0, 1, 0], light: [0, 1, 0], sky: 0, lit: 0, cover: 1, sin: 0, k: 1, direct: 1, beam: [1, 1, 1], skyE: [1, 1, 1], gnd: [0, 0, 0] };
+  // How the eye sets itself to the light: a white face turned half toward the Sun is always near the top of what the screen can show, a little
+  // darker on a dim day than on a bright one (the eye does not make up for all of a change).
+  const SKY_BLUE = [0.78, 1.0, 1.57], face = (L) => 0.5 * L.beam + L.sky, FACE_MOST = (() => { let m = 0; for (let d = 1; d <= 365; d++) m = Math.max(m, face(lightAt(d))); return m; })();
   function update(d) {
     if (d === day) return; day = d;
     { const s = sunAt(d), L = lightAt(d), hx = Math.cos(s.az) * NORTH[0] + Math.sin(s.az) * WEST[0], hz = Math.cos(s.az) * NORTH[1] + Math.sin(s.az) * WEST[1], e = Math.max(s.el, 0.07);
-      sun.dir = [hx * Math.cos(s.el), Math.sin(s.el), hz * Math.cos(s.el)]; sun.light = [hx * Math.cos(e), Math.sin(e), hz * Math.cos(e)]; sun.ground = [hx, hz]; sun.sin = Math.sin(s.el);
+      sun.dir = sunWay(d); sun.light = [hx * Math.cos(e), Math.sin(e), hz * Math.cos(e)]; sun.sin = Math.sin(s.el);
       // The light on the leaf from the model (lightAt): the dots of light fall at a rate in step with it, and the tree, lawn and hills
       // are drawn brighter the more there is, on a scale of how much it is against the year's most (the eye judges light by its ratios).
       // The sky's colours go by the Sun's height: day-blue until it is near the horizon, darkening through twilight to 8 degrees below.
       // Light straight from the Sun gives lit and shaded sides and shadows; once the Sun has set only the even light of the sky is left.
       sun.k = L.rel; sun.lit = smooth(1 + Math.log10(Math.max(L.rel, 1e-6)) / 2); sun.sky = smooth((L.deg + 8) / 12);
-      sun.direct = L.beam / (L.beam + L.sky) / DIRECT_MOST; sun.shade = 0.64 * L.direct / L.total;
-      const sx = sun.dir[0] / Math.max(sun.dir[1], 0.02), sz = sun.dir[2] / Math.max(sun.dir[1], 0.02), blur = 0.0093 / Math.max(sun.sin, 0.02);   // a limb's shadow on the lawn: each point moved away from the Sun by its height; the Sun's disc, half a degree across, blurs it
-      limbs.forEach((g, i) => { limbEnds.set([g.a[0] - g.a[1] * sx, g.a[2] - g.a[1] * sz, g.b[0] - g.b[1] * sx, g.b[2] - g.b[1] * sz], i * 4); limbW.set([(g.w0 + g.w1) / 2, blur * (g.a[1] + g.b[1]) / 2, sun.shade], i * 3); }); }
+      sun.direct = L.beam / (L.beam + L.sky) / DIRECT_MOST;
+      const see = 1.6 / face(L) * Math.pow(face(L) / FACE_MOST, 0.1), level = (L.beam * Math.max(sun.sin, 0) + L.sky) * see;
+      sun.beam = beamRGB(L.deg).map((v) => v * L.beam * see); sun.skyE = SKY_BLUE.map((v) => v * L.sky * see); sun.gnd = [0.055, 0.095, 0.026].map((v) => v * level); }
     let cover = 0;      // how much leaf the crown holds, against the full crown: the share of light it stops
     for (let i = 0; i < L.length; i++) {
-      const l = L[i], o = place(l, d, S[i]), c = leafRGB(o.p), lit = 0.86 + 0.28 * l.r3, sc = l.len * o.size, k = i * 11;
+      const l = L[i], o = place(l, d, S[i]), c = leafLight(o.p), lit = 0.86 + 0.28 * l.r3, sc = l.len * o.size, k = i * LN;
       if (!o.state) cover += o.size * o.size;
-      leafData.set(o.pos, k); leafData.set(o.q, k + 3); leafData[k + 7] = c[0] * lit; leafData[k + 8] = c[1] * lit; leafData[k + 9] = c[2] * lit; leafData[k + 10] = sc;
+      leafData.set(o.pos, k); leafData.set(o.q, k + 3); for (let j = 0; j < 3; j++) { leafData[k + 7 + j] = c.R[j] * lit; leafData[k + 11 + j] = c.T[j] * lit; } leafData[k + 10] = sc;
       const m = l.pl * o.size, back = qrot(o.q, [-1, 0, 0]), foot = o.state ? add(o.pos, mul(back, m)) : l.node, dv = sub(o.pos, foot), dl = len(dv) || 1e-6;   // the stalk falls with the leaf
       const w = 0.00055 * (0.4 + 0.6 * o.size);
-      stalkData.set([(foot[0] + o.pos[0]) / 2, (foot[1] + o.pos[1]) / 2, (foot[2] + o.pos[2]) / 2, ...qalong(dv), w, w, dl / 2, 0.62 * lit, 0.2 * lit, 0.2 * lit, 1, 0, 0, 0], i * 17);
+      stalkData.set([(foot[0] + o.pos[0]) / 2, (foot[1] + o.pos[1]) / 2, (foot[2] + o.pos[2]) / 2, ...qalong(dv), w, w, dl / 2, 0.2 * lit, 0.035 * lit, 0.03 * lit, 1, 17, 1, 0], i * 17);
     }
     sun.cover = cover / L.length;
-    leaves.set(leafData, gl.DYNAMIC_DRAW); stalks.set(stalkData, gl.DYNAMIC_DRAW);
-    oneLeaf.set(new Float32Array([0, 0, 0, 0, 0, 0, 1, ...leafData.subarray((L.length - 1) * 11 + 7, L.length * 11 - 1), 1]), gl.DYNAMIC_DRAW);
+    for (let i = 0; i < L.length; i++) { const open = S[i].state ? Math.exp(-0.4 * sun.cover) : Math.exp(-L[i].under * sun.cover); leafData[i * LN + 14] = open; stalkData[i * 17 + 15] = open; }      // a leaf on the lawn has the crown over it
+    leaves.set(leafData, gl.DYNAMIC_DRAW); leafCasts.set(leafData, gl.DYNAMIC_DRAW); castDay = NaN; stalks.set(stalkData, gl.DYNAMIC_DRAW);
+    oneLeaf.set(new Float32Array([0, 0, 0, 0, 0, 0, 1, ...leafData.subarray((L.length - 1) * LN + 7, (L.length - 1) * LN + 10), 1, ...leafData.subarray((L.length - 1) * LN + 11, L.length * LN)]), gl.DYNAMIC_DRAW);
     // the colours of a cell's parts, for cells near a vein (which run behind) and far from one, tall and loose
     for (let key = 0; key < 8; key++) {
       const p = focusAt(-2.5 * (key & 3)), share = key < 4 ? 1 : 0.2, pl = { chl: p.chl, car: p.car, anth: 0 }, vc = { chl: 0, car: 0, anth: p.anth * share };
-      const body = leafRGB(pl, 2.0, 1.9), dotc = leafRGB(pl, 3.4, 1.6), v = leafRGB(vc, 1.25, 1.9);
+      const body = leafRGB(pl, 2.0, 1.6), dotc = leafRGB(pl, 3.4, 1.35), v = leafRGB(vc, 1.25, 1.6);
       pal.body.set([...body, 1], key * 4); pal.dot.set([...dotc, p.chl], key * 4); pal.vac.set([...v, 0.05 + 0.9 * vc.anth], key * 4); pal.size[key] = mix(0.7, 1, smooth(p.chl * 1.6));
-      if (key === 0) pal.water.set(sapRGB(vc.anth, 1.25, 1.9).map((c) => c * 0.7));   // seen from inside the vacuole: its sap, clear until anthocyanin colors it
+      if (key === 0) pal.water.set(sapRGB(vc.anth, 1.25, 1.6).map((c) => c * 0.7));   // seen from inside the vacuole: its sap, clear until anthocyanin colors it
     }
     pal.back.set(leafRGB(fo.p).map((c) => c * 0.3));        // the rest of the leaf behind the cells that are drawn, in shade: the leaf's own color
   }
@@ -335,8 +401,14 @@ export function makeWorld(gl) {
     return { leafPos: fo.pos, leafQ: q, leafScale: sc, cutQ: tq, unit, cutO: sub(top, mul(qrot(tq, [0, 0, 1]), (SEC.top + SKIN_GAP) * unit)), centre: add(fo.pos, qrot(q, mul(bladeAt(0.42, 0, 0, fold), sc))), fold };
   }
 
+  // Light bends as it goes into a leaf (Snell's law, with 1.4 for a wet wall), so inside it comes down from the upper face at no more than 46 degrees
+  // from square, however low the Sun is. The cells are shaded by light from there, with some from the viewer's side, since the cut face is open to it.
+  function lightInside(q) {
+    const n = qrot(q, [0, 0, 1]), flat = sub(sun.light, mul(n, dot(sun.light, n))), d = add(mul(flat, 1 / 1.4), mul(n, Math.sqrt(Math.max(1 - dot(flat, flat) / 1.96, 0)))), l = unit(add(d, mul(cam.b, 0.75)));
+    sunV.set([dot(l, cam.r), dot(l, cam.u), dot(l, cam.b)]);
+  }
   // ---- drawing ----------------------------------------------------------------------------------------
-  const mv = new Float32Array(16), pm = new Float32Array(16), ray = new Float32Array(9), sunV = new Float32Array(3), n3 = new Float32Array(9);
+  const mv = new Float32Array(16), sm = new Float32Array(16), pm = new Float32Array(16), ray = new Float32Array(9), sunV = new Float32Array(3), n3 = new Float32Array(9);
   let cam = null;
   // Sets the camera for one part of the model: where its own origin is, how it is turned, the size of its unit in metres,
   // and the nearest and farthest distances drawn, in metres.
@@ -348,20 +420,58 @@ export function makeWorld(gl) {
     mv[12] = dot(rel, cam.r); mv[13] = dot(rel, cam.u); mv[14] = dot(rel, cam.b); mv[15] = 1;
     pm.fill(0); pm[0] = cam.P00; pm[5] = cam.P11; pm[8] = -cam.ox; pm[9] = -cam.oy; pm[10] = (far + near) / (near - far); pm[11] = -1; pm[14] = 2 * far * near / (near - far);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) n3[i * 3 + j] = mv[i * 4 + j] / s;
+    for (let i = 0; i < 3; i++) { sm[i * 4] = dot(ax[i], cast.r) * s / cast.half; sm[i * 4 + 1] = dot(ax[i], cast.u) * s / cast.half; sm[i * 4 + 2] = -dot(ax[i], cast.s) * s / cast.deep; sm[i * 4 + 3] = 0; }
+    { const w = sub(o, cast.c); sm[12] = dot(w, cast.r) / cast.half; sm[13] = dot(w, cast.u) / cast.half; sm[14] = -dot(w, cast.s) / cast.deep; sm[15] = 1; }
     if (!keepDepth) gl.clear(gl.DEPTH_BUFFER_BIT);
   }
-  const use = (p) => { gl.useProgram(p.p); if (p.u.uMV) gl.uniformMatrix4fv(p.u.uMV, false, mv); if (p.u.uP) gl.uniformMatrix4fv(p.u.uP, false, pm); if (p.u.uSun) gl.uniform3fv(p.u.uSun, sunV); if (p.u.uDirect) gl.uniform1f(p.u.uDirect, clamp(sun.direct)); return p.u; };
-  const solid = (shape, fog) => { const u = use(prog.solid); gl.uniform1i(u.uShape, shape); gl.uniform4fv(u.uCamQ, qmul(qconj(gq), cam.q)); gl.uniform1f(u.uFogMax, 0); gl.uniform4fv(u.uBody, pal.body); gl.uniform4fv(u.uDot, pal.dot); gl.uniform4fv(u.uVac, pal.vac); gl.uniform3fv(u.uBack, pal.back); gl.uniform1fv(u.uSize, pal.size); gl.uniform3f(u.uPig, fo.p.chl, fo.p.car, fo.p.anth); gl.uniform1fv(u.uFlash, flash); gl.uniform4fv(u.uFog, fog || [0, 0, 0, 0]); gl.uniform1f(u.uFade, 1); gl.uniform1f(u.uLum, 1); gl.uniform1f(u.uBend, 0); gl.uniform1f(u.uNear, 0); gl.uniform1f(u.uDent, 0); gl.uniform1f(u.uSkin, 0); return u; };
+  const use = (p) => { gl.useProgram(p.p); if (p.u.uMV) gl.uniformMatrix4fv(p.u.uMV, false, mv); if (p.u.uP) gl.uniformMatrix4fv(p.u.uP, false, pm); if (p.u.uSun) gl.uniform3fv(p.u.uSun, sunV); if (p.u.uDirect) gl.uniform1f(p.u.uDirect, clamp(sun.direct));
+    if (p.u.uSunM) gl.uniformMatrix4fv(p.u.uSunM, false, sm); if (p.u.uUp) gl.uniform3f(p.u.uUp, cam.r[1], cam.u[1], cam.b[1]);
+    if (p.u.uBeam) gl.uniform3fv(p.u.uBeam, sun.beam); if (p.u.uSkyE) gl.uniform3fv(p.u.uSkyE, sun.skyE); if (p.u.uGndE) gl.uniform3fv(p.u.uGndE, sun.gnd);
+    if (p.u.uSunMap) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, cast.map); gl.uniform1i(p.u.uSunMap, 1); gl.activeTexture(gl.TEXTURE0); }
+    return p.u; };
+  const solid = (shape, fog) => { const u = use(prog.solid); gl.uniform1i(u.uShape, shape); gl.uniform4fv(u.uCamQ, qmul(qconj(gq), cam.q)); gl.uniform1f(u.uFogMax, 0); gl.uniform4fv(u.uBody, pal.body); gl.uniform4fv(u.uDot, pal.dot); gl.uniform4fv(u.uVac, pal.vac); gl.uniform3fv(u.uBack, pal.back); gl.uniform1fv(u.uSize, pal.size); gl.uniform3f(u.uPig, fo.p.chl, fo.p.car, fo.p.anth); gl.uniform1fv(u.uFlash, flash); gl.uniform4fv(u.uFog, fog || [0, 0, 0, 0]); gl.uniform1f(u.uFade, 1); gl.uniform1f(u.uBend, 0); gl.uniform1f(u.uNear, 0); gl.uniform1f(u.uDent, 0); gl.uniform1f(u.uSkin, 0); return u; };
+  const leafForm = (u, fold) => { gl.uniform1f(u.uDroop, DROOP); gl.uniform1fv(u.uLobeA, lobeAngles); gl.uniform3f(u.uFold, fold, FOLD.turn, FOLD.hang); };
+  // What the Sun sees of the tree, taken again whenever the date changes: how far each line of sunlight gets (for the shadows on the leaves and the
+  // wood), and which of four bands of height each leaf and limb is in (for the shadow on the lawn; the higher the band, the more the Sun's disc blurs it).
+  const CAST_N = 2048, LAWN_N = 1024, BANDS = [0.5, 1.5, 2.6], BAND_AT = [0.25, 1, 2.05, 3.4];
+  const cast = { half: 1, deep: 1, r: [1, 0, 0], u: [0, 1, 0], s: [0, 0, 1], c: [0, 0, 0], map: null, lawn: null };
+  {
+    const tex = (levels, format, n) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, levels, format, n, n); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); return t; };
+    cast.map = tex(1, gl.DEPTH_COMPONENT24, CAST_N); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    cast.lawn = tex(Math.log2(LAWN_N) + 1, gl.RGBA8, LAWN_N); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    cast.mapF = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, cast.mapF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, cast.map, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    cast.lawnF = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, cast.lawnF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cast.lawn, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  function castShadows() {
+    if (castDay === day) return; castDay = day;
+    const s = sun.dir, r = unit(cross([0, 1, 0], s)), u = cross(s, r), B = tree.bounds, P = [];
+    for (const x of [B.x0 - 0.15, B.x1 + 0.15]) for (const z of [B.z0 - 0.15, B.z1 + 0.15]) { for (const y of [B.y0 - 0.15, B.y1 + 0.12]) P.push([x, y, z]); P.push([x + Math.sign(x) * 1.2, 0, z + Math.sign(z) * 1.2]); }      // the crown, and the lawn the leaves fall on
+    const span = (a) => { const v = P.map((p) => dot(p, a)); return [Math.min(...v), Math.max(...v)]; }, [r0, r1] = span(r), [u0, u1] = span(u), [s0, s1] = span(s);
+    cast.r = r; cast.u = u; cast.s = s; cast.half = Math.max(r1 - r0, u1 - u0) / 2 * 1.03; cast.deep = (s1 - s0) / 2 * 1.03; cast.c = add(add(mul(r, (r0 + r1) / 2), mul(u, (u0 + u1) / 2)), mul(s, (s0 + s1) / 2));
+    const was = cam; cam = { eye: [0, 0, 0], r: [1, 0, 0], u: [0, 1, 0], b: [0, 0, 1], P00: 1, P11: 1, ox: 0, oy: 0 };
+    const shapes = (lawn) => {
+      group([0, 0, 0], ID, 1, 1, 2, true);
+      let p = use(prog.woodCast); gl.uniform1i(p.uFromSun, 1); gl.uniform1i(p.uWood, 1); gl.uniform1f(p.uWide, lawn ? cast.half / LAWN_N : 0); gl.uniform3fv(p.uBands, BANDS); wood.draw();
+      p = use(prog.leafCast); gl.uniform1i(p.uFromSun, 1); gl.uniform1i(p.uWood, 0); gl.uniform3fv(p.uBands, BANDS); leafForm(p, foldOf(fo.size)); leafCasts.draw();
+    };
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, cast.mapF); gl.viewport(0, 0, CAST_N, CAST_N); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); shapes(false); gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, cast.lawnF); gl.viewport(0, 0, LAWN_N, LAWN_N); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); shapes(true); gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
+    gl.bindTexture(gl.TEXTURE_2D, cast.lawn); gl.generateMipmap(gl.TEXTURE_2D); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    cam = was;
+  }
   let baking = false;                                      // while the picture of the cut face is taken, how clear each part is is kept too
   const blend = (on, additive) => { if (on) { gl.enable(gl.BLEND); if (baking) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } };
 
   function drawCells(sol) {
-    sol(0); C.back.draw(); C.ball1.draw(); C.ball3.draw(); C.disc.draw(); sol(1); C.caps.draw();
+    sol(0); C.back.draw(); C.ball1.draw(); C.ball3.draw(); C.disc.draw(); C.wide.draw(); C.narrow.draw();
     blend(true);
     sol(0); gl.depthMask(true); C.env.draw(); gl.depthMask(false);          // the followed cell's chloroplast envelopes hide what is behind them, as the other chloroplasts do
     // a chloroplast sits as much as 1.35 um (tall cells) or 1.9 um (loose cells) inside the vacuole's smooth shape; seen slantwise, up to its length (5 um) further
-    gl.uniform1f(sol(1).uDent, 4.5); C.vacCaps.draw(); C.vacCapsFine.draw(); gl.uniform1f(sol(0).uDent, 4.5); C.vacBall.draw();
-    sol(1); C.glassCaps.draw(); C.glassCapsFine.draw(); sol(0); C.glassBall.draw();
+    gl.uniform1f(sol(1).uDent, 4.5); C.vacCaps.draw(); C.vacCapsFine.draw(); gl.uniform1f(sol(0).uDent, 4.5); C.vacBall.draw(); C.vacFine.draw();
+    sol(1); C.glassCaps.draw(); C.glassCapsFine.draw(); sol(0); C.glassBall.draw(); C.glassFine.draw(); C.skin.draw(); C.skinFine.draw();
     blend(false);
   }
   // The face of the cut is far longer than the stretch of it whose cells are built. The rest shows a picture of those same cells, taken
@@ -381,7 +491,7 @@ export function makeWorld(gl) {
     gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const was = cam, wasQ = gq, bq = qmul(f.cutQ, quatOf([1, 0, 0], [0, 0, 1], [0, -1, 0]));     // looking into the face: x along it, the leaf's upper side up
     cam = { ...cam, q: bq, r: qrot(bq, [1, 0, 0]), u: qrot(bq, [0, 1, 0]), b: qrot(bq, [0, 0, 1]) }; gq = f.cutQ;
-    sunV.set([dot(sun.light, cam.r), dot(sun.light, cam.u), dot(sun.light, cam.b)]);
+    lightInside(f.cutQ);
     const FAR = 20000, zc = (SEC.top + SEC.bottom) / 2, hh = (SEC.top - SEC.bottom) / 2 + SKIN_GAP, a = -2 / 120;       // seen from so far off that every line of sight is as good as parallel
     mv.fill(0); mv[0] = 1; mv[6] = -1; mv[9] = 1; mv[13] = -zc; mv[14] = -FAR; mv[15] = 1;
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) n3[i * 3 + j] = mv[i * 4 + j];
@@ -397,7 +507,7 @@ export function makeWorld(gl) {
   function draw(view) {
     cam = { ...view, r: qrot(view.q, [1, 0, 0]), u: qrot(view.q, [0, 1, 0]), b: qrot(view.q, [0, 0, 1]), P00: view.P11 * view.H / view.W };
     sunV.set([dot(sun.light, cam.r), dot(sun.light, cam.u), dot(sun.light, cam.b)]);
-    const lum = mix(0.45, 1.25, sun.lit), dayMix = (a, b) => a.map((v, i) => mix(v, b[i], sun.sky));   // the stronger the sunlight, the brighter the tree; the sky's colors go by the sky
+    castShadows();
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
     gl.clearColor(0.02, 0.03, 0.06, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -408,29 +518,24 @@ export function makeWorld(gl) {
 
     // the sky
     { const u = use(prog.sky); for (let i = 0; i < 3; i++) { ray[i] = cam.r[i] / cam.P00; ray[3 + i] = cam.u[i] / cam.P11; ray[6 + i] = -cam.b[i] - cam.r[i] * cam.ox / cam.P00 - cam.u[i] * cam.oy / cam.P11; }
-      gl.uniformMatrix3fv(u.uRay, false, ray); gl.uniform3fv(u.uSunW, sun.dir); gl.uniform1f(u.uDay, sun.sky); gl.uniform1f(u.uLit, sun.lit); gl.depthMask(false); quad.draw(); gl.depthMask(true); }
+      gl.uniformMatrix3fv(u.uRay, false, ray); gl.uniform3fv(u.uSunW, sun.dir); gl.uniform1f(u.uDay, sun.sky); gl.uniform1f(u.uLit, sun.lit); gl.uniform1f(u.uPx, 2 / (cam.P11 * gl.drawingBufferHeight)); gl.depthMask(false); quad.draw(); gl.depthMask(true); }
 
     // the park and the tree, in metres
     group([0, 0, 0], ID, 1, clamp(d * 0.05, 1e-3, 2), 400);
-    { const u = use(prog.land); gl.uniform1i(u.uKind, 1);
-      gl.uniform4f(u.uShape, 150, 30, 1.3, 0); gl.uniform3fv(u.uTint, dayMix([0.114, 0.13, 0.31], [0.27, 0.41, 0.56])); ringMesh.draw();
-      gl.uniform4f(u.uShape, 95, 17, 4.0, 0); gl.uniform3fv(u.uTint, dayMix([0.047, 0.067, 0.15], [0.1, 0.24, 0.2])); ringMesh.draw();
-      gl.uniform1i(u.uKind, 0); gl.uniform4f(u.uShape, 200, 0, 0, 0); gl.uniform1f(u.uLum, mix(0.7, 1.9, sun.lit)); gl.uniform3fv(u.uHaze, dayMix([0.2, 0.2, 0.3], [0.38, 0.53, 0.66]));
-      // The crown's middle is about 2.6 m up, so its shadow lies that far over the Sun's height off, and is stretched by as much.
-      // It is as dark as the crown is full: bare twigs stop little light. The trunk and the thicker limbs cast their own shadows.
-      const s = Math.max(sun.sin, 0.05), dark = sun.shade * smooth(sun.sin / 0.02), cot = Math.sqrt(1 - s * s) / s;   // a shadow takes away the direct sunlight, not the sky's
-      gl.uniform4f(u.uShade, sun.ground[0], sun.ground[1], Math.min(2.6 * cot, 40), dark * (0.12 + 0.88 * Math.min(1, sun.cover))); gl.uniform1f(u.uShadeL, Math.min(2.7 / s, 40));
-      gl.uniform4fv(u.uLimb, limbEnds); gl.uniform3fv(u.uLimbW, limbW); gl.uniform1i(u.uLimbs, sun.sin > 0 ? limbs.length : 0); quad.draw(); }
-    gl.uniform1f(solid(0).uLum, lum); branches.draw(); if (0.0011 * view.k > 0.2) stalks.draw();
-    { const u = use(prog.leaf); gl.uniform1f(u.uLum, lum); gl.uniform1f(u.uDroop, DROOP); gl.uniform1i(u.uDetail, 0); gl.uniform2fv(u.uLobe, lobeDirs); gl.uniform1fv(u.uLobeA, lobeAngles); gl.uniform3f(u.uFold, f.fold, FOLD.turn, FOLD.hang); gl.uniform1f(u.uVeinW, 0.011);
+    { const u = use(prog.land), low = Math.max(sun.sin, 0.05); gl.uniform1f(u.uSize, 200); gl.uniform1f(u.uSin, Math.max(sun.sin, 0)); gl.uniform1f(u.uCover, sun.cover); gl.uniform1f(u.uFocus, d);
+      gl.uniform3fv(u.uHaze, [0.21, 0.43, 0.79].map((v) => v * mix(0.3, 1, sun.sky))); gl.uniform4fv(u.uPen, BAND_AT.map((h) => 0.0093 * h / low / (2 * cast.half) * LAWN_N));      // the Sun's disc is 0.0093 radians across
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cast.lawn); gl.uniform1i(u.uCast, 0); quad.draw(); }
+    { const u = use(prog.wood); gl.uniform1i(u.uFromSun, 0); gl.uniform1f(u.uWide, 0); gl.uniform1f(u.uCover, sun.cover); wood.draw(); }
+    if (0.0011 * view.k > 0.2) { solid(0); stalks.draw(); }
+    { const u = use(prog.leaf); gl.uniform1i(u.uFromSun, 0); leafForm(u, f.fold); gl.uniform1i(u.uDetail, 0); gl.uniform2fv(u.uLobe, lobeDirs); gl.uniform1f(u.uVeinW, 0.011);
       gl.bindVertexArray(leaves.vao); gl.drawElementsInstanced(gl.TRIANGLES, leaves.n, gl.UNSIGNED_SHORT, 0, L.length - 1); }
     ring(f.centre, 0.17, view.k); drawRings();
 
     // the followed leaf, in leaf lengths
-    const leafDetail = () => { const u = use(prog.leaf); gl.uniform1f(u.uLum, lum); gl.uniform1f(u.uDroop, DROOP); gl.uniform1i(u.uDetail, 1); gl.uniform2fv(u.uLobe, lobeDirs); gl.uniform1fv(u.uLobeA, lobeAngles); gl.uniform3f(u.uFold, f.fold, FOLD.turn, FOLD.hang);
+    const leafDetail = () => { const u = use(prog.leaf); gl.uniform1i(u.uFromSun, 0); leafForm(u, f.fold); gl.uniform1i(u.uDetail, 1); gl.uniform2fv(u.uLobe, lobeDirs);
       const mm = 1e-3 / f.leafScale, hl = f.unit / f.leafScale;
       gl.uniform1f(u.uVeinW, 0.011); gl.uniform1f(u.uSideW, 0.004); gl.uniform1f(u.uNetW, 0.016 * mm); gl.uniform1f(u.uNetCell, 0.55 * mm);
-      gl.uniform3fv(u.uEarly, shade(-5, 1.08)); gl.uniform3fv(u.uLate, shade(4, 0.84)); gl.uniform3fv(u.uVein, shade(-9, 1.22));
+      { const t = [lightThen(-5, 1.08), lightThen(4, 0.84), lightThen(-9, 1.0, 0.6)]; gl.uniform3fv(u.uBack, t.flatMap((v) => v.R)); gl.uniform3fv(u.uThrough, t.flatMap((v) => v.T)); }
       gl.uniform2f(u.uCutO, SPOT[0], SPOT[1]); gl.uniform2f(u.uCutX, cutLocal.along[0], cutLocal.along[1]);
       gl.uniform3fv(u.uThick, mul(cutLocal.n, (SEC.top - SEC.bottom + 2 * SKIN_GAP) * hl)); gl.uniform1f(u.uMic, hl / cutLocal.stretch); gl.uniform1f(u.uCells, FACE.half - 8);                // the picture begins a little inside the last built cells and in front of them, so that no gap opens between the two from any side
       if (!(view.cut > 0)) { gl.uniform1i(u.uKeep, 0); gl.uniform3f(u.uSlide, 0, 0, 0); oneLeaf.draw(); return; }
@@ -456,7 +561,7 @@ export function makeWorld(gl) {
     const bend = DROOP * (1 + FOLD.hang * f.fold) * f.unit / f.leafScale;             // the blade's curve, in the cut's own units: a young leaf is as curved as a grown one but its cells are nearly as big, so it matters most in spring
     const sol = (shape) => { const u = solid(shape, deep > 0 ? water : null); if (deep > 0) gl.uniform1f(u.uFogMax, deep * 0.375 * f.unit); gl.uniform1f(u.uBend, bend); gl.uniform1f(u.uSkin, 1.5 * f.unit); return u; };
     if (um > 0.002) {
-      drawCells(sol);
+      lightInside(f.cutQ); drawCells(sol);
     }
     // the sunlight coming down through the cells: dots, far too small to see from the Leaf scale and too big to draw from close to
     { const px = SUN_R * um, k = 1 - smooth((px - 48) / 45);
