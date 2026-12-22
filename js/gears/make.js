@@ -1,21 +1,22 @@
 // Gears on a cube and an octahedron, the workshop: for each part, its dimensioned drawing, and how it is made on a
 // lathe and a mill, step by step. The state is which toy, which part, which view, the machine time, and the camera.
-import { MM, parts, unitMM } from './model.js?v=9d9030e8';
-import { planOf, startOf, MANDREL, PARTS, NAMES, by, SHOWN } from './plan.js?v=9d9030e8';
-import { gearSpec, screwSpec, coreSpec, bearingSpec, cutterProfile, sideSetting } from './spec.js?v=9d9030e8';
-import { VISE, SQUARE, VBLOCK, boxOf, viseSeat, barSides, gripOf } from './fixture.js?v=9d9030e8';
-import { timeline, makeReplay, gapCut, DZ } from './cut.js?v=9d9030e8';
-import { makeLook } from './look.js?v=9d9030e8';
-import { makeShop, M4, HEAD, TURN, turnedMesh, milledMesh, holeMesh, slotMesh } from './shop.js?v=9d9030e8';
-import { grow, lathe, box, gearMesh, smallParts } from './mesh.js?v=9d9030e8';
-import { collisions, filled, turnedEnvelope } from './collide.js?v=9d9030e8';
-import { cutting, chipMesh, offBit, offCutter, offDrill, land, PILE } from './chips.js?v=9d9030e8';
-import { drawing } from './drawing.js?v=9d9030e8';
-import { PLAIN } from './facts.js?v=9d9030e8';
-import { perspective, lookAt, mul4 } from '../gl/gl.js?v=9d9030e8';
-import { dot, cross, norm, bodyFaces } from './model.js?v=9d9030e8';
-import { gamepad } from '../gamepad/gamepad.js?v=9d9030e8';
-import { touchSliders } from '../touch/slider.js?v=9d9030e8';
+import { MM, parts, unitMM } from './model.js?v=13067550';
+import { planOf, startOf, MANDREL, PARTS, NAMES, by, SHOWN } from './plan.js?v=13067550';
+import { gearSpec, screwSpec, coreSpec, bearingSpec, cutterProfile, sideSetting } from './spec.js?v=13067550';
+import { VISE, SQUARE, VBLOCK, boxOf, viseSeat, barSides, gripOf } from './fixture.js?v=13067550';
+import { timeline, makeReplay, gapCut, DZ } from './cut.js?v=13067550';
+import { pace, blurOf } from './spin.js?v=13067550';
+import { makeLook } from './look.js?v=13067550';
+import { makeShop, M4, HEAD, TURN, turnedMesh, milledMesh, holeMesh, slotMesh } from './shop.js?v=13067550';
+import { grow, lathe, box, gearMesh, smallParts } from './mesh.js?v=13067550';
+import { collisions, filled, turnedEnvelope } from './collide.js?v=13067550';
+import { cutting, chipMesh, offBit, offCutter, offDrill, land, PILE } from './chips.js?v=13067550';
+import { drawing } from './drawing.js?v=13067550';
+import { PLAIN } from './facts.js?v=13067550';
+import { perspective, lookAt, mul4 } from '../gl/gl.js?v=13067550';
+import { dot, cross, norm, bodyFaces } from './model.js?v=13067550';
+import { gamepad } from '../gamepad/gamepad.js?v=13067550';
+import { touchSliders } from '../touch/slider.js?v=13067550';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,13 +36,8 @@ function load() {
   const replay = plan.length ? makeReplay(plan, tl, start) : null;
   // the steps in order, with their times
   const steps = []; plan.forEach((op, oi) => op.steps.forEach((s, si) => steps.push({ op: oi, si, s, t0: s.t0, t1: s.t1 })));
-  // how much faster than the machine it plays: each step's first pass slowly enough to follow (about five seconds),
-  // the passes after it faster, so that a long step still takes under half a minute
-  for (const s of steps) {
-    const segs = tl.segs.filter((g) => g.op === s.op && g.step === s.si), split = segs[1] ? segs[1].t0 : s.t1;
-    s.split = split; s.slow = clamp((split - s.t0) / 5, 1, 8);
-    const rest = s.t1 - split; s.fast = rest > 0 ? Math.max(s.slow, rest / clamp(1.2 * Math.sqrt(rest), 3, 20)) : s.slow;
-  }
+  // how much faster than the machine each step plays (spin.js)
+  for (const s of steps) Object.assign(s, pace(tl.segs.filter((g) => g.op === s.op && g.step === s.si), s.t0, s.t1));
   const rate = Math.max(4, Math.round(tl.T / 90));     // for the pile of chips: one chip for every so many machine seconds
   // the chips' pile stays while the machine and what holds the work on it stay: the lathe's through all its setups,
   // the vise's through the setups in the vise
@@ -58,8 +54,8 @@ function rateAt(t) { const s = cur.steps[stepAt(t)]; return !s ? 1 : t < s.split
 // ---- the camera: it circles the part ----
 // where the camera starts for each way of holding the part
 // (on the lathe, from out past the free end, so that a drilled or bored hole shows)
-const VIEWS = { chuck: { yaw: 0.95, pitch: 0.85, zoom: 0.55 }, collet: { yaw: 0.95, pitch: 0.85, zoom: 0.4 }, mandrel: { yaw: 0.95, pitch: 0.85, zoom: 0.5 },
-  vise: { yaw: -0.8, pitch: 0.28, zoom: 0.62 }, indexer: { yaw: 0.8, pitch: 0.42, zoom: 0.5 }, dividing: { yaw: 1.35, pitch: 0.32, zoom: 0.5 }, colletblock: { yaw: 0.75, pitch: 0.75, zoom: 0.5 },
+const VIEWS = { chuck: { yaw: 0.95, pitch: 0.85, zoom: 0.4 }, collet: { yaw: 0.95, pitch: 0.85, zoom: 0.3 }, mandrel: { yaw: 0.95, pitch: 0.85, zoom: 0.4 },
+  vise: { yaw: -1.0, pitch: 0.6, zoom: 0.36 }, indexer: { yaw: 0.8, pitch: 0.42, zoom: 0.38 }, dividing: { yaw: 1.2, pitch: 0.42, zoom: 0.36 }, colletblock: { yaw: 0.75, pitch: 0.75, zoom: 0.36 },
   bench: { yaw: 0.5, pitch: 0.45, zoom: 1 } };
 let target = [0, 0, 0], frameDist = 100, upAxis = [0, 1, 0];
 // what turns in this frame, for the collision check: the lathe's spindle, or the mill's tool; and the cutting edge
@@ -68,14 +64,14 @@ let spinAxis = null, cutTip = null, slide = null, viseW = 0;
 // the table, the saddle and the knee carry the work, and the spindle's axis stays where it is (its quill moves along
 // that axis). millShift is the table's move that makes it so, applied to the whole picture as it is drawn (onMachine);
 // the parts' places relative to each other are the same either way, so the collision check works without it.
-let millShift = null;
+let millShift = null, edgeAt = null;
 // The rest of the machine as drawn, once the table has made its move: the column, the ram and the head, or the column with
 // the arm over the arbor. None of it moves while a step runs, except that the head tilts. millAxis: the spindle's line there.
 let machine = [], millAxis = null;
-// the tool in the picture and its speed, for the tool line; and the speed the spindle is drawn turning at
-let shownTool = null, spindleRpm = 0;
-// The spindle is drawn turning 60 times slower than its stated speed, in every step.
-const SLOW = 60;
+// the tool in the picture and its speed, for the tool line
+let shownTool = null;
+// How far the spindle turns in one frame while the time runs, in turns; none while it stands still.
+const perFrame = () => (st.play ? (cur.tl.turns(st.t + 0.01) - cur.tl.turns(st.t)) / 0.01 * st.rate / 60 : 0);
 const milling = () => machine.length > 0;
 const outward = () => [Math.cos(st.pitch) * Math.sin(st.yaw), -Math.cos(st.pitch) * Math.cos(st.yaw), Math.sin(st.pitch)];   // on the mill: from the work to the camera
 function reach() {                       // how far the camera is from what it looks at
@@ -107,10 +103,11 @@ function camera() {
 const meshCache = new Map();
 function cached(key, make) { if (!meshCache.has(key)) meshCache.set(key, shop.mesh(make())); return meshCache.get(key); }
 let partKey = '', holeKey = '', slotKey = '', chipKey = '';
-function dynSet(m, key, prevKey, make) { if (key !== prevKey) m.set(make()); return key; }
+let bare = false;          // (for the tests: only where things stand, with no mesh made)
+function dynSet(m, key, prevKey, make) { if (bare) return prevKey; if (key !== prevKey) m.set(make()); return key; }
 const P_LATHE = (dir) => new Float32Array([0, dir, 0, 0, 0, 0, 1, 0, dir, 0, 0, 0, 0, 0, 0, 1]);
 const lerp = (a, b, f) => a + (b - a) * f;
-const toolKey = (t) => t.type + (t.d || '') + (t.w || '') + (t.pilot || '') + (t.left ? 'L' : '');
+const toolKey = (t) => t.type + (t.d || '') + (t.w || '') + (t.pilot || '') + (t.left ? 'L' : '') + (t.back ? t.back.map((x) => x.toFixed(3)).join() : '');
 const tailTool = (t) => t.type === 'center' || t.type === 'drill' || t.type === 'reamer' || t.type === 'die';
 const tailLen = new Map();
 function lenOfTail(t) { const k = toolKey(t); if (!tailLen.has(k)) { const P = shop.rotaryTool(t).P; let m = 0; for (let i = 2; i < P.length; i += 3) m = Math.max(m, P[i]); tailLen.set(k, m); } return tailLen.get(k); }
@@ -132,21 +129,19 @@ function compAngle(g, tool, dir) {
 
 function frameOf() {
   const items = [], R = cur.replay;
-  shownTool = null; spindleRpm = 0; millShift = null; machine = []; millAxis = null;
+  shownTool = null; millShift = null; edgeAt = null; machine = []; millAxis = null;
   if (st.part === 'bearing' || !R) return bench(items);
-  spinAxis = null; cutTip = null;
+  spinAxis = null; cutTip = null; spin = TAU * cur.tl.turns(st.t);
   const r = R.at(st.t), op = cur.plan[r.op], step = op.steps[r.step], p = r.seg.p;
   const toolOf = (g) => (g.p.tool && typeof g.p.tool === 'object' ? g.p.tool : op.steps[g.step].tool), tool = toolOf(r.seg);
   const rpm = p.rpm ?? op.steps[r.seg.step].rpm;
-  shownTool = { tool, rpm }; spindleRpm = rpm;
+  shownTool = { tool, rpm };
   const L = shop.lathe3;
   const inPass = r.seg.t0 <= st.t && st.t <= r.seg.t1, cutting = r.away < 1 && inPass;
   if (op.machine === 'lathe') {
     upAxis = [0, 1, 0];
     const S = r.lathe, dir = op.dir;
-    // under power the spindle turns; for the die the chuck is turned by hand, one turn for each pitch the die goes on, and back
-    const hand = p.k === 'thread' && inPass ? TAU * Math.max(0, Math.abs(r.tip[0] - p.zs)) / p.pitch : 0;
-    const rot = M4.rx(spin + hand);
+    const rot = M4.rx(spin);
     const Mpart = M4.mul(rot, M4.mul(P_LATHE(dir), M4.t(0, 0, -op.zJaw)));
     partKey = dynSet(shop.dyn.part, 'L' + cur.key + st.t.toFixed(3), partKey, () => turnedMesh(S));
     items.push({ name: 'part', role: 'part', mesh: shop.dyn.part, M: Mpart, part: true, lathe: { S, dir, zJaw: op.zJaw } });
@@ -233,7 +228,7 @@ function chipsOf(r, op, tool, cutting) {
     const s = spinAxis ? spinAxis.s : [0, 0, 1];
     if (cutTip) {
       const d = cutTip.map((v, k) => v - spinAxis.p[k]), a = dot(d, s), arm = d.map((v, k) => v - a * s[k]);
-      src = { at: cutTip, vel: Math.hypot(...arm) > 0.5 ? (i) => offCutter(i, arm, s, TURN) : (i) => offDrill(i, s) };
+      src = { at: cutTip, when: edgeAt, vel: Math.hypot(...arm) > 0.5 ? (i) => offCutter(i, arm, s, TURN) : (i) => offDrill(i, s) };
     }
     // they land in the vise, on its jaws, or on the table (sizes from shop.js)
     const vise = op.hold === 'vise' || op.hold === 'colletblock', o = viseW / 2;
@@ -336,15 +331,25 @@ function millFrame(items, r, op, step, tool, p, toolOf) {
   } else if (r.tip) P = millPose(r.tip, partM, tool, lift);
   else P = { tip: [O[0], O[1], O[2] + 30 + lift], s: [0, 0, 1], len: toolLength(tool), cut: null };
   const tipW = P.tip, spindle = P.s;
-  // a tap is turned by hand, a turn for each pitch it goes in, and back out; everything else turns under power,
-  // clockwise seen from above
-  const turnBy = TURN * (tool.type === 'tap' ? TAU * (r.tip && r.tip.turns ? r.tip.turns : 0) : spin);
-  items.push({ name: 'cutter', role: 'cut', spin: tool.type === 'tap' ? 0 : spin, mesh: cached('mt' + toolKey(tool), () => shop.millTool(tool)), M: M4.mul(M4.axis(spindle, tipW), M4.rz(turnBy)) });
+  // Every tool turns clockwise seen from above (a tap coming out, the other way). A milling cutter's angle is measured
+  // from the way it is fed, as the replay does (cut.js), so that the bit drawn is the one that cuts.
+  const turnBy = TURN * spin, uW = r.tip && r.tip.u ? norm(M4.dir(partM, r.tip.u)) : null, vW = uW && cross(spindle, uW);
+  const Mt = uW && Math.abs(dot(uW, spindle)) < 1e-6 ? new Float32Array([...uW, 0, ...vW, 0, ...spindle, 0, ...tipW, 1]) : M4.axis(spindle, tipW);
+  items.push({ name: 'cutter', role: 'cut', spin: tool.type === 'tap' ? 0 : spin, blur: blurOf(tool, perFrame()), mesh: cached('mt' + toolKey(tool), () => shop.millTool(tool)), M: M4.mul(Mt, M4.rz(turnBy)) });
   spinAxis = { p: tipW, s: spindle };
-  // where the edge is in the metal: a fly cutter's bit and an end mill's rim at the front of their circle, a chamfer
-  // mill on the chamfer, a drill at its point
+  // where the edge is in the metal: a fly cutter's bit wherever it has turned to, an end mill's rim at the front of its
+  // circle, a chamfer mill on the chamfer, a drill at its point
   cutTip = P.cut || tipW;
-  if ((tool.type === 'fly' || tool.type === 'end') && r.tip && r.tip.u) { const uW = norm(M4.dir(partM, r.tip.u)); cutTip = tipW.map((x, i) => x + uW[i] * tool.d / 2); }
+  if ((tool.type === 'fly' || tool.type === 'end') && uW) {
+    const R = tool.d / 2, a = tool.type === 'fly' ? turnBy : 0; cutTip = tipW.map((x, i) => x + (uW[i] * Math.cos(a) + vW[i] * Math.sin(a)) * R);
+    // the bit at any moment of this pass, and nothing while it is out of the metal: chips leave from there
+    if (tool.type === 'fly' && p.geo) edgeAt = (t) => {
+      const g = p.geo, f = clamp((t - r.seg.t0) / (r.seg.t1 - r.seg.t0), 0, 1), s = lerp(g.s0, g.s1, f), b = TURN * TAU * cur.tl.turns(t), c = Math.cos(b), q = Math.sin(b), x = s + R * c;
+      if (c <= 0 || Math.abs(R * q) > g.w || x < g.s0 + R || x > g.s1 + R) return null;
+      const on = M4.apply(partM, [0, 1, 2].map((k) => p.n[k] * p.d + p.u[k] * x + g.v[k] * (g.vc + R * q)));
+      return on;
+    };
+  }
   // small drills and taps go in a drill chuck; cutters in a collet, under its nut. Both turn with the tool.
   const small = smallTool(tool), holder = tipW.map((v, i) => v + spindle[i] * (P.len - (small ? 8 : 6)));
   items.push({ name: 'tool holder', role: 'spin', mesh: small ? MI.jacobs : MI.nut, M: M4.mul(M4.axis(spindle, holder), M4.rz(turnBy)) });
@@ -441,8 +446,8 @@ function gearOnHead(items, r, op, step, tool, p) {
   const shoulder = nose.map((v, k) => v + a[k] * Lm), O = shoulder.map((v, k) => v - zW[k] * g.zo);
   const Mg = new Float32Array([ex[0] * u, ex[1] * u, ex[2] * u, 0, ey[0] * u, ey[1] * u, ey[2] * u, 0, zW[0] * u, zW[1] * u, zW[2] * u, 0, O[0], O[1], O[2], 1]);
   // the gaps as cut so far: the mesh asks how deep each is at each cone distance, and the cutter's own width
-  const gaps = r.mill.gaps || [], prof = cur.cutter, wc = (y) => { const ym = y * u; for (let i = 1; i < prof.length; i++) if (ym <= prof[i][0]) return (prof[i - 1][1] + (prof[i][1] - prof[i - 1][1]) * (ym - prof[i - 1][0]) / (prof[i][0] - prof[i - 1][0])) / u; return prof[prof.length - 1][1] / u; };
-  const cut = Array.from({ length: g.N }, (_, k) => { const G = gaps[k]; if (!G) return false; const c = gapCut(G, R, kk); return c.done ? true : { lev: (s) => c.lev(s * u) / u, wc, trimmed: (side, s, y) => c.trimmed(side, s * u, y * u) }; });
+  const gaps = r.mill.gaps || [], prof = cur.cutter, wide = (y) => { for (let i = 1; i < prof.length; i++) if (y <= prof[i][0]) return prof[i - 1][1] + (prof[i][1] - prof[i - 1][1]) * (y - prof[i - 1][0]) / (prof[i][0] - prof[i - 1][0]); return prof[prof.length - 1][1]; }, wc = (y) => wide(y * u) / u;
+  const cut = Array.from({ length: g.N }, (_, k) => { const G = gaps[k]; if (!G) return false; const c = gapCut(G, R, kk, set.over, wide); return c.done ? true : { lev: (s) => c.lev(s * u) / u, wc, trimmed: (side, s, y) => c.trimmed(side, s * u, y * u) }; });
   const key = 'G' + cur.key + gaps.map((G) => (G ? [G.h0, G.h, G.x, G.t[0], G.t[1]].map((v) => (typeof v === 'number' && isFinite(v) ? v.toFixed(3) : v)).join(':') : '-')).join();
   partKey = dynSet(shop.dyn.part, key, partKey, () => gearMesh(pr, P, cut.every((c) => c === true) ? null : cut, 0, 16));
   items.push({ name: 'part', role: 'part', mesh: shop.dyn.part, M: Mg, part: true });
@@ -465,7 +470,9 @@ function gearOnHead(items, r, op, step, tool, p) {
   const sc = clamp(pose.x - 3, g.coneIn, g.coneOut), d = (pose.x - sc) * kk;
   cutTip = d > 0 && d < R ? onGap(sc, pose.h + R - Math.sqrt(R * R - d * d)) : bottom;
   // seen from the column the cutter turns so that its teeth come up through the uncut metal ahead of it
-  items.push({ name: 'gear cutter', role: 'cut', mesh: cached('gc' + cur.key, () => shop.gearCutter({ ...tool, profile: prof })), M: M4.mul(M4.t(...c), M4.mul(ALONG_Y(), M4.rz(TURN * spin))) });
+  // (turning fast, its teeth are smeared back over the way they went during the frame, until they fill the gaps)
+  const blur = blurOf(tool, perFrame()), copies = blur > 0 ? 4 : 1;
+  for (let k = 0; k < copies; k++) items.push({ name: 'gear cutter', role: 'cut', mesh: cached('gc' + cur.key, () => shop.gearCutter({ ...tool, profile: prof })), M: M4.mul(M4.t(...c), M4.mul(ALONG_Y(), M4.rz(TURN * (spin - k / copies * blur * TAU / 14)))) });
   items.push({ name: 'arbor', role: 'spin', mesh: MI.quill, M: M4.mul(M4.t(c[0], c[1] + 120, c[2]), ALONG_Y()) });
   target = shoulder.map((v, k) => v - zW[k] * 4); frameDist = 210;
   machine.push({ name: 'column and overarm', role: 'frame', mesh: MI.level, M: M4.t(c0[0], c0[1], c0[2] + R), solids: MI.levelSolids });
@@ -563,9 +570,10 @@ function sync() {
   }
   writeHash();
 }
-// the tool in the picture and its speed. The spindle is drawn turning far slower than that, and the line says so.
+// the tool in the picture and its speed. The spindle is drawn turning far slower than that, and so with more cut in each turn
+// (spin.js), and the line says so.
 function toolText(t, n) {
-  const rpm = n ? `${n.toLocaleString('en-US')} rpm, drawn slower` : 'by hand';
+  const rpm = n ? `${n.toLocaleString('en-US')} rpm, drawn slower with bigger bites` : 'by hand';
   const name = { turn: 'HSS turning tool', face: 'HSS facing tool', part: `${t.w} mm parting blade`, boring: 'Ø1.8 boring bar', center: `center drill, Ø${t.pilot} pilot`, drill: `Ø${t.d} drill`, reamer: `Ø${t.d} reamer`, die: 'M1.4 × 0.3 die',
     fly: 'fly cutter', end: `Ø${t.d} end mill`, chamfer: `Ø${t.d} chamfer mill`, spot: 'spot drill', tap: 'M1.4 × 0.3 tap', gearcutter: 'gear cutter', saw: `Ø${t.d} × ${t.w} saw` }[t.type] || t.type;
   return `${name} · ${rpm}`;
@@ -618,8 +626,6 @@ function tick(now) {
     if (cur.steps[stepAt(st.t)].op !== was) resetView();
     dirty = true;
   }
-  // the spindle turns only while the time runs: at its stated speed, slowed by one fixed factor
-  if (moving) spin += dt * spindleRpm * TAU / 60 / SLOW;
   if (dirty) {
     dirty = false;
     try {
@@ -707,7 +713,7 @@ function controls() {
   $('reload').addEventListener('click', () => location.reload());
   addEventListener('resize', measure);
   // read the address the event names: a slow frame can let writeHash's timer replace it before this runs
-  addEventListener('hashchange', (e) => { clearTimeout(hashTimer); readHash(new URL(e.newURL).hash); load(); touch(); });
+  addEventListener('hashchange', (e) => { clearTimeout(hashTimer); readHash(new URL(e.newURL).hash); load(); resetView(); touch(); });
   document.addEventListener('visibilitychange', () => { last = 0; });
   const cycle = (k) => { const i = PARTS.indexOf(st.part); choose('part', PARTS[(i + k + PARTS.length) % PARTS.length]); };
   // Sliders a finger can work (see js/touch/slider.js).
@@ -732,10 +738,12 @@ function start() {
 }
 readHash(); load(); controls(); resetView(); measure();
 try { start(); } catch (e) { oops(e); }
-// for the tests: what runs into what at time t, with the spindle at rest
+// for the tests: the picture at time t, as if paused there (or, with `playing`, as it is drawn on the way past; or, with
+// `places`, only where its things stand)
+function still(t, playing = false, places = false) { const was = [st.t, st.play, st.rate, spin]; st.play = playing; st.t = t; if (playing) st.rate = rateAt(t); bare = places; const f = frameOf(); bare = false; [st.t, st.play, st.rate, spin] = was; return f; }
+// what runs into what at time t
 function collide(t) {
-  const was = [st.t, spin, st.play]; st.play = false; st.t = t; spin = 0;
-  const f = frameOf(); [st.t, spin, st.play] = was;
+  const f = still(t);
   if (!f.axis) return [];
   for (const it of f.items) if (it.lathe) it.envelope = turnedEnvelope(it.lathe.S, it.lathe.dir, it.lathe.zJaw, DZ);
   const lathe = cur.plan[cur.replay.at(t).op].machine === 'lathe';
@@ -744,14 +752,14 @@ function collide(t) {
 }
 // and what is inside the machine's frame at time t, in the picture as drawn (the spindle runs in the head, and the arbor in its bracket)
 function clash(t) {
-  const was = [st.t, spin]; st.t = t; spin = 0; const f = onMachine(frameOf()); [st.t, spin] = was;
+  const f = onMachine(still(t));
   return filled(f.items.filter((it) => !['skip', 'frame'].includes(it.role) && it.name !== 'spindle' && it.name !== 'arbor'), f.items.filter((it) => it.role === 'frame'));
 }
 window.__make = { get lit() { return !!look; }, collide, clash, get spin() { return spin; },
   // for the tests: the tool line at time t, and which setup the words and the picture are in at t
-  toolAt(t) { const was = st.t; st.t = t; frameOf(); st.t = was; return shownTool ? toolText(shownTool.tool, shownTool.rpm) : ''; },
+  toolAt(t) { still(t); return shownTool ? toolText(shownTool.tool, shownTool.rpm) : ''; },
   setupAt(t) { return { words: cur.steps[stepAt(t)].op, picture: cur.replay.at(t).op }; },
   // the mill's spindle (or arbor) as drawn at t: where its nose is and which way its axis runs
-  spindleAt(t) { const was = [st.t, spin]; st.t = t; spin = 0; const f = onMachine(frameOf()); [st.t, spin] = was;
-    const it = f.items.find((q) => q.name === 'spindle' || q.name === 'arbor'); return it && f.axis ? { p: [it.M[12], it.M[13], it.M[14]], s: f.axis.s } : null; }, frame(t) { const was = [st.t, spin]; st.t = t; spin = 0; const f = frameOf(); [st.t, spin] = was; return f; }, st, drawn, get cur() { return cur; }, settle() { st.play = false; touch(); }, res(k) { res = k; measure(); },
+  spindleAt(t) { const f = onMachine(still(t));
+    const it = f.items.find((q) => q.name === 'spindle' || q.name === 'arbor'); return it && f.axis ? { p: [it.M[12], it.M[13], it.M[14]], s: f.axis.s } : null; }, frame: still, rateAt, st, drawn, get cur() { return cur; }, settle() { st.play = false; touch(); }, res(k) { res = k; measure(); },
   redraw() { if (st.view === 'make') draw(); else sheet(); sync(); gl.finish(); }, at(t) { st.play = false; const was = cur.steps[stepAt(st.t)].op; st.t = t; if (cur.steps[stepAt(t)].op !== was) resetView(); touch(); } };

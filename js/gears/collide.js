@@ -34,14 +34,18 @@ const polar = (A, p) => { const d = sub(p, A.p), a = dot(d, A.s); return [a, len
 // the envelope of a turning item: bin -> [[rmin, rmax]]
 const ENV = new WeakMap();
 export function envelope(it, A) {
-  const key = Array.from(it.M, (v) => v.toFixed(3)).join() + '|' + A.p.map((v) => v.toFixed(3)).join() + A.s.map((v) => v.toFixed(4)).join();
+  // (the same however far it has turned: known by where its corner and its three axes are along the spindle's axis and out
+  // from it, and round it from each other)
+  const D = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]].map((p) => sub(apply(it.M, p), A.p)), key = D.flatMap((d, i) => [dot(d, A.s), ...D.slice(i).map((e) => dot(d, e))]).map((v) => v.toFixed(3)).join();
   let byKey = ENV.get(it.mesh.g); if (!byKey) ENV.set(it.mesh.g, byKey = new Map());
   if (byKey.has(key)) return byKey.get(key);
   const E = new Map(); byKey.set(key, E);
   triangles(it, 2, (a, b, c) => {
     const q = [a, b, c].map((p) => polar(A, p)), a0 = Math.min(q[0][0], q[1][0], q[2][0]), a1 = Math.max(q[0][0], q[1][0], q[2][0]);
     const r0 = Math.min(q[0][1], q[1][1], q[2][1]), r1 = Math.max(q[0][1], q[1][1], q[2][1]);
-    for (let k = Math.floor(a0 / BIN); k <= Math.floor(a1 / BIN); k++) { const e = E.get(k); if (e) { e[0][0] = Math.min(e[0][0], r0); e[0][1] = Math.max(e[0][1], r1); } else E.set(k, [[r0, r1]]); }
+    // (a flat end right on the line between two slices belongs to the one, whatever the last digit of its place says)
+    const k0 = Math.floor((a0 + 1e-6) / BIN), k1 = Math.max(k0, Math.floor((a1 - 1e-6) / BIN));
+    for (let k = k0; k <= k1; k++) { const e = E.get(k); if (e) { e[0][0] = Math.min(e[0][0], r0); e[0][1] = Math.max(e[0][1], r1); } else E.set(k, [[r0, r1]]); }
   });
   return E;
 }

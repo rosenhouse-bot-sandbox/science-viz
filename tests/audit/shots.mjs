@@ -28,6 +28,11 @@
 //           before  a script run once, before the set's first frame
 //           wait    milliseconds to wait before the picture is taken
 //           note    what the set is for and what should be seen; it heads the sheet
+//           play    { from, step, frames }, in place of values: the page plays, as a visitor sees it, on a clock that
+//                   this script steps. Nothing is held. `before` starts it (press Play, or set the state); then come
+//                   `from` seconds of playing, and a picture every `step` seconds (1/30 if not given), `frames` of
+//                   them. Under each picture the sheet shows what changed since the one before, bright on black: for
+//                   each change, find the drawn thing that made it, and see that it was there.
 import fs from 'node:fs';
 import path from 'node:path';
 import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
@@ -45,6 +50,15 @@ const sets = plan.sets.filter((s) => !only || only.includes(s.name));
 const fill = (s, v) => s.replaceAll('{v}', String(v));
 const num = (i) => String(i + 1).padStart(2, '0');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// a clock that moves only when told to, for the sets that play
+const CLOCK = () => {
+  let now = 0, queue = [], id = 0;
+  performance.now = () => now;
+  window.requestAnimationFrame = (f) => { queue.push([++id, f]); return id; };
+  window.cancelAnimationFrame = (i) => { queue = queue.filter((q) => q[0] !== i); };
+  window.__tick = (ms) => { now += ms; const q = queue; queue = []; for (const [, f] of q) f(now); };
+};
 
 const { base, close } = await serve({ at: PAGES[plan.page] });
 const browser = await findChromium().launch({ args: SOFT_GL });
@@ -65,6 +79,7 @@ for (const size of sizeArg || plan.sizes || ['desktop', 'phone']) {
   const frames = () => page.evaluate('new Promise((r) => setTimeout(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => r())))))');
 
   for (const set of sets) {
+    if (set.play) { await played(size, set); continue; }
     const dir = path.join(out, size, set.name), statesFile = path.join(dir, 'states.json');
     fs.mkdirSync(dir, { recursive: true });
     const states = fs.existsSync(statesFile) ? JSON.parse(fs.readFileSync(statesFile, 'utf8')).states : [];
@@ -94,6 +109,38 @@ for (const size of sizeArg || plan.sizes || ['desktop', 'phone']) {
     }
     await sheet(size, set, states.filter(Boolean));
   }
+
+  // a set that plays: on a page of its own, whose clock this script steps
+  async function played(size, set) {
+    const { from = 0, step = 1 / 30, frames: n = 12 } = set.play, dir = path.join(out, size, set.name), statesFile = path.join(dir, 'states.json');
+    fs.mkdirSync(dir, { recursive: true });
+    if (fs.existsSync(statesFile)) return sheet(size, set, JSON.parse(fs.readFileSync(statesFile, 'utf8')).states);
+    const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch: size !== 'desktop' }), states = [];
+    p.setDefaultTimeout(600000); p.on('pageerror', (e) => errors.push(e.message));
+    try {
+      await p.addInitScript(CLOCK); await p.goto(base + (plan.query || ''));
+      const go = async (s) => { for (let left = s * 1000; left > 1e-6; left -= 1000 / 60) await p.evaluate(`__tick(${Math.min(left, 1000 / 60)})`); };
+      for (const t0 = Date.now(); !(await p.evaluate(`!!(${plan.ready || 'true'})`));) { if (Date.now() - t0 > 600000) throw new Error('the page did not get ready'); await go(1 / 60); await p.waitForTimeout(50); }
+      await p.waitForTimeout(600); await go(1 / 30);
+      if (set.before) await p.evaluate(`(() => { ${set.before} })()`);
+      await go(from);
+      for (let i = 0; i < n; i++) {
+        const file = path.join(dir, num(i) + '.jpg'), at = (from + i * step).toFixed(3) + ' s', k = Math.max(1, Math.round(step * 60));
+        // (a picture for the screen is made for every sixtieth of a second, so that the page plays at its usual pace)
+        for (let j = 0; j < k - 1; j++) await p.evaluate(`__tick(${step * 1000 / k})`);
+        if (plan.canvas) {
+          const url = await p.evaluate(`(() => { __tick(${step * 1000 / k}); return document.querySelector(${JSON.stringify(plan.canvas)}).toDataURL('image/jpeg', 0.92); })()`);
+          fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
+        } else { await p.evaluate(`__tick(${step * 1000 / k})`); await p.screenshot({ path: file, type: 'jpeg', quality: 92 }); }
+        const text = await p.evaluate((sel) => (document.querySelector(sel)?.innerText || '').replace(/\n\s*\n+/g, '\n').trim(), plan.text || 'body');
+        states.push({ file: num(i) + '.jpg', value: at, hash: await p.evaluate(() => location.hash), text });
+        console.log(`${size} ${set.name} ${num(i)} ${at}`);
+      }
+      fs.writeFileSync(statesFile, JSON.stringify({ page: plan.page, size, set: set.name, note: set.note || '', states }, null, 1));
+    } catch (e) { failed++; console.log(`${size} ${set.name} FAILED: ${e.message.split('\n')[0]}`); }
+    await p.close();
+    await sheet(size, set, states);
+  }
   if (errors.length) { failed++; console.log(`${size}: console errors\n  ` + [...new Set(errors)].join('\n  ')); }
   await page.close();
 }
@@ -106,13 +153,15 @@ async function sheet(size, set, states) {
   if (!states.length) return;
   const data = (dir, f) => { const p = path.join(dir, size, set.name, f); return fs.existsSync(p) ? 'data:image/jpeg;base64,' + fs.readFileSync(p).toString('base64') : null; };
   const wide = SIZES[size][0] > 600, cols = Math.min(states.length, wide ? 4 : 6), w = wide ? 480 : 260;
-  const cell = (s) => {
+  const change = (i) => (i ? `<div class="was"><img src="${data(out, states[i - 1].file)}"><img src="${data(out, states[i].file)}"></div>` : '<p>what changed is under each picture from here on</p>');
+  const cell = (s, i) => {
     const was = against && data(against, s.file);
-    return `<figure><figcaption>${esc(s.file.slice(0, 2))} · ${esc(s.value)}</figcaption>${against ? (was ? `<img src="${was}">` : '<p>no earlier frame</p>') : ''}<img src="${data(out, s.file)}"></figure>`;
+    return `<figure><figcaption>${esc(s.file.slice(0, 2))} · ${esc(s.value)}</figcaption>${against ? (was ? `<img src="${was}">` : '<p>no earlier frame</p>') : ''}<img src="${data(out, s.file)}">${set.play ? change(i) : ''}</figure>`;
   };
   const html = `<style>body{margin:12px;background:#111;color:#eee;font:13px system-ui,sans-serif}h1{font-size:15px;margin:0 0 4px}p{margin:0 0 10px;max-width:${cols * w}px}
-    div{display:grid;grid-template-columns:repeat(${cols},${w}px);gap:8px}figure{margin:0}img{width:100%;display:block;margin-top:2px}figcaption{color:#fc6}</style>
-    <h1>${esc(plan.page)} · ${esc(size)} · ${esc(set.name)}${against ? ' · before above, after below' : ''}</h1><p>${esc(set.note || '')}</p><div>${states.map(cell).join('')}</div>`;
+    .grid{display:grid;grid-template-columns:repeat(${cols},${w}px);gap:8px}figure{margin:0}img{width:100%;display:block;margin-top:2px}figcaption{color:#fc6}
+    .was{display:block;position:relative;filter:brightness(5);isolation:isolate}.was img+img{position:absolute;inset:0;margin:0;mix-blend-mode:difference}.was img{margin:0}</style>
+    <h1>${esc(plan.page)} · ${esc(size)} · ${esc(set.name)}${against ? ' · before above, after below' : ''}</h1><p>${esc(set.note || '')}</p><div class="grid">${states.map(cell).join('')}</div>`;
   const p = await browser.newPage({ viewport: { width: cols * (w + 8) + 24, height: 600 } });
   await p.setContent(html); await p.waitForFunction(() => [...document.images].every((i) => i.complete));
   await p.screenshot({ path: path.join(out, size, set.name + '.jpg'), type: 'jpeg', quality: 88, fullPage: true });
