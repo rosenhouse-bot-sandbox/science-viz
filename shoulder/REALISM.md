@@ -10,7 +10,8 @@ The ball of the arm bone turns in a shallow socket on the shoulder blade. In a h
 - The ball turns in place. It does not slide out of the socket as the arm moves.
 - The shoulder blade turns with the lift, about one degree for every two at the ball.
 - The joint stops at its limits. A pull or a control that reaches a limit goes no farther that way.
-- The collarbone carries the shoulder blade. When the blade turns up, the collarbone's outer end rises and the bone rolls back. A collarbone that is held still is said to be so on screen.
+- The collarbone carries the shoulder blade. As the arm lifts, the collarbone swings back, rises and rolls back about its joint with the breastbone, and the blade turns up and tips back. All of it is spread smoothly over the lift: no bone of the shoulder moves one way and back again.
+- Every bone is held by its neighbors. A rib joins the spine behind and its cartilage in front, and the cartilage joins the breastbone. A rib that ends in the air is not drawn.
 - The arm bone is inside the arm. Its middle line stays several centimeters from the ribs, the thickness of the arm's flesh and the chest's, not just out of the rib bone.
 
 ## A muscle only pulls, along its own line
@@ -44,13 +45,16 @@ Only the red belly shortens, to about half its longest working length at most. A
 - A slice across a muscle is a cross-section. It stays square to the muscle's length. A slice that leans means the muscle is sheared, which no pull does, and the drawn muscle then loses volume.
 - The drawn volume of a muscle is its volume at rest, within a few percent.
 - Neighboring slices turn together. Where the line bends, the turn is shared by several slices, so the surface has no step.
+- A tear takes tendon away and moves none of what is left. A tear from below stays open, clear of the bone, at every lift. A full tear has nothing across it.
+- A cut that shows a tear runs through the tear however the arm is held. It follows the torn part as the tendon twists.
 - A tendon keeps its thickness. A tendon that is drawn thinner is being pressed, and the page says what presses it.
 
 ## A pulling muscle takes the shortest path over what is under it
 
 A muscle under tension is taut. It runs straight where nothing is in its way and lies on the bone or the muscle under it where something is.
 
-- No muscle or tendon passes through bone or through another muscle.
+- No muscle or tendon passes through bone or through another muscle. A tendon pushed aside by a thin bone stays on the side it is on: no bone comes between a tendon's middle and its surface.
+- The supraspinatus reaches the ball between the coracoid in front and the spine of the shoulder blade behind. Where the arm's turn would carry it into either one, it slides along between them.
 - A pulling muscle has no folds or kinks. A fold means the path is longer than it need be.
 - A muscle that wraps over the ball stays on the ball's surface as the arm turns. It does not lift off or cut through.
 - When a bone turns about its own length, a muscle fixed to it is carried by its end. It wraps round the bone only as far as the shortest path needs.
@@ -62,8 +66,9 @@ A muscle under tension is taut. It runs straight where nothing is in its way and
 The deltoid is one sheet of muscle with one attachment on the arm bone. The infraspinatus and the teres minor lie edge to edge on the back of the shoulder blade.
 
 - The three parts of the deltoid stay edge to edge. They never cross or stand apart, and they end together on the arm bone.
-- When one part's line moves toward the next part's, the part moves aside or is drawn narrower and thicker. The cross-section keeps the same area.
-- Nothing lies between two parts of the deltoid. Where the lines of two parts move apart, the facing edges still meet, so no gap opens between the parts wider than at rest.
+- The sheet is one surface at every pose. It is taut, bends smoothly, and lies on the ball, the acromion's edge and the cuff muscles. What moves one part moves the parts beside it.
+- Its origin runs without a break along the spine of the shoulder blade, the acromion and the collarbone, and moves with those bones.
+- Nothing lies between two parts of the deltoid, so no gap opens between them wider than at rest.
 - The parts of the deltoid lie in one sheet of fascia, which holds each part down on what is under it. A part drawn narrower spreads its area along the sheet and does not stand up from it as a lobe, so no part is drawn much thicker than at rest.
 - The infraspinatus and the teres minor never share space, and neither enters the deltoid.
 
@@ -76,7 +81,9 @@ From the outside in: deltoid, bursa, cuff tendons, joint. The acromion is a roof
 - The bursa is closed and stays the same thickness where there is room. Over a tear it lies where the tendon was, closed. It is never inside bone. Where the acromion leaves less room, the bursa is pressed thinner there.
 - Nothing shows through bone.
 - The subscapularis lies between the shoulder blade and the ribs. It is seen from the front.
-- A part that is pulling or being explained can be seen. If the opening view hides it, the view turns.
+- A part that is pulling or being explained can be seen. If the opening view hides it, the view turns or goes in.
+- A label's dot is on the part it names, at the place it names. Where that place is not seen, there is no label.
+- The eye is never inside a part, and a part that is not the subject does not stand in front of the shoulder.
 
 ## The cuff holds the ball down while the deltoid lifts
 

@@ -950,7 +950,8 @@ A page at `shoulder/`: the right shoulder's rotator cuff, in 3D, to learn what t
 wrong with it, and what the common physical therapy exercises do to it.
 
 - **Bones are scans** (BodyParts3D, CC BY 4.0, credited on the page and in `shoulder/data/README.md`):
-  shoulder blade, collarbone, arm bone, forearm, ribs 1 to 7, breastbone. **Muscles are built** as stacks
+  shoulder blade, collarbone, arm bone, forearm, ribs 1 to 7 with their cartilage, breastbone, and the spine
+  behind them (T1 to T7 with its disks). **Muscles are built** as stacks
   of slices fitted to the scans of the same body's supraspinatus, infraspinatus, teres minor,
   subscapularis and three parts of the deltoid, so that the page can bend, thicken and tear them.
   `node tests/shoulder/review.mjs` compares every built muscle with its scan, both ways over the whole
@@ -965,9 +966,13 @@ wrong with it, and what the common physical therapy exercises do to it.
   (half the thickness gone from the underside), full tear (a hole through, and the ball up to 3 mm higher, never nearer the acromion than 2 mm),
   bursitis (the bursa 3 mm thick instead of 0.8 mm, drawn thinner where the acromion leaves less room) and impingement (a weak cuff lets the ball ride up 3 mm as the arm lifts to 60°; the tendon is lit in red where the
   acromion presses on it: where the model has to push it out of the bone's way). The sizes are drawn,
-  not measured, and the page says so under each.
+  not measured, and the page says so under each. The tendon is laid over the bones whole and the tear is then taken
+  out of it, so a tear stays open at every lift. The cut at Tendon runs along the torn part and turns with it.
 - **Lift the arm** (0 to 150°, in the plane of the shoulder blade) and **Turn the arm** (60° in or out).
-  The shoulder blade turns a third of the lift (Inman's 2 to 1 rhythm), and a little about the vertical
+  The shoulder blade turns up by a third of the lift (Inman's 2 to 1 rhythm) and tips back 21° over the whole
+  lift. The collarbone carries it: it swings back 16°, rises 7° and rolls back 31°. Those are averages measured with
+  pins in living shoulders (Ludewig 2009; the measured rise is 6°, and 7° keeps this body's collarbone off its second
+  rib), spread evenly over the lift. The blade also turns a little about the vertical
   where that is needed to keep it off the ribs (worked out ahead, `shoulder/data/pose.json`). In this
   scan the acromion sits low, so the ball slides down in its socket just enough to keep 2 mm between the bones and 0.8 mm over the supraspinatus tendon's end with a healthy bursa on it (up to about 7 mm); real shoulders slide less, and the page says so.
 - **Exercises**: five from the AAOS conditioning program (pendulum, sleeper stretch, turning out and in with
@@ -995,7 +1000,12 @@ wrong with it, and what the common physical therapy exercises do to it.
   leaves its own bone, over a ball about the joint's middle, to the arm bone. This is the obstacle-set method of
   Garner and Pandy (2000) with one ball. The muscle's slices keep the shape and the offset from that line
   that they have at rest, and the belly takes up the change of length. A slice is then pushed out of any bone
-  it was not already in at rest.
+  it was not already in at rest, never to the far side of that bone.
+  - The three parts of the deltoid are one sheet (`js/shoulder/sheet.js`): a net of fibers from the whole origin to the
+    arm bone. At each pose the net is pulled tight, resists bending, and lies on the bones and the cuff under it. The
+    three scanned shapes are carried by the net, so they stay edge to edge, and each keeps its volume to within 6%.
+    How long each fiber is comes from the net; the lengths and leverage in the panel come from the lines.
+  - The supraspinatus slides sideways where the coracoid or the spine of the shoulder blade would be in its way.
   - The infraspinatus, the teres minor and the subscapularis wind on to the ball when the arm bone turns about
     its length further than the tendon can follow. The wound part goes round with the bone. Without this, a
     tight line slides sideways off the ball there and the length jumps.
@@ -1027,9 +1037,12 @@ wrong with it, and what the common physical therapy exercises do to it.
   The page says that the leverage is close to the measurements and not the same, and names the largest
   differences.
 - Labels are DOM elements. Each is shown only where its part is really seen: the page draws a small
-  picture of which part is at each pixel, and the label's dot goes to the nearest place its part shows.
+  picture of which part is at each pixel and how far away it is, and the label's dot goes to the nearest place its
+  part shows.
+- The cut at Tendon runs along the tendon and turns with its twist. The forearm fades where it would stand between the
+  eye and the shoulder. Choosing a condition goes in to Tendon, because what it changes is hidden under the acromion.
 
-Code: `model.js` the bones, pose, gap and muscles; `view.js` the WebGL2 drawing (a cut plane with its faces
+Code: `model.js` the bones, pose, gap and muscles; `sheet.js` the deltoid; `view.js` the WebGL2 drawing (a cut plane with its faces
 filled in using the stencil buffer); `facts.js` every statement and its source; `main.js` the camera,
 labels, panel and controls; `geom.js` and `solid.js` helpers. WebGL helpers come from the shared `js/gl/gl.js`. `css/shoulder.css` is the stylesheet.
 `tests/shoulder/`: `build-data.mjs` and `build-pose.mjs` make the data; `review.mjs` checks the muscles
