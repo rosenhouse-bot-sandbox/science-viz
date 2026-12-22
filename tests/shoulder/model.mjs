@@ -62,7 +62,7 @@ const fails = []; const fail = (what, P) => { fails.push(`${what}  at ${JSON.str
 const pts = (f) => Array.from({ length: f.length / 3 }, (_, i) => [f[3 * i], f[3 * i + 1], f[3 * i + 2]]);
 const HC = model.marks.HC, DELT = ['deltA', 'deltM', 'deltP'];
 // the limits of the shape checks (9 to 14 below)
-const LEAN = { deg: 25, share: 0.06 }, VOL = { hard: [0.65, 1.18], soft: [0.88, 1.14], share: 0.02, delt: [0.85, 1.15] }, PARTS = { share: 0.12, deep: 2, gap: 4 }, ENDS = 3, STEP = 4, ROOT = 6, FAR = { supra: 8, rest: 20 }, THIN = 0.5, TORN = 0.3, BURSA = { bend: 110, deep: 1.5 }, RIB_FAR = 37;
+const LEAN = { deg: 25, share: 0.025 }, VOL = { hard: [0.72, 1.12], soft: [0.88, 1.14], share: 0.02, delt: [0.92, 1.04] }, PARTS = { share: 0.12, deep: 2, gap: 4 }, ENDS = 3, STEP = 4, ROOT = 6, FAR = { supra: 8, rest: 20 }, THIN = 0.75, TORN = 0.3, BURSA = { bend: 110, deep: 1.5 }, RIB_FAR = 37;
 const deg = (c) => Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI;
 const ringOf = (p, i) => p.slice(i * 32, i * 32 + 32);
 // the way a slice faces: the normal of its outline
