@@ -1,9 +1,9 @@
 // Two beaches at the same moment, side by side, and what each of them sees.
-import { open, $, put, make, ORDER } from './ui.js?v=106c643f';
-import { PLACES } from './places.js?v=106c643f';
-import { caption, clock, meters, kindOf, NOTES } from './words.js?v=106c643f';
-import { seaLevel } from './tides.js?v=106c643f';
-import { mix, smooth } from './astro.js?v=106c643f';
+import { open, $, put, make, ORDER } from './ui.js?v=c070c1af';
+import { PLACES } from './places.js?v=c070c1af';
+import { caption, clock, meters, kindOf, NOTES } from './words.js?v=c070c1af';
+import { seaLevel } from './tides.js?v=c070c1af';
+import { mix, smooth } from './astro.js?v=c070c1af';
 const K = ['A', 'B'], AB = [0, 1];
 let L = null, key = '';
 const lerp = (a, b, q) => ({ x: mix(a.x, b.x, q), y: mix(a.y, b.y, q), w: mix(a.w, b.w, q), h: mix(a.h, b.h, q) });

@@ -1,9 +1,9 @@
 // Lines laid over the 3D picture: the paths, the shadows of Earth and Moon, and the rings that say where a thing is when it is too
 // small to see. Every point comes from the model's positions, and what is behind the Sun, Earth or Moon is not drawn.
-import { at, frame, planet, LAPS, RE, RM, RS, D, H, DAY, add, sub, mul, dot, len, norm, cross, clamp, mix, smooth } from './astro.js?v=106c643f';
-import { PLACES, ORDER } from './places.js?v=106c643f';
-import { project, hidden } from './camera.js?v=106c643f';
-import { seasonColor, dayLength } from './tape.js?v=106c643f';
+import { at, frame, planet, LAPS, RE, RM, RS, D, H, DAY, add, sub, mul, dot, len, norm, cross, clamp, mix, smooth } from './astro.js?v=c070c1af';
+import { PLACES, ORDER } from './places.js?v=c070c1af';
+import { project, hidden } from './camera.js?v=c070c1af';
+import { seasonColor, dayLength } from './tape.js?v=c070c1af';
 const { max, min, hypot, sqrt, tan, PI, floor, abs } = Math, TAU = 2 * PI;
 
 const keep = new Map(); const sunAt = (k) => { let v = keep.get(k); if (!v) { if (keep.size > 6000) keep.clear(); v = at(k * DAY / 4); keep.set(k, (v = { sun: v.sun, moon: v.moon })); } return v; };      // positions every quarter day, kept

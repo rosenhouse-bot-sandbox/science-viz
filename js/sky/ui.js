@@ -1,15 +1,15 @@
 // The controls both pages share: the zoom, the strip of time, what to look at, the eclipses coming up, the scale bar and the address.
-import { play, reduced } from './play.js?v=106c643f';
-import { STOPS } from './camera.js?v=106c643f';
-import { PLACES, ORDER } from './places.js?v=106c643f';
-import { tape, spanAt, moonShape } from './tape.js?v=106c643f';
-import { next } from './almanac.js?v=106c643f';
-import { eventText, kindOf, day, clock, FULL } from './words.js?v=106c643f';
-import { D, H, RE, T_MIN, T_MAX, clamp, len, left } from './astro.js?v=106c643f';
-import { gamepad } from '../gamepad/gamepad.js?v=106c643f';
-import { touchSliders } from '../touch/slider.js?v=106c643f';
+import { play, reduced } from './play.js?v=c070c1af';
+import { STOPS } from './camera.js?v=c070c1af';
+import { PLACES, ORDER } from './places.js?v=c070c1af';
+import { tape, spanAt, moonShape } from './tape.js?v=c070c1af';
+import { next } from './almanac.js?v=c070c1af';
+import { eventText, kindOf, day, clock, FULL } from './words.js?v=c070c1af';
+import { D, H, RE, T_MIN, T_MAX, clamp, len, left } from './astro.js?v=c070c1af';
+import { gamepad } from '../gamepad/gamepad.js?v=c070c1af';
+import { touchSliders } from '../touch/slider.js?v=c070c1af';
 const { round, abs, min, max, tan } = Math;
-const STAMP = '106c643f';
+const STAMP = 'c070c1af';
 export const $ = (id) => document.getElementById(id);
 export const put = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };

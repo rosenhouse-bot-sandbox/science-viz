@@ -1,6 +1,6 @@
 // How bright it is at a place and moment, worked out without the graphics card: the light the air sends down (the same air as in
 // shaders.js), and from that how wide the eye opens. Colors are red, green, blue with a white wall facing the Sun above the air as 1.
-import { RE, RM, RS, D, at, look, phase, earthShadow, sunCovered, left, sub, dot, len, norm, mul, add, clamp, mix, smooth, frame } from './astro.js?v=106c643f';
+import { RE, RM, RS, D, at, look, phase, earthShadow, sunCovered, left, sub, dot, len, norm, mul, add, clamp, mix, smooth, frame } from './astro.js?v=c070c1af';
 const { exp, sqrt, max, min, abs, PI, asin, acos, cos, sin, log, log10 } = Math;
 const BR = [5.8e-6, 13.56e-6, 33.1e-6], BO = [.65e-6, 1.881e-6, .085e-6], BM = 2.2e-6, HR = 8000, HM = 1200, ATM = 90000;
 const chap = (X, h, c) => { const q = sqrt(X + h); if (c >= 0) return q / (q * c + 1) * exp(-h); const x0 = sqrt(1 - c * c) * (X + h); return min(2 * sqrt(x0) * exp(min(X - x0, 60)) - q / (1 - q * c) * exp(-h), 1e6); };

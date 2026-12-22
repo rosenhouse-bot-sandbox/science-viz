@@ -18,10 +18,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="modulepreload" href="../js/sky/render.js?v=106c643f">
-<link rel="modulepreload" href="../js/sky/shaders.js?v=106c643f">
+<link rel="modulepreload" href="../js/sky/render.js?v=c070c1af">
+<link rel="modulepreload" href="../js/sky/shaders.js?v=c070c1af">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/sky.css?v=106c643f">
+<link rel="stylesheet" href="../css/sky.css?v=c070c1af">
 </head>
 <body class="two">
 <canvas id="view" role="img" aria-label="The Sun, Earth and Moon, or a beach, at the chosen zoom and time" aria-describedby="capA capB"></canvas>
@@ -53,6 +53,12 @@
   <div class="globe" id="globe" aria-hidden="true"></div>
 
   <div class="mid">
+    <div class="zoom">
+      <div class="lab"><label for="zoom">Zoom</label><b id="zoomV" aria-hidden="true"></b></div>
+      <input id="zoom" type="range" min="0" max="5" step="0.002" value="5">
+      <div class="ticks zt" id="zticks" aria-hidden="true"></div>
+      <nav class="stops" id="stops" aria-label="Zoom to a stop"></nav>
+    </div>
     <div class="time">
       <div class="when"><h2 id="date"></h2><span class="levels"><b id="levelA"></b><b id="levelB"></b></span></div>
       <div class="transport">
@@ -62,12 +68,6 @@
         </button>
         <div class="tape"><input id="time" type="range" min="0" max="1000" step="1" value="500" aria-label="Time"><canvas id="tape" aria-hidden="true"></canvas></div>
       </div>
-    </div>
-    <div class="zoom">
-      <div class="lab"><label for="zoom">Zoom</label><b id="zoomV" aria-hidden="true"></b></div>
-      <input id="zoom" type="range" min="0" max="5" step="0.002" value="5">
-      <div class="ticks zt" id="zticks" aria-hidden="true"></div>
-      <nav class="stops" id="stops" aria-label="Zoom to a stop"></nav>
     </div>
   </div>
 
@@ -89,7 +89,7 @@
   </div>
 </main>
 
-<script type="module" src="../js/sky/beaches.js?v=106c643f"></script>
+<script type="module" src="../js/sky/beaches.js?v=c070c1af"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

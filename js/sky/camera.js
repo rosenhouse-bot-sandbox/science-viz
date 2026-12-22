@@ -1,9 +1,9 @@
 // One camera path from outside Neptune's orbit down to a person on a beach. Between two stops the distance shrinks by an even
 // factor, and the camera closes in on the spot where the next stop's subject already is, so nothing is swapped on the way.
-import { at, frame, look, RE, RS, AU, D, add, sub, mul, dot, len, norm, cross, rot, clamp, mix, smooth, planet } from './astro.js?v=106c643f';
-import { PLACES } from './places.js?v=106c643f';
-import { seaLevel } from './tides.js?v=106c643f';
-import { ground } from './light.js?v=106c643f';
+import { at, frame, look, RE, RS, AU, D, add, sub, mul, dot, len, norm, cross, rot, clamp, mix, smooth, planet } from './astro.js?v=c070c1af';
+import { PLACES } from './places.js?v=c070c1af';
+import { seaLevel } from './tides.js?v=c070c1af';
+import { ground } from './light.js?v=c070c1af';
 const { cos, sin, tan, atan, exp, log, max, min, PI, abs, hypot } = Math;
 export const STOPS = ['Sun', 'Year', 'Moon', 'Earth', 'Coast', 'Beach'], SUN = 0, YEARS = 1, MOON = 2, EARTH = 3, COAST = 4, BEACH = 5;
 //             how far off, and how much must fit: half its width and half its height, m

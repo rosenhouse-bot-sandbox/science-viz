@@ -1,11 +1,11 @@
 // What the two pages share: the clock, the zoom, the camera's aim, fingers on the picture, and drawing no more often than needed.
 // Time and zoom never move together: time waits while the zoom moves.
-import { stage } from './render.js?v=106c643f';
-import { view, lens, ball, project, hidden, homeDir } from './camera.js?v=106c643f';
-import { overlay, ballRim, glass, disc } from './overlay.js?v=106c643f';
-import { at, frame, look, sunCovered, clamp, mix, smooth, norm, dot, cross, rot, add, mul, len, D, H, DAY, RE, T_MIN, T_MAX } from './astro.js?v=106c643f';
-import { PLACES, ORDER } from './places.js?v=106c643f';
-import { between, onNews } from './almanac.js?v=106c643f';
+import { stage } from './render.js?v=c070c1af';
+import { view, lens, ball, project, hidden, homeDir } from './camera.js?v=c070c1af';
+import { overlay, ballRim, glass, disc } from './overlay.js?v=c070c1af';
+import { at, frame, look, sunCovered, clamp, mix, smooth, norm, dot, cross, rot, add, mul, len, D, H, DAY, RE, T_MIN, T_MAX } from './astro.js?v=c070c1af';
+import { PLACES, ORDER } from './places.js?v=c070c1af';
+import { between, onNews } from './almanac.js?v=c070c1af';
 const { min, max, abs, exp, log, hypot, round, acos, PI } = Math;
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEED = [30 * 24 * H, 15 * 24 * H, 1.5 * 24 * H, 1.5 * H, 20 * 6e4, 40 * 6e4];      // how much time goes by in a second, at each stop

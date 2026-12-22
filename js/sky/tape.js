@@ -1,9 +1,9 @@
 // The strip of time under the date. What it shows goes with the zoom: eclipses over ten years, the length of the day over a
 // year, the Moon's shape over a month, or light, dark and tide over a day. Now is always the line in the middle.
-import { look, phase, daylight, D, H, DAY, clamp, mix } from './astro.js?v=106c643f';
-import { PLACES } from './places.js?v=106c643f';
-import { seaLevel } from './tides.js?v=106c643f';
-import { between } from './almanac.js?v=106c643f';
+import { look, phase, daylight, D, H, DAY, clamp, mix } from './astro.js?v=c070c1af';
+import { PLACES } from './places.js?v=c070c1af';
+import { seaLevel } from './tides.js?v=c070c1af';
+import { between } from './almanac.js?v=c070c1af';
 const { max, min, abs, cos, PI, round, ceil } = Math;
 export function seasonColor(hours, a = 1) { const f = clamp((hours - 8.8) / 6.4, 0, 1), A = [86, 126, 232], B = [214, 222, 240], C = [255, 180, 74], q = f < .5 ? A.map((x, i) => mix(x, B[i], f * 2)) : B.map((x, i) => mix(x, C[i], f * 2 - 1)); return `rgba(${q.map(round).join(',')},${a})`; }
 export const spanAt = (z) => (z < .5 ? 10 * 365.25 * DAY : z < 1.5 ? 420 * DAY : z < 2.5 ? 34 * DAY : 27 * H);

@@ -141,7 +141,7 @@ h1,h2,p,dl,dd{margin:0}
   .two .panel{height:46%;max-height:none;grid-template-columns:minmax(0,1fr);padding-top:12px}
   .two .side{max-height:none;overflow:visible;margin:0;padding:0}
   .globe{display:none}
-  .two .cap{min-height:4.2em}
+  .two .cap{min-height:5.3em}
 }
 @media (min-width:700px) and (max-width:899px) and (min-height:521px){.two .panel{padding-left:calc((100% - 640px) / 2);padding-right:calc((100% - 640px) / 2)}}
 @media (max-height:520px){.two .panel{height:46%;max-height:none;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.two .globe{display:none}.two .side{max-height:none;overflow:visible}}
