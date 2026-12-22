@@ -166,14 +166,14 @@ export default {
     const bend = n => c.enter ? Math.asin(Math.min(1, Math.sin(c.th) / n)) : Math.asin(Math.min(1, n * Math.sin(c.th)));
     let rows = `<dt>Water's index at ${Math.round(S.lambda)} nm</dt><dd>${c.n.toFixed(4)}</dd>
 <dt>Wavelength in water</dt><dd>${(S.lambda / c.n).toFixed(0)} nm</dd>
-<dt>Reflected</dt><dd>${(c.F.R * 100).toFixed(1)}% (other polarisation ${(other.R * 100).toFixed(1)}%)</dd>`;
+<dt>Reflected</dt><dd>${(c.F.R * 100).toFixed(1)}% (other polarization ${(other.R * 100).toFixed(1)}%)</dd>`;
     rows += `<dt>Transmitted, leaving at</dt><dd>${((1 - c.F.R) * 100).toFixed(1)}% at ${d(c.F.thetaT)}</dd>
 <dt>700 nm would leave at</dt><dd>${d(bend(nr))}</dd><dt>400 nm would leave at</dt><dd>${d(bend(nv))}</dd>`;
     return `<dl>${rows}</dl><p>The drop is drawn cut open along the plane of the ray: the bright line is its surface seen edge-on, with the water's cut face on one side and air on the other. ${S.mode === 'wave' ? 'The crests are drawn in a thin slice through the middle of the beam, lying in the cut face. The light itself is a round beam, in front of the cut as well as behind it.' : 'The light itself is a round beam, in front of the cut as well as behind it.'}</p>` + (S.pol === 'p' && S.mode === 'wave' ? '<p>With the electric field in the plane of the bend, the quantity drawn is the magnetic field, which then points along the surface.</p>' : '');
   },
   labels(S) {
     const c = setup(S), L = [];
-    L.push({ p: [-5.4, 3.6, 0], text: 'Air', cls: 'big' }, { p: [-5.4, -3.6, 0], text: 'Water', cls: 'big' });
+    L.push({ p: [-5.4, 3.6, 0], text: 'Air', cls: 'big', keep: true }, { p: [-5.4, -3.6, 0], text: 'Water', cls: 'big', keep: true });
     L.push({ p: toScene([-Math.sin(c.th / 2) * 2.3, Math.cos(c.th / 2) * 2.3, 0], c), text: (c.th / DEG).toFixed(1) + '°', cls: 'num' });
     L.push({ p: toScene([Math.sin(c.F.thetaT / 2) * 2.3, -Math.cos(c.F.thetaT / 2) * 2.3, 0], c), text: (c.F.thetaT / DEG).toFixed(1) + '°', cls: 'num' });
     return L;

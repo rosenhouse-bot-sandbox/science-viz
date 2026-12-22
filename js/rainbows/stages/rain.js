@@ -18,6 +18,9 @@ const DROP = 0.01, FALL = 1.1 / 16;      // a marked drop's drawn radius, and ho
 // J. Meteorology 6, 243, measured; as fitted by Foote and du Toit 1969 and tabulated in Bringi, Thurai and
 // Baumgardner 2018, Atmos. Meas. Tech. 11, 1377, Table 1: 6.1 to 6.5 m/s for 1.8 to 2.0 mm.)
 // The marked drops are slowed further so one can be watched crossing the bow; the readout says both.
+// How bright a near drop is drawn, against the light the bow's table gives for its angle (at most about 1). Near drops and
+// the far bow then share one scale: a drop in the bow is as bright as the screen goes, and one inside it is several times dimmer.
+export const NEAR_GAIN = 1.8;
 const RAIN_V = 0.45, RAIN_DV = 0.2, REAL_FALL = 6.5;
 const RAIN_SLOW = Math.round(REAL_FALL / (RAIN_V + RAIN_DV / 2)), MARK_SLOW = Math.round(REAL_FALL / FALL);
 export const FALL_SPEEDS = { real: REAL_FALL, rain: RAIN_V + RAIN_DV / 2, marked: FALL };
@@ -152,7 +155,7 @@ void main(){ float y = vUV.y*0.5+0.5, w = mix(1.0, 0.3, y), x = vUV.x/w, h = (vU
     const u = drops.u, v = R.view;
     gl.uniformMatrix4fv(u.uVP, false, v.vp); gl.uniform2f(u.uRes, R.W, R.H); gl.uniform2f(u.uLutRange, bt.tab.deg0, bt.tab.deg1);
     gl.uniform1f(u.uPx, R.px); gl.uniform1f(u.uP11, v.p11); gl.uniform1f(u.uTime, T); gl.uniform1f(u.uFade, R.fade * here);
-    gl.uniform1f(u.uGain, f === 'sun' ? 1.2 : 3.2);
+    gl.uniform1f(u.uGain, NEAR_GAIN * (f === 'sun' ? 0.55 : 1));
     gl.uniform3fv(u.uSun, s); gl.uniform3fv(u.uEyeP, EYE); gl.uniform3fv(u.uSunCol, sc); gl.uniform3fv(u.uBox0, BOX0); gl.uniform3fv(u.uBoxS, BOXS);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bt.tex); gl.uniform1i(u.uLUT, 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);

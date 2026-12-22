@@ -2,12 +2,29 @@
 // You face −z; sunlight travels along sunDir (which is also the direction of the antisolar point).
 // (This was once a scale of its own, "Sky"; the Rain scale now shows the sky and the drops together.)
 import { V, DEG, clamp, sstep, lerp } from '../gl.js';
-import { bowTexture } from './common.js';
+import { bowTexture, FIGURE } from './common.js';
 
 export const EYE = [0, 1.62, 0];
 export const sunDir = S => { const h = S.sun * DEG; return [0, -Math.sin(h), -Math.cos(h)]; };
 export const sunColour = S => { const t = clamp(Math.sin(S.sun * DEG) / 0.55, 0, 1), k = t * t * (3 - 2 * t); return [1, 0.5 + 0.42 * k, 0.22 + 0.58 * k]; };
 let prog = null;
+// The figure's shadow: the round cones it is made of, each a stretch of the line a to b with a radius at each end.
+const CONES = Object.values(FIGURE).flat(), v4 = a => `vec4(${a.map(x => x.toFixed(3)).join(',')})`;
+const SHADOW_GLSL = `
+const vec4 CA[${CONES.length}] = vec4[](${CONES.map(c => v4(c.slice(0, 4))).join(',')});
+const vec4 CB[${CONES.length}] = vec4[](${CONES.map(c => v4(c.slice(4))).join(',')});
+// the share of the Sun's disc seen from a point P of the ground: how near the way to the Sun passes each cone, against
+// the width of the disc (half of 0.53 degrees) at that distance
+float sunSeen(vec3 P, vec3 L){
+  if(abs(P.x) > 0.5 || P.z > 0.4 || L.y < 1e-3) return 1.0;
+  float see = 1.0;
+  for(int i=0;i<${CONES.length};i++){
+    vec3 u = CB[i].xyz-CA[i].xyz, w = P-CA[i].xyz; float a = dot(u,u), b = dot(u,L), d = dot(u,w), e = dot(L,w), D = max(a-b*b, 1e-6);
+    float t = clamp((d - b*e)/D, 0.0, 1.0), s = max(b*t - e, 0.0);      // the nearest point of the cone's line, and how far along the way it is
+    t = clamp((d + b*s)/a, 0.0, 1.0); s = max(b*t - e, 0.0);
+    float gap = length(w + L*s - u*t) - mix(CA[i].w, CB[i].w, t), pen = 0.0046*s + 0.004;
+    see = min(see, smoothstep(-pen, pen, gap)); }
+  return see; }`;
 
 // The land, hills, sky and weather. `rainy` runs from 0 (plain daylight, as seen coming down from orbit)
 // to 1 (turned well down, so that single drops show against it, with a metre grid on the ground).
@@ -29,6 +46,7 @@ export function initEnv(R) {
   bowTexture(R);
   if (prog) return;
     prog = R.rayProgram(`
+${SHADOW_GLSL}
 uniform vec3 uSun, uSunCol; uniform sampler2D uLUT; uniform vec2 uLutRange; uniform float uBow, uDim, uFloor;
 float hills(float az){ return 0.008 + 0.026*vnoise(vec3(az*4.0, 1.0, 2.0)) + 0.010*vnoise(vec3(az*15.0, 5.0, 1.0)); }
 void main(){
@@ -55,9 +73,10 @@ void main(){
     float t = min(-ro.y/min(rd.y,-1e-4), 6000.0);
     vec3 P = ro + rd*t;
     float fld = fbm(vec3(P.xz*0.011, 0.0));
-    vec3 alb = mix(vec3(0.045,0.105,0.028), vec3(0.17,0.17,0.05), smoothstep(0.35,0.65,fld));
+    vec3 alb = mix(vec3(0.044,0.086,0.028), vec3(0.135,0.125,0.052), smoothstep(0.40,0.72,fld));      // green grass and dry, as the land from high up
     alb *= 0.65 + 0.7*vnoise(vec3(P.xz*1.3, 0.0))*exp(-t/60.0) + 0.35*(1.0-exp(-t/60.0));
-    vec3 g = alb*(uSunCol*(0.22+1.9*max(toSun.y,0.0))*sunUp + vec3(0.09,0.12,0.17));
+    alb *= 1.0 + 0.55*(vnoise(vec3(P.xz*vec2(9.0,7.0), 3.0))-0.5)*exp(-t/14.0) + 0.7*(vnoise(vec3(P.xz*vec2(34.0,26.0), 7.0))-0.5)*exp(-t/8.0);      // tufts, near enough to be seen
+    vec3 g = alb*(uSunCol*(0.22+1.9*max(toSun.y,0.0))*sunUp*mix(0.12, 1.0, sunSeen(P, toSun)) + vec3(0.09,0.12,0.17));
     float fog = 1.0-exp(-t/1500.0);
     col = mix(g, mix(vec3(0.016,0.032,0.028), sky, 0.5), fog);
     col += bow*rainAmt*(1.0-exp(-t/600.0))*0.6;
@@ -68,7 +87,7 @@ void main(){
       vec3 Q = ro + rd*(-ro.y/min(rd.y,-1e-4));
       float k = 1.0/max(ro.y, 2000.0);       // features sized to how much ground is in view
       float deck = smoothstep(0.42, 0.72, 0.6*fbm(vec3(Q.xz*0.00011, 4.0+uTime*0.004)) + 0.4*fbm(vec3(Q.xz*k*1.6, 9.0)) + 0.25*(fbm(vec3(Q.xz*k*7.0, 2.0))-0.5));
-      vec3 lnd = mix(vec3(0.045,0.105,0.028), vec3(0.17,0.17,0.05), smoothstep(0.35,0.65, fbm(vec3(Q.xz*k*3.0, 5.0))+0.3*(fbm(vec3(Q.xz*k*14.0, 1.0))-0.5)));
+      vec3 lnd = mix(vec3(0.044,0.086,0.028), vec3(0.135,0.125,0.052), smoothstep(0.40,0.72, fbm(vec3(Q.xz*k*3.0, 5.0))+0.3*(fbm(vec3(Q.xz*k*14.0, 1.0))-0.5)));
       vec3 sun = uSunCol*sunUp;
       col = mix(col, mix(lnd*(sun*(0.22+1.9*max(toSun.y,0.0)) + vec3(0.09,0.12,0.17)), vec3(0.92)*(sun*(0.05+1.5*max(toSun.y,0.0)) + 0.01), deck*0.9), high);
     }

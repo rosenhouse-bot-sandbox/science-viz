@@ -14,6 +14,24 @@ Sunlight arrives as parallel rays. A ray that enters a round drop, reflects once
 - Two reflections make a second bow near 51°. It is fainter, and its order is reversed. The sky between the two bows is the darkest.
 - The second bow's top stands 51° less the Sun's height. So with the Sun between 42° and 51° up, the outer bow is still there, and words that say "no bow" are false.
 - Light goes from the Sun to the drop to the eye. No ray starts at the eye.
+- Near rain and far rain send the eye the same light at the same angle. Both are drawn on one scale of brightness: a drop in the bow is several times brighter than one inside it, and a drop inside is not so bright that the screen shows both as white.
+
+## Sunlight comes from one small disc
+
+The Sun is half a degree across, and its light arrives from one direction.
+
+- Anything that stands in sunlight casts a shadow, straight away from the Sun. The figure in the rain has one, and its head's shadow falls around the point opposite the Sun, the middle of the bow.
+- A shadow's edge is as soft as the Sun is wide: 0.9 cm for each meter from the thing that casts it. The feet's shadow is sharp and the head's is softer.
+- Smooth water is a mirror, and a drop is a strongly curved one. The Sun's image in it is a point, not a patch. The picture draws it twice as wide as the Sun so that it can be seen.
+- Seen from the side, a drop shows no glow at its back. The light gathered there goes on away from the Sun, or back toward it.
+
+## The Earth is the Earth
+
+- The land has the coastlines of the real Earth, with north up and the axis it turns about through the poles. Where you stand is one place on it, and stays that place when the Sun's height is changed: the Earth turns, and the land turns with you.
+- Air scatters sunlight wherever the Sun reaches it. It glows past the edge of the globe on the sunlit side and a little way over the night side, and fades out where the Earth's shadow covers it. It does not stop at a line.
+- Sunlight reddens on a long way through air. Along the edge of night the low air is orange and the air above it blue. Ozone takes some of the middle wavelengths there; without it that edge would be green.
+- The sea mirrors the Sun from waves tilted every way, so its glint is a broad silver patch, about as bright as cloud where the globe is a crescent. It lies on the sea only, and moves over the globe with the Sun and the camera.
+- The name Night is on the night side of the globe, not in space beside it.
 
 ## Two reflections make a second fold
 
