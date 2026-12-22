@@ -11,7 +11,7 @@
 // at rest the muscle is drawn thicker, and where it covers more, thinner, so that its volume stays the same.
 //
 // Everything is worked out afresh from the pose, so the shape never depends on how the arm got there.
-import { V, K, binU } from './geom.js?v=e8357c70';
+import { V, K, binU } from './geom.js?v=75555b2f';
 
 const NA = 25, NT = 21, EVEN = 3;           // fibers across the sheet, points along each; how often the way out is evened out
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -86,13 +86,13 @@ export function makeSheet({ P, M, A, HC }) {
       const k = id(i, j), a = 3 * id(Math.max(0, i - 1), j), b = 3 * id(Math.min(NT - 1, i + 1), j), c = 3 * id(i, Math.max(0, j - 1)), e = 3 * id(i, Math.min(NA - 1, j + 1));
       const di = 1 / (Math.min(NT - 1, i + 1) - Math.max(0, i - 1)), dj = SIGN / (Math.min(NA - 1, j + 1) - Math.max(0, j - 1));
       const tx = (X[b] - X[a]) * di, ty = (X[b + 1] - X[a + 1]) * di, tz = (X[b + 2] - X[a + 2]) * di, ux = (X[e] - X[c]) * dj, uy = (X[e + 1] - X[c + 1]) * dj, uz = (X[e + 2] - X[c + 2]) * dj;
-      const nx = ty * uz - tz * uy, ny = tz * ux - tx * uz, nz = tx * uy - ty * ux, t = Math.hypot(tx, ty, tz) || 1e-9, f = 9 * k;
-      area[k] = Math.hypot(nx, ny, nz); nrm[3 * k] = nx; nrm[3 * k + 1] = ny; nrm[3 * k + 2] = nz; F[f] = tx / t; F[f + 1] = ty / t; F[f + 2] = tz / t;
+      const nx = ty * uz - tz * uy, ny = tz * ux - tx * uz, nz = tx * uy - ty * ux, t = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1e-9, f = 9 * k;
+      area[k] = Math.sqrt(nx * nx + ny * ny + nz * nz); nrm[3 * k] = nx; nrm[3 * k + 1] = ny; nrm[3 * k + 2] = nz; F[f] = tx / t; F[f + 1] = ty / t; F[f + 2] = tz / t;
     }
     if (G) for (let k = 0; k < N; k++) { const n = 3 * k, R = G[k], w = 0.15 * A0[k]; for (let d = 0; d < 3; d++) nrm[n + d] += w * (R[d][0] * out0[n] + R[d][1] * out0[n + 1] + R[d][2] * out0[n + 2]); }
     for (let pass = 0; pass < EVEN; pass++) { nr2.set(nrm); for (let i = 0; i < NT; i++) for (let j = 0; j < NA; j++) for (let d = 0; d < 3; d++) { let s = 0; for (let m = -1; m <= 1; m++) for (let n = -1; n <= 1; n++) s += (m ? 1 : 2) * (n ? 1 : 2) * nr2[3 * id(clamp(i + m, 0, NT - 1), clamp(j + n, 0, NA - 1)) + d]; nrm[3 * id(i, j) + d] = s / 16; } }
     for (let k = 0; k < N; k++) {
-      const f = 9 * k, tx = F[f], ty = F[f + 1], tz = F[f + 2]; let nx = nrm[3 * k], ny = nrm[3 * k + 1], nz = nrm[3 * k + 2]; const g = nx * tx + ny * ty + nz * tz; nx -= g * tx; ny -= g * ty; nz -= g * tz; const l = Math.hypot(nx, ny, nz) || 1e-9; nx /= l; ny /= l; nz /= l;
+      const f = 9 * k, tx = F[f], ty = F[f + 1], tz = F[f + 2]; let nx = nrm[3 * k], ny = nrm[3 * k + 1], nz = nrm[3 * k + 2]; const g = nx * tx + ny * ty + nz * tz; nx -= g * tx; ny -= g * ty; nz -= g * tz; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1e-9; nx /= l; ny /= l; nz /= l;
       F[f + 3] = nx; F[f + 4] = ny; F[f + 5] = nz; F[f + 6] = ty * nz - tz * ny; F[f + 7] = tz * nx - tx * nz; F[f + 8] = tx * ny - ty * nx;
     }
   }

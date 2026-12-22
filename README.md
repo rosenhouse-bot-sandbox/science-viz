@@ -1028,11 +1028,17 @@ wrong with it, and what the common physical therapy exercises do to it.
   Garner and Pandy (2000) with one ball. The muscle's slices keep the shape and the offset from that line
   that they have at rest, and the belly takes up the change of length. A slice is then pushed out of any bone
   it was not already in at rest, never to the far side of that bone.
+  - The middle line also goes round the shoulder blade and the arm bone, so a belly bends round the root of the blade's
+    spine. A bend or a twist too sharp for the muscle's thickness is spread over more slices.
+  - The infraspinatus and the teres minor pass under the acromion. Where there is too little room for them, they are pressed
+    thinner, and a belly spreads sideways.
+  - Where the supraspinatus, the infraspinatus and the teres minor would run into each other, each gives way by half.
   - The three parts of the deltoid are one sheet (`js/shoulder/sheet.js`): a net of fibers from the whole origin to the
     arm bone. At each pose the net is pulled tight, resists bending, and lies on the bones and the cuff under it. The
     three scanned shapes are carried by the net, so they stay edge to edge, and each keeps its volume to within 6%.
     How long each fiber is comes from the net; the lengths and leverage in the panel come from the lines.
-  - The supraspinatus slides sideways where the coracoid or the spine of the shoulder blade would be in its way.
+  - The supraspinatus slides sideways where the coracoid or the spine of the shoulder blade would be in its way, and the
+    infraspinatus where the spine would be.
   - The infraspinatus, the teres minor and the subscapularis wind on to the ball when the arm bone turns about
     its length further than the tendon can follow. The wound part goes round with the bone. Without this, a
     tight line slides sideways off the ball there and the length jumps.

@@ -1,16 +1,16 @@
 // Shoulder: the controller. The state is the zoom (0 Shoulder, 1 Joint, 2 Tendon), a condition or an exercise,
 // and the arm's lift and turn. Everything drawn and every number shown comes from model.js.
-import { unpack, makeModel, MUSCLES, TEAR, TORN, clamp, smooth, apply, turn as turnDir } from './model.js?v=e8357c70';
-import { V } from './geom.js?v=e8357c70';
-import { makeView, COL } from './view.js?v=e8357c70';
-import { SRC, DOES, ALONE, CONDITIONS, EXERCISES, MODEL_NOTE, MODEL_SRC } from './facts.js?v=e8357c70';
-import { EX_POSE, EX_STILL, EX_SECONDS } from './exercises.js?v=e8357c70';
-import { gamepad } from '../gamepad/gamepad.js?v=e8357c70';
-import { touchSliders } from '../touch/slider.js?v=e8357c70';
+import { unpack, makeModel, MUSCLES, TEAR, TORN, clamp, smooth, apply, turn as turnDir } from './model.js?v=75555b2f';
+import { V } from './geom.js?v=75555b2f';
+import { makeView, COL } from './view.js?v=75555b2f';
+import { SRC, DOES, ALONE, CONDITIONS, EXERCISES, MODEL_NOTE, MODEL_SRC } from './facts.js?v=75555b2f';
+import { EX_POSE, EX_STILL, EX_SECONDS } from './exercises.js?v=75555b2f';
+import { gamepad } from '../gamepad/gamepad.js?v=75555b2f';
+import { touchSliders } from '../touch/slider.js?v=75555b2f';
 
 const PINCH = 0.9;   // scales of zoom for each e-fold of finger spread: one full spread is about one scale, as on Maple and Engine
 
-const STAMP = 'e8357c70';                                        // written by tests/stamp.mjs: the data files' version
+const STAMP = '75555b2f';                                        // written by tests/stamp.mjs: the data files' version
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv = $('view'), gl = cv.getContext('webgl2', { antialias: true, alpha: false, stencil: true, powerPreference: 'high-performance' });
