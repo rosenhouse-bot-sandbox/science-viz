@@ -1,4 +1,4 @@
-// Where the Sun and the Moon are, as sums of sines. The numbers were fitted (tests/sky/fit/) to NASA JPL's DE440 ephemeris
+// Where the Sun and the Moon are, as sums of sines. The numbers were fitted (tests/sky/bake/orbits_*.py) to NASA JPL's DE440 ephemeris
 // from 1990 to 2060, as seen from Earth's center, in the mean ecliptic and equinox of the date. astro.js adds them up.
 // Lengths of arc are in seconds of arc, distances in km.
 

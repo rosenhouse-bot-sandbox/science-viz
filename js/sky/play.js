@@ -1,11 +1,11 @@
 // What the two pages share: the clock, the zoom, the camera's aim, fingers on the picture, and drawing no more often than needed.
 // Time and zoom never move together: time waits while the zoom moves.
-import { stage } from './render.js?v=c070c1af';
-import { view, lens, ball, project, hidden, homeDir } from './camera.js?v=c070c1af';
-import { overlay, ballRim, glass, disc } from './overlay.js?v=c070c1af';
-import { at, frame, look, sunCovered, clamp, mix, smooth, norm, dot, cross, rot, add, mul, len, D, H, DAY, RE, T_MIN, T_MAX } from './astro.js?v=c070c1af';
-import { PLACES, ORDER } from './places.js?v=c070c1af';
-import { between, onNews } from './almanac.js?v=c070c1af';
+import { stage } from './render.js?v=6378c046';
+import { view, lens, ball, project, hidden, homeDir } from './camera.js?v=6378c046';
+import { overlay, ballRim, glass, disc } from './overlay.js?v=6378c046';
+import { at, frame, look, sunCovered, clamp, mix, smooth, norm, dot, cross, rot, add, mul, len, D, H, DAY, RE, T_MIN, T_MAX } from './astro.js?v=6378c046';
+import { PLACES, ORDER } from './places.js?v=6378c046';
+import { between, onNews } from './almanac.js?v=6378c046';
 const { min, max, abs, exp, log, hypot, round, acos, PI } = Math;
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEED = [30 * 24 * H, 15 * 24 * H, 1.5 * 24 * H, 1.5 * H, 20 * 6e4, 40 * 6e4];      // how much time goes by in a second, at each stop
@@ -33,7 +33,7 @@ export async function play({ canvas, lines, base, stamp, first, layout, sync, mo
   }
   const goal = (k) => { const e = eye[k], p = PLACES[S.ids[k]]; if (e.free) return e.goal; if (S.look !== 'free') S.aim = S.look; const body = S.aim; if (body !== 'sun' && body !== 'moon') return { ...HOME, az: p.face };
     const a = aimAt(k, body), was = e.goal; if (!was || was.body !== body || was.id !== S.ids[k]) return a.alt < -1.5 ? { ...HOME, az: was ? was.az : p.face, body: null } : { ...a, body, id: S.ids[k] }; if (a.alt < -1.5) return was;
-    const slack = was.fov * .22, dz = arc(was.az, a.az); return { ...a, az: abs(dz) > slack ? a.az - Math.sign(dz) * slack : was.az, pitch: abs(a.pitch - was.pitch) > 4 ? a.pitch - Math.sign(a.pitch - was.pitch) * 4 : was.pitch, fov: abs(a.fov - was.fov) > 5 ? a.fov - Math.sign(a.fov - was.fov) * 5 : was.fov, body, id: S.ids[k] }; };
+    const slack = was.fov * .22, dz = arc(was.az, a.az); return { ...a, az: abs(dz) > slack ? a.az - Math.sign(dz) * slack : was.az, pitch: abs(a.pitch - was.pitch) > 2 ? a.pitch - Math.sign(a.pitch - was.pitch) * 2 : was.pitch, fov: abs(a.fov - was.fov) > 3 ? a.fov - Math.sign(a.fov - was.fov) * 3 : was.fov, body, id: S.ids[k] }; };
   function turnEyes(dt) {      // the eyes swing to where they should look; true while they still move
     let more = false; eye.forEach((e, k) => { e.goal = goal(k); const f = dt === Infinity ? 1 : 1 - exp(-dt * 4.2), da = arc(e.az, e.goal.az); if (abs(da) + abs(e.goal.pitch - e.pitch) + abs(e.goal.fov - e.fov) > .02) more = true; e.az += da * f; e.pitch += (e.goal.pitch - e.pitch) * f; e.fov += (e.goal.fov - e.fov) * f; if (dt === Infinity || !more) { e.az = e.goal.az; e.pitch = e.goal.pitch; e.fov = e.goal.fov; } }); return more;
   }

@@ -1,8 +1,8 @@
 // One long zoom: from outside Neptune's path down to a person on a beach.
-import { open, $, put, make, ORDER } from './ui.js?v=c070c1af';
-import { PLACES } from './places.js?v=c070c1af';
-import { smooth } from './astro.js?v=c070c1af';
-import { caption, numbers, NOTES } from './words.js?v=c070c1af';
+import { open, $, put, make, ORDER } from './ui.js?v=6378c046';
+import { PLACES } from './places.js?v=6378c046';
+import { smooth } from './astro.js?v=6378c046';
+import { caption, numbers, NOTES } from './words.js?v=6378c046';
 const chips = {}, box = document.querySelector('.chips');
 const rect = () => { const r = $('panel').getBoundingClientRect(), W = innerWidth, H = innerHeight, side = r.width < W * .7 && r.height > H * .5; return { side, free: side ? { x: r.right, y: 0, w: W - r.right, h: H } : { x: 0, y: 0, w: W, h: Math.max(80, r.top + 14) } }; };
 let L = null, key = '';

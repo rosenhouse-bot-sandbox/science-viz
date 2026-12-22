@@ -1,4 +1,5 @@
 # real shapes of the land round each place: Copernicus GLO-30 heights and ESA WorldCover classes, resampled to squares centered on the spot
+import os; W=os.environ.get('SKY_WORK','work'); ROOT=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../..'))      # the working folder, and this repository
 import sys, math, numpy as np, rasterio, os
 from rasterio.windows import from_bounds
 from rasterio.enums import Resampling
@@ -25,4 +26,4 @@ def grid(name,half,N,src,order):
     return out
 if __name__=='__main__':
     for n in sys.argv[1:]:
-        np.savez_compressed(f'/tmp/w/geo/{n}.npz',near=grid(n,3000,600,dem,1),far=grid(n,30000,600,dem,1),cls=grid(n,3000,600,wc,0),clsfar=grid(n,30000,600,wc,0)); print(n,'ok')
+        np.savez_compressed(W+f'/geo/{n}.npz',near=grid(n,3000,600,dem,1),far=grid(n,30000,600,dem,1),cls=grid(n,3000,600,wc,0),clsfar=grid(n,30000,600,wc,0)); print(n,'ok')

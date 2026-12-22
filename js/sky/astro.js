@@ -3,7 +3,7 @@
 //
 // World frame: centered on Earth, meters; x toward the March equinox, z toward the north side of Earth's orbit (the mean
 // ecliptic and equinox of the date). Times are milliseconds UTC, as Date.now() gives them.
-import { MOON_LON, MOON_LAT, MOON_DIST, SUN_LON, SUN_LAT, SUN_DIST, PLANETS } from './series.js?v=c070c1af';
+import { MOON_LON, MOON_LAT, MOON_DIST, SUN_LON, SUN_LAT, SUN_DIST, PLANETS } from './series.js?v=6378c046';
 
 export const AU = 149597870700, D = Math.PI / 180, RE = 6371000, RM = 1737400, RS = 695700000, H = 36e5, DAY = 864e5, YEAR = 365.2422 * DAY;
 export const T_MIN = Date.UTC(2000, 0, 1), T_MAX = Date.UTC(2050, 0, 1);      // the pages keep to this range; the series are fitted ten years beyond it

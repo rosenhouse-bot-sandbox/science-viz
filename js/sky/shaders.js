@@ -87,9 +87,11 @@ uniform vec3 uSunT; uniform float uShade,uSunB,uMoonB,uCorona,uNightB,uEclB,uMoo
 float ball(vec3 C,float R,float cc,vec3 d,out float disc){   // nearest hit, or -1
   float L=length(C), b=dot(C,d); if(L>R*20.){ vec3 x=cross(C,d); disc=R*R-dot(x,x); } else disc=b*b-cc;
   if(disc<0.||b<0.) return -1.; float s=sqrt(disc); return (L>R*20.)?b-s:cc/(b+s); }
+vec3 sunDisc(vec3 d){      // the Sun's disc, less what the Moon covers. A sliver narrower than a pixel lights that share of it.
+  vec3 a=normalize(uS), m=normalize(uM); float R=asin(min(RS/length(uS),1.)), px=2.*uTan/uRes.y, w=atan(length(cross(a,d)),dot(a,d)); if(w>R+px) return vec3(0.);
+  float r=min(w/R,1.), k=sat((R-w)/px+.5)+sat((atan(length(cross(m,d)),dot(m,d))-asin(min(RM/length(uM),1.)))/px+.5)-1.; return uSunT*(.42+.58*sqrt(1.-r*r))*uSunB*max(k,0.); }
 vec3 sunLook(vec3 d){
-  vec3 a=normalize(uS); float L=length(uS), r=atan(length(cross(a,d)),dot(a,d))/asin(min(RS/L,1.)); vec3 c=vec3(0.);
-  if(r<1.){ float mu=sqrt(1.-r*r); c=uSunT*(.42+.58*mu)*uSunB; }
+  vec3 a=normalize(uS); float L=length(uS), r=atan(length(cross(a,d)),dot(a,d))/asin(min(RS/L,1.)); vec3 c=sunDisc(d);
   if(uCorona>0.&&r<9.){ vec3 e1=normalize(cross(a,vec3(0.,0.,1.))),e2=cross(e1,a); float th=atan(dot(d,e2),dot(d,e1)), rr=max(r,1.);
     float st=.55+.9*pow(fbm(vec2(th*2.2+cos(th)*2.,rr*.35)),1.5)+.35*pow(abs(cos(th+.35)),6.), fil=.8+.4*noise(vec2(th*38.,rr*1.3))*noise(vec2(th*13.+4.,rr*.7));
     c+=uCorona*vec3(.93,.96,1.)*(1.25*exp(-(rr-1.)*4.5)+.34*st*fil*pow(rr,-2.6)); c+=uCorona*vec3(1.,.25,.22)*.9*exp(-(rr-1.)*70.)*smoothstep(.45,.75,noise(vec2(th*7.,3.))); }
@@ -125,7 +127,7 @@ vec3 earthLook(vec3 p,vec3 d,float t){
 void main(){
   vec2 q=((gl_FragCoord.xy-uJit)/uRes*2.-1.-uShift)*vec2(uRes.x/uRes.y,1.)*uTan; vec3 d=normalize(uCam*vec3(q,-1.)), col=vec3(0.); float a=1.,dE,dM;
   float tM=ball(uM,RM,dot(uM,uM)-RM*RM,d,dM), tE=ball(uE,RE,uCE,d,dE), t=1e30; if(uNoEarth>.5) tE=-1.;
-  bool moon=tM>0.&&(tE<0.||tM<tE); if(moon){ col=moonLook(d*tM,d); t=tM; a=0.; } else if(tE>0.){ col=earthLook(d*tE,d,tE); t=tE; a=0.; } else col=sunLook(d);
+  bool moon=tM>0.&&(tE<0.||tM<tE); if(moon){ col=moonLook(d*tM,d)+sunDisc(d); t=tM; a=0.; } else if(tE>0.){ col=earthLook(d*tE,d,tE); t=tE; a=0.; } else col=sunLook(d);
   vec3 near=vec3(0.),far=vec3(0.); float an=a,af=a;
   if(uMarch<1.&&uNoEarth<.5){ vec3 l=d*uL;                                   // low down: the sky's small picture, and the haze
     if(tE>0.&&!moon) near=haze(col*uExpo,tE,0.); else { vec3 T=airTo(max(uEye.z,0.),max(l.z,.001)); near=sky(l)+(moon?col*mix(vec3(1.),pow(T,vec3(.6)),.9):col*T*uExpo); an=moon?-.001:a*T.g; } }
@@ -191,7 +193,7 @@ void main(){
   else if(k==13){ vec2 q=vec2(u*.45+floor(vP.z*.9)*.5,vP.z*.9), f=abs(fract(q)-.5); float j=smoothstep(.5,.47,max(f.x,f.y)); a*=(.80+.28*hash(floor(q)+5.))*mix(1.,.7+.3*j,exp(-px*3.)); float st=fbm(vec2(u*.6,vP.z*.25)); a*=.74+.45*st; a=mix(a,a*vec3(.45,.47,.38),1.-smoothstep(uTideHi+.6,uTideHi+1.7,vP.z+st)); }
   else if(k==10){ float g=fbm(vP.xy*2.1+vP.z*1.7), g2=noise(vP.xy*14.+vP.z*9.); a*=.62+.65*g+.25*(g2-.5)*exp(-px*20.); if(uKind>1.5&&uKind<4.){ float w=1.-smoothstep(uTideHi-.9,uTideHi-.1,vP.z+.5*g); vec3 weed=mix(vec3(.030,.034,.010),vec3(.115,.095,.026),noise(vP.xy*6.+vP.z*4.)); a=mix(a,weed,w*smoothstep(.25,.7,n.z)*.95); } a*=1.-.42*wetz; gl=wetz*.10; }
   else if(k==12) a*=.78+.4*noise(vec2(atan(vN.y,vN.x)*2.,vP.z*4.));
-  float sh=uMan>.5?1.:shadow(vP,n); vec3 c;
+  float sh=uMan>.5?shadow(vP+uKeyL*2.2,uKeyL):shadow(vP,n); vec3 c;
   if(leaf>.5){ float w=dot(n,uKeyL); c=a*(irr(n)+uKeyC*(max(w,0.)*.85+max(-w,0.)*.30*vec3(1.1,1.2,.5)+.10)*sh); } else c=lit(n,a,sh);
   if(uMan>.5){ float rim=pow(1.-max(dot(n,v),0.),3.); c*=.55+.45*sat(vP.z*0.+1.); c+=rim*min(sky(reflect(-v,n)),uAmb*5.)*.10; }
   if(gl>0.){ vec3 r=reflect(-v,n); float F=.04+.96*pow(1.-max(dot(n,v),0.),5.); c+=gl*F*min(sky(vec3(r.xy,abs(r.z))),uAmb*6.)*1.6+gl*uKeyC*min(glint(v,n,uKeyL,.012),14.)*sh; }

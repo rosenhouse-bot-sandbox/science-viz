@@ -3,6 +3,7 @@
 # In each file: heights on three nested grids centered on the person (1, 8 and 100 m apart), the line of the shore,
 # and a list of buildings and trees. The shore line, the ground's height and which cells are built or wooded are real
 # (Copernicus GLO-30, ESA WorldCover); the strip of sand and each single house and tree are made up.
+import os; W=os.environ.get('SKY_WORK','work'); ROOT=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../..'))      # the working folder, and this repository
 import sys, json, math, zlib, re, numpy as np
 from scipy import ndimage as nd
 from skimage import measure
@@ -89,5 +90,5 @@ def bake(k):
     for h, u in ((h0, .02), (h1, .1), (h2, .5)): q = np.round(h/u).astype(np.int32); dl = np.diff(q, axis=1, prepend=0); dl[1:, 0] = np.diff(q[:, 0]); dl = dl.astype(np.int16).astype('<i2'); by = dl.tobytes(); raw += by[0::2] + by[1::2]
     raw += B.astype('<i2').tobytes() + T.astype('<i2').tobytes(); j = json.dumps(head, separators=(',', ':')).encode(); j += b' '*(-len(j) % 4); data = zlib.compress(len(j).to_bytes(4, 'little') + j + raw, 9); open(f'{out}/{k}.bin', 'wb').write(data)
     print(k, len(data)//1024, 'KB', {q: head[q] for q in ('sea', 'shore', 'houses', 'trees', 'top', 'wallTop')}, 'wall pts', len(head['wall']), 'h at person', round(float(h0[256, 256]), 2), 'peaks', round(float(h1.max())), round(float(h2.max())), flush=True)
-    np.savez_compressed(f'/tmp/w/geo/baked-{k}.npz', h0=h0, h1=h1, h2=h2, d0=d0, d1=d1, B=B, T=T)
+    np.savez_compressed(W+f'/geo/baked-{k}.npz', h0=h0, h1=h1, h2=h2, d0=d0, d1=d1, B=B, T=T)
 for k in (sys.argv[3:] or P0): bake(k)

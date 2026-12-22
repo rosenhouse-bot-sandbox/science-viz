@@ -1,6 +1,6 @@
 // How bright it is at a place and moment, worked out without the graphics card: the light the air sends down (the same air as in
 // shaders.js), and from that how wide the eye opens. Colors are red, green, blue with a white wall facing the Sun above the air as 1.
-import { RE, RM, RS, D, at, look, phase, earthShadow, sunCovered, left, sub, dot, len, norm, mul, add, clamp, mix, smooth, frame } from './astro.js?v=c070c1af';
+import { RE, RM, RS, D, at, look, phase, earthShadow, sunCovered, left, sub, dot, len, norm, mul, add, clamp, mix, smooth, frame } from './astro.js?v=6378c046';
 const { exp, sqrt, max, min, abs, PI, asin, acos, cos, sin, log, log10 } = Math;
 const BR = [5.8e-6, 13.56e-6, 33.1e-6], BO = [.65e-6, 1.881e-6, .085e-6], BM = 2.2e-6, HR = 8000, HM = 1200, ATM = 90000;
 const chap = (X, h, c) => { const q = sqrt(X + h); if (c >= 0) return q / (q * c + 1) * exp(-h); const x0 = sqrt(1 - c * c) * (X + h); return min(2 * sqrt(x0) * exp(min(X - x0, 60)) - q / (1 - q * c) * exp(-h), 1e6); };
@@ -41,6 +41,8 @@ export function ground(p, t, dir, eyeH = 3) {
   const sd = loc(l.sun.dir), md = loc(l.moon.dir), sT = airTo(eyeH, sd[2]).map((x) => x * (1 - l.covered)), mT = airTo(eyeH, md[2]).map((x) => x * l.moonE), sunKey = sT[1] * max(sd[2], .02) >= mT[1] * max(md[2], .02);
   for (let i = 0; i < 40; i++) { const z = -(i + .5) / 40, r = sqrt(1 - z * z), a = i * 2.399963, up = [0, 1, 2].map((k) => (E[k] / PI + (sunKey ? sT : mT)[k] * max((sunKey ? sd : md)[2], 0)) * [.17, .155, .13][k]); put(up, r * cos(a), r * sin(a), z, 2 * PI / 40); }      // light the ground throws back up
   // The eye settles on the light it finds, but not all the way: dusk still looks dimmer than noon. A sky far brighter than the ground makes it close.
+  // Dusk on the ground is blue. One scattering alone leaves it red, so its color is turned to what is measured under a sky with the Sun well down.
+  const blue = sunKey ? smooth(-2.5, -7, asin(sd[2]) / D) * .9 : 0; if (blue) for (const v of [...c, E]) { const g = .3 * v[0] + .6 * v[1] + .1 * v[2]; [.70, .98, 1.75].forEach((x, k) => { v[k] += (g * x - v[k]) * blue; }); }
   const sh1 = c.map((v, i) => v.map((x) => x * A[i] * K[i])), zs = sd[2], zm = md[2], direct = PI * (sT[1] * max(zs, 0) + mT[1] * max(zm, 0)), side = PI * (sh1[0][1] + sh1[1][1] - sh1[6][1] - sh1[8][1]), tot = max(E[1] + direct, side * .7) + STARS;
   const deep = l.covered > .9999, key = .74 * (l.lux / 6e4) ** .125 * (deep ? .42 * dusk(l.lux, 1, .8) : dusk(l.lux, 1, 1.7)), glare = bright.sort((a, b) => b - a).slice(0, 9).reduce((a, b) => a + b) / 9, expo = min(PI * key / tot, .80 / (glare + STARS / PI)), night = dusk(l.lux, 0, 1) * (l.covered > .5 ? 0 : 1), fl = l.lux < 3 ? mix(.018, .058, clamp((-.7 - log10(l.lux)) / 1.8, 0, 1)) : .006;      // starlight and airglow, which are all there is on a night with no Moon
   const far = world(sin(dir) * .9999, cos(dir) * .9999, .012), hz = air(P, norm(far), 60000, S, M, l.moonE, 10), haze = hz.L.map((x, k) => x / max(1 - hz.T[k], .02) * expo), k1 = 1 - .72 * night;

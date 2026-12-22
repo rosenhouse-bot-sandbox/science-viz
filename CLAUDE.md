@@ -13,7 +13,7 @@ experience is and where its code lives.
 - Run it with `python3 -m http.server 8000` from the repository root. ES modules do not load from
   `file://`.
 - Each experience is self-contained: `rainbows/` (Rainbows), `vesicle/`, `optics/` (Optics workshop),
-  `dag/` (Graph layout), `maple/` (Japanese maple), `engine/` (Engine), `shoulder/` (Shoulder), `saccade/` (Overshoot saccades) and `gears/` (Gear fidget) have their own page, stylesheet (`css/`) and modules (`js/`). Do not change one while working on
+  `dag/` (Graph layout), `maple/` (Japanese maple), `engine/` (Engine), `shoulder/` (Shoulder), `saccade/` (Overshoot saccades), `gears/` (Gear fidget) and `sky/` (Sun, Earth and Moon, two pages) have their own page, stylesheet (`css/`) and modules (`js/`). Do not change one while working on
   another.
   The one thing they share is controller support, `js/gamepad/gamepad.js` and `css/gamepad.css`: each
   page gives it a short mapping onto its own camera, zoom and scale functions.
@@ -34,7 +34,7 @@ experience is and where its code lives.
 - The browser tests share `tests/lib/serve.mjs` (the web server, Playwright and the software-WebGL flags) and
   `tests/lib/pages.mjs` (every page of the site by name). A new page goes in `PAGES` in `pages.mjs`; then the
   iPad, touch, gamepad and Home Screen tests stop and say so until each has an entry for it.
-- Maple, Engine, Shoulder, Overshoot saccades and Gear fidget are version-stamped: every address that loads a
+- Maple, Engine, Shoulder, Overshoot saccades, Gear fidget and Sun, Earth and Moon are version-stamped: every address that loads a
   file of one of these pages ends in `?v=...`, so that a browser never pairs a new file with an old cached copy
   of another. After changing a file one of these pages loads (the page's `js/` folder, stylesheet or `data/`, or a
   shared module the page imports, such as `js/gl/gl.js` or `js/touch/slider.js`), run `node tests/stamp.mjs`.
@@ -219,14 +219,23 @@ Before pushing:
   `node tests/gears/collide.mjs` (about 5 minutes; nothing in the shop may run into anything), then
   `node tests/gears/makepage.mjs` (`--quick` for the desktop only). After changing any file under `js/gears/` or
   `css/gears.css`, run `node tests/stamp.mjs gears`.
+- For Sun, Earth and Moon, run `node tests/sky/model.mjs` (no browser, a few seconds) after changing the orbits, the tides, a beach or the
+  text: it fails if the Sun or Moon is off JPL's places, an eclipse from 2020 to 2049 is missing or of the wrong type against NASA's lists, the sea
+  is off NOAA's predictions or outside the range the beach is built for, a person stands in water or a house, or a caption does not fit the
+  model. Then `node tests/sky/page.mjs` (`--quick` for the desktop only; run it in parts, such as `one desktop zoom` and `two phone press`, to
+  finish sooner): it presses every control on both pages, sweeps the zoom and the time in small steps, and fails on a jump, a control that
+  moved, time and zoom moving together, or a console error. The two pages share everything but `js/sky/main.js` and `js/sky/beaches.js`, so check
+  both after a change to anything else. Sentences and numbers on screen come from `js/sky/words.js` and the model. What is made up is said
+  under the picture. The data in `sky/data/` was made by `tests/sky/bake/`. After changing any file under `js/sky/`, `css/sky.css` or `sky/data/`,
+  run `node tests/stamp.mjs sky`.
 - After changing `js/gamepad/`, `css/gamepad.css`, a page's `gamepad({ ... })` mapping, or which
   controls a page has, run `node tests/gamepad/run.mjs` (or with page names: `home`, `rainbows`,
-  `vesicle`, `optics`, `graph`, `maple`, `engine`, `shoulder`, `saccade`, `gears`, `gearsmake`, `deck`). It drives each page with a simulated Xbox
+  `vesicle`, `optics`, `graph`, `maple`, `engine`, `shoulder`, `saccade`, `gears`, `gearsmake`, `sky`, `skybeaches`, `deck`). It drives each page with a simulated Xbox
   controller at 1280 × 800 and fails if the ring cannot reach a control, a stick, trigger or bumper
   does nothing, or the picture of the pad does not list exactly what the page maps. A new page
   needs a mapping, and an entry in `PAGES` there.
 - After changing how a page zooms, or what a finger on its picture does, run `node tests/pinch/run.mjs`
-  (or with page names: `maple`, `engine`, `vesicle`, `rainbows`, `shoulder`, `saccade`). It puts two simulated fingers on the
+  (or with page names: `maple`, `engine`, `vesicle`, `rainbows`, `shoulder`, `saccade`, `sky`, `skybeaches`). It puts two simulated fingers on the
   picture at a phone size and fails if spreading them does not zoom in, the slider does not move with
   them, the browser zooms the whole page, or the zoom and the time move in the same frame. A pinch
   must go through the same state as the page's Zoom slider. It cannot stand in for a real phone.
@@ -236,7 +245,7 @@ Before pushing:
   worker does not keep, loads anything from another host but the web fonts, or does not work
   offline. A new page needs an entry in `PAGES` there.
 - After changing `css/slider.css`, `js/touch/slider.js`, or a page's sliders, run `node tests/touch/run.mjs` (or
-  with page names: `home`, `rainbows`, `vesicle`, `optics`, `graph`, `maple`, `engine`, `shoulder`, `saccade`, `gears`, `gearsmake`;
+  with page names: `home`, `rainbows`, `vesicle`, `optics`, `graph`, `maple`, `engine`, `shoulder`, `saccade`, `gears`, `gearsmake`, `sky`, `skybeaches`;
   `--quick` for one slider a page). It works every slider with a finger at an iPad size, with and without reduced
   motion, and fails if a tap away from the knob does not take hold, jumps, turns back or ends away from the finger,
   a finger on the knob moves it, a drag does not follow or scrolls the panel, letting go does not send one `change`,
@@ -244,7 +253,7 @@ Before pushing:
   long press can select text, or a `:hover` rule is outside `@media (hover:hover)`. Its touches are Chromium's, not iPad Safari's: look at a real iPad too.
 - After changing a page's layout, its panel or its controls, run `node tests/ipad/run.mjs` (or with page
   names: `home`, `rainbows`, `vesicle`, `optics`, `graph`, `maple`, `engine`, `shoulder`, `saccade`, `gears`,
-  `gearsmake`; `--quick` for the iPad Air only; `--shots` writes pictures to `tests/ipad/out/`). It opens the
+  `gearsmake`, `sky`, `skybeaches`; `--quick` for the iPad Air only; `--shots` writes pictures to `tests/ipad/out/`). It opens the
   page with touch at eight iPad sizes, upright, sideways and in split view, and turns it without a reload. It
   fails if the page is wider than the screen, a control is off the screen or under something, a control is
   smaller than a finger, text is cut off, the page stops zooming, or the console shows an error. It cannot

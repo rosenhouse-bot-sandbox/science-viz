@@ -1,9 +1,9 @@
 // What the pages say. Every number here is worked out by the model at the moment shown; nothing is typed in but the sentences.
-import { at, look, phase, sunCovered, moonCovered, earthShadow, shadowMiss, dot, norm, D, H, RE } from './astro.js?v=c070c1af';
-import { PLACES } from './places.js?v=c070c1af';
-import { seaLevel } from './tides.js?v=c070c1af';
-import { dayLength, say } from './tape.js?v=c070c1af';
-import { between } from './almanac.js?v=c070c1af';
+import { at, look, phase, sunCovered, moonCovered, earthShadow, shadowMiss, dot, norm, D, H, RE } from './astro.js?v=6378c046';
+import { PLACES } from './places.js?v=6378c046';
+import { seaLevel } from './tides.js?v=6378c046';
+import { dayLength, say } from './tape.js?v=6378c046';
+import { between } from './almanac.js?v=6378c046';
 const { abs, round, floor, max, min } = Math;
 export const FULL = ['Solar system', 'Earth’s year', 'Earth and Moon', 'Earth', 'Coast', 'Beach'];
 export const day = (t, p) => say(t, p.tz, { month: 'short', day: 'numeric', year: 'numeric' }), clock = (t, p) => say(t, p.tz, { hour: 'numeric', minute: '2-digit' });
@@ -12,7 +12,7 @@ const long = (hours) => { const m = round(hours * 60); return `${floor(m / 60)} 
 const wait = (ms) => { const s = max(0, round(ms / 1000)); return s < 60 ? `${s} s` : s < 3600 ? `${floor(s / 60)} min ${s % 60} s` : `${floor(s / 3600)} h ${round(s % 3600 / 60)} min`; };
 const ABOVE = {
   cadiz: 'An old walled port at the end of a long, thin strip of land.', coruna: 'The Tower of Hercules is a Roman lighthouse, and it still works.', sydney: 'The harbor is a river valley that the sea filled.',
-  eastport: 'The sea here goes up and down about 5.6 m, twice a day.', galveston: 'A long, low island of sand off the coast of Texas.', tahiti: 'Point Venus is on a volcanic island. That is why its sand is black.',
+  eastport: 'The sea rises and falls much farther here than at the other beaches.', galveston: 'A long, low island of sand off the coast of Texas.', tahiti: 'Point Venus is on a volcanic island. That is why its sand is black.',
 };
 export const kindOf = (e) => e.body + e.kind;
 export const eventText = (e) => (e.body === 'sun' ? (e.kind === 'total' ? 'Sun all covered' : e.kind === 'ring' ? 'Ring of Sun' : `Sun ${pct(e.cov)} covered`) : e.kind === 'total' ? 'Red Moon' : `Moon ${pct(e.cov)} in shadow`);
@@ -36,7 +36,7 @@ export function caption(z, id, t) {
     return [shape(t), 'The Sun always lights half of the Moon. From Earth we see only part of that half.'];
   }
   if (stop === 3) {
-    if (shadowMiss(t) < RE + 34e5 && dot(at(t).moon, at(t).sun) > 0) return ['There is the Moon’s shadow', 'People inside it see the Moon cover some of the Sun. In the dark middle, it covers the most.'];
+    if (shadowMiss(t) < RE + 34e5 && dot(at(t).moon, at(t).sun) > 0) return ['The Moon’s shadow is on Earth', 'People inside it see the Moon cover some of the Sun. In the dark middle, it covers the most.'];
     const h = look(p, t, 'sun').alt; return [h > 6 ? `Day in ${p.short}` : h < -6 ? `Night in ${p.short}` : look(p, t + 6e5, 'sun').alt > h ? `Sunrise in ${p.short}` : `Sunset in ${p.short}`, `Earth turns once a day. That carries ${p.short} from light to dark and back.`];
   }
   const e = eventNow(id, t), c = e && e.body === 'sun' ? sunCovered(p, t) : 0, m = e && e.body === 'moon' ? moonCovered(t) : 0;
@@ -54,5 +54,5 @@ export function numbers(z, id, t) {      // three numbers under the caption: nam
   return [[up ? 'Tide, rising' : 'Tide, falling', meters(seaLevel(p.gauge, t))], c > .005 && s.alt > -1 ? ['Sun covered', pct(c)] : k > .005 && m.alt > -1 ? ['Moon in shadow', pct(k)] : ['Moon lit', round(phase(t).lit * 100) + '%'], ['Daylight', long(dayLength(id, t)).replace(' min', '').replace(' h ', ':').replace(/:(\d)$/, ':0$1') + ' h']];
 }
 export const NOTES = [
-  'Paths and sizes are true. The planets are dots, and Earth is under its ring.', 'Gold is where the days are long at this beach, and blue is where they are short. The round picture shows Earth bigger than life.', 'Sizes and distances are true. The rings show where Earth and the Moon are.', 'Stars and city lights are drawn brighter than they look.',
-  'The coast, hills and landmarks are where they really are. Single houses and trees are made up.', 'The land, landmarks, light and tide are worked out from measurements. The sand, single houses, trees, boats and posts are made up. The rings on the posts are 1 m apart.'];
+  'The paths are drawn to scale. The planets are drawn as dots, because at this scale they are too small to see.', 'Gold is where the days are long at this beach, and blue is where they are short. The round picture of Earth is magnified.', 'Sizes and distances are drawn to scale. The rings show where Earth and the Moon are. Round pictures are magnified, without the glow of the sky.', 'Stars and city lights are drawn brighter than they look. Round pictures are magnified, without the glow of the sky.',
+  'The coast, hills and landmarks are where they really are. Single houses and trees are made up.', 'The land, landmarks, light and tide are worked out from measurements. The sand, single houses, trees, boats and posts are made up. The rings on the posts are 1 m apart. Nights are drawn brighter than they look, and round pictures are magnified, without the glow of the sky.'];

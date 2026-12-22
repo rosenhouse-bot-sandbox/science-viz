@@ -1,13 +1,13 @@
 // One camera path from outside Neptune's orbit down to a person on a beach. Between two stops the distance shrinks by an even
 // factor, and the camera closes in on the spot where the next stop's subject already is, so nothing is swapped on the way.
-import { at, frame, look, RE, RS, AU, D, add, sub, mul, dot, len, norm, cross, rot, clamp, mix, smooth, planet } from './astro.js?v=c070c1af';
-import { PLACES } from './places.js?v=c070c1af';
-import { seaLevel } from './tides.js?v=c070c1af';
-import { ground } from './light.js?v=c070c1af';
+import { at, frame, look, RE, RS, AU, D, add, sub, mul, dot, len, norm, cross, rot, clamp, mix, smooth, planet } from './astro.js?v=6378c046';
+import { PLACES } from './places.js?v=6378c046';
+import { seaLevel } from './tides.js?v=6378c046';
+import { ground } from './light.js?v=6378c046';
 const { cos, sin, tan, atan, exp, log, max, min, PI, abs, hypot } = Math;
 export const STOPS = ['Sun', 'Year', 'Moon', 'Earth', 'Coast', 'Beach'], SUN = 0, YEARS = 1, MOON = 2, EARTH = 3, COAST = 4, BEACH = 5;
 //             how far off, and how much must fit: half its width and half its height, m
-const SPEC = [{ d: 8.6e12, w: 4.5e12, h: 2.7e12 }, { d: 5.1e11, w: 1.70e11, h: 1.22e11 }, { d: 1.24e9, w: 4.35e8, h: 2.3e8 }, { d: 26e6, w: 8e6, h: 7.7e6 }, { d: 5.7e5, w: 2.6e5, h: 2.1e5 }, { d: 14 }];
+const SPEC = [{ d: 8.6e12, w: 4.5e12, h: 2.7e12 }, { d: 5.1e11, w: 1.70e11, h: 1.22e11 }, { d: 1.24e9, w: 4.65e8, h: 2.4e8 }, { d: 26e6, w: 8e6, h: 7.7e6 }, { d: 5.7e5, w: 2.6e5, h: 2.1e5 }, { d: 14 }];
 const az = (a, e) => [cos(e) * cos(a), cos(e) * sin(a), sin(e)], NORTH = [0, 0, 1];
 const slerp = (a, b, k) => { const w = Math.acos(clamp(dot(a, b), -1, 1)); if (w < 1e-5) return b; if (w > 3.1) return norm(add(mul(a, 1 - k), add(mul(b, k), mul(cross(NORTH, a), .5 * sin(PI * k))))); return norm(add(mul(a, sin((1 - k) * w) / sin(w)), mul(b, sin(k * w) / sin(w)))); };
 export const homeDir = (p, t) => { const f = frame(p, t), s = norm(at(t).sun); return norm(add(f.u, mul(s, .35))); };      // over the place, leaning to the sunny side
@@ -46,14 +46,14 @@ export function view(s, box, beach) {
   let wet = -9; if (g) for (let k = 0; k <= 4; k++) wet = max(wet, seaLevel(p.gauge, s.t - k * 12e5)); wet += .06 + .45 * sw;
   const skyStars = g ? 1.5 * (1 - smooth(.8, 12, g.lux)) : 1.7, st = g ? mix(skyStars, 1.7, smooth(3e4, 9e4, alt)) : 1.7;
   return { x: box.x, y: box.y, w: box.w, h: box.h, t: s.t, beach: s.z > 3 ? beach : null, cam, fov: 2 * atan(tn) / D, shift: [(F.x + F.w / 2) / box.w * 2 - 1, 1 - (F.y + F.h / 2) / box.h * 2], dist, light: g, expo, gnd, gw, march: g ? smooth(log(2500), log(6000), la) : 1, tide, wet, time: s.time, look: [sin(heading), cos(heading)], turn: -heading, id4: ident,
-    bloom: mix(.04, .5, smooth(2, 2.8, s.z)), sunB: 60, moonB: 1, corona: g ? smooth(.975, 1, g.covered) ** 2 * gw / expo : 0, nightB: mix(1, .3, smooth(3, 4, s.z)) / max(1, expo / 3.4), shade: mix(.004, .05, smooth(3, 4, s.z)), eclB: mix(.4, 1.1, gnd), moonG: 1 / (1 / (expo * .4) + 1 / 1.9), stars: st, blue: g ? g.night * .86 * gw : 0, alt, stand };
+    bloom: mix(.04, .5, smooth(2, 2.8, s.z)), sunB: 60, moonB: 1, corona: g ? smooth(.998, 1, g.covered) ** 2 * gw / expo : 0, nightB: mix(1, .3, smooth(3, 4, s.z)) / max(1, expo / 3.4), shade: mix(.004, .05, smooth(3, 4, s.z)), eclB: mix(.4, 1.1, gnd), moonG: 1 / (1 / (expo * .4) + 1 / 1.9), stars: st, blue: g ? g.night * .86 * gw : 0, alt, stand };
 }
 function turn(d, [yaw, pitch], up) { if (!yaw && !pitch) return d; const e = Math.asin(clamp(dot(d, up), -1, 1)), k = clamp(pitch, -1.45 - e, 1.45 - e); return rot(rot(d, up, yaw), cross(up, rot(d, up, yaw)), -k); }
 
 // A round magnifier on the Sun or the Moon as seen from the beach.
 export function lens(id, t, body, box) {
-  const p = PLACES[id], l = look(p, t, body), f = frame(p, t), g = lightFor(id, t, 0), pos = mul(f.u, RE + 2), back = mul(l.dir, -1), right = norm(cross(f.u, back)), tot = g.covered > .9999, sun = body === 'sun';
-  return { ...box, round: true, lens: true, t, beach: { p, pics: false }, cam: { pos, back, right, up: cross(back, right) }, fov: sun ? mix(1.15, 2.1, smooth(.992, 1, g.covered)) : 1.0, shift: [0, 0], expo: 1, gnd: 1, march: 1, light: null, sunB: tot ? 0 : 1.15, sunT: [1, .60, .20], corona: smooth(.985, 1, g.covered) ** 2 * 1.1, moonB: sun ? 0 : 1.35, eclB: .85 / 2.2, nightB: 0, shade: 0, moonG: 1 / 1.5, stars: 0, bloom: .35, time: 0, tide: 0, wet: 0, dist: 1, id4: ident };
+  const p = PLACES[id], l = look(p, t, body), f = frame(p, t), g = lightFor(id, t, 0), pos = mul(f.u, RE + 2), back = mul(l.dir, -1), right = norm(cross(f.u, back)), sun = body === 'sun';
+  return { ...box, round: true, lens: true, t, beach: { p, pics: false }, cam: { pos, back, right, up: cross(back, right) }, fov: sun ? 1.5 : 1, shift: [0, 0], expo: 1, gnd: 1, march: 1, light: null, sunB: 1.15 * (1 + 7 * smooth(.985, .9985, g.covered) + 900 * smooth(.9983, .9998, g.covered) ** 2), sunT: [1, .60, .20], corona: smooth(.998, 1, g.covered) ** 2 * 1.1, moonB: sun ? 0 : 1.35, eclB: .85 / 2.2, nightB: sun ? 0 : 1.3, shade: 0, moonG: 1 / 1.5, stars: 0, bloom: .35, time: 0, tide: 0, wet: 0, dist: 1, id4: ident };
 }
 // Earth alone in a round picture, seen from direction `dir` with `up` upward: bigger than life, but turned and lit as it is.
 export function ball(t, dir, up, box) {

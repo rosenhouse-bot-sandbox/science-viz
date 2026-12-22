@@ -1,12 +1,12 @@
 // Draws views of one world into one canvas. Each view has a camera, a moment and maybe a beach; two beaches side by side are
 // two views. Everything is drawn in real light levels first, then a glow and the curve from light to screen are laid over it.
-import { program } from '../gl/gl.js?v=c070c1af';
-import * as SH from './shaders.js?v=c070c1af';
-import { at, frame, site, RE, D, YEAR, sub, add, mul, dot, len, norm, cross, clamp, mix, smooth } from './astro.js?v=c070c1af';
-import { PLACES } from './places.js?v=c070c1af';
-import { unpack, rings } from './land.js?v=c070c1af';
-import { build, trees, posts, local } from './landmarks.js?v=c070c1af';
-import { hex } from './shapes.js?v=c070c1af';
+import { program } from '../gl/gl.js?v=6378c046';
+import * as SH from './shaders.js?v=6378c046';
+import { at, frame, site, RE, D, YEAR, sub, add, mul, dot, len, norm, cross, clamp, mix, smooth } from './astro.js?v=6378c046';
+import { PLACES } from './places.js?v=6378c046';
+import { unpack, rings } from './land.js?v=6378c046';
+import { build, trees, posts, local } from './landmarks.js?v=6378c046';
+import { hex } from './shapes.js?v=6378c046';
 const { max, min, sin, cos, tan, log2, exp, log, PI, acos, round, floor } = Math;
 
 const UNITS = { tDay: 0, tNight: 1, tMoon: 2, tMoonN: 3, tSky: 4, tN0: 5, tN1: 6, tN2: 7, tN3: 8, tN4: 9, tSh0: 10, tSh1: 11, tH0: 12, tH1: 13, tMir: 14, tA: 0, tB: 1, tC: 2 };
