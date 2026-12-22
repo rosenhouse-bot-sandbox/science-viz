@@ -11,6 +11,12 @@
 //    color each marked drop is drawn in; the caption does not say there is no bow while the outer bow is up;
 //  - Molecules: the light keeps the polarization set at Surface, and the electrons swing as far as the
 //    field in the water drives them;
+//  - Orbit: you stand on the same land at every height of the Sun, with the Sun that high there; the map is there;
+//  - Rain: the figure stands on the ground with its eyes where the sight lines end, and the line to the middle of the bow
+//    goes through its head, so its head's shadow is in the ring; a near drop in the bow is drawn several times brighter
+//    than one inside it, which the screen can still show;
+//  - Drop: the Sun's image on the drop is a point; the bow slider reaches out to a drop far from the bow;
+//  - the panel's words are in American English;
 //  - the colour drawn while a wavelength slider moves: it arrives within the smooth test's 24 held frames
 //    after its paused drag, changes steadily, without the bursts an ease in nanometres gave, and no frame of it
 //    is undone by the next where it turns back.
@@ -21,6 +27,10 @@ import * as surface from '../../js/rainbows/stages/surface.js';
 import * as drop from '../../js/rainbows/stages/drop.js';
 import * as rain from '../../js/rainbows/stages/rain.js';
 import * as atoms from '../../js/rainbows/stages/atoms.js';
+import * as orbit from '../../js/rainbows/stages/orbit.js';
+import { FIGURE, bowTab } from '../../js/rainbows/stages/common.js';
+import { EYE, sunDir } from '../../js/rainbows/stages/sky.js';
+import { readFileSync } from 'node:fs';
 
 let fails = 0;
 const fail = what => { fails++; console.log('FAIL ' + what); };
@@ -168,6 +178,64 @@ if (need(atoms.setup, 'atoms setup') && need(atoms.swingPerField, 'atoms swingPe
   const sw = tilt => { const S = { lambda: 550, tilt, pol: 's' }, c = atoms.setup(S); return atoms.swingPerField(S) * c.t; };
   const ratio = sw(75) / sw(0), t75 = atoms.setup({ lambda: 550, tilt: 75, pol: 's' }).t / atoms.setup({ lambda: 550, tilt: 0, pol: 's' }).t;
   if (Math.abs(ratio - t75) > 1e-9) fail(`Molecules: the electrons swing ${ratio.toFixed(3)} as far at 75° as at 0°, while the field there is ${t75.toFixed(3)} as strong`);
+}
+
+// ---- Orbit: the land under you
+if (need(orbit.mapAt, 'orbit mapAt') && need(orbit.place, 'orbit place')) {
+  for (let sun = 0; sun <= 50; sun += 0.5) {
+    const p = orbit.place({ sun }), at = orbit.mapAt(p, { sun });
+    if (Math.abs(at.lat - orbit.HOME.lat) > 1e-6 || Math.abs(at.lon - orbit.HOME.lon) > 1e-6) { fail(`Orbit, Sun ${sun}° up: you stand at ${at.lat.toFixed(1)}° N ${at.lon.toFixed(1)}° E, not at ${orbit.HOME.lat.toFixed(1)}° N ${orbit.HOME.lon}° E`); break; }
+    if (Math.abs(Math.asin(-p[0]) / DEG - sun) > 1e-6) { fail(`Orbit: the Sun is ${(Math.asin(-p[0]) / DEG).toFixed(1)}° up where you stand, not ${sun}°`); break; }
+  }
+  // the poles are the ends of the axis it turns about, and west is toward the afternoon's Sun
+  if (Math.abs(orbit.mapAt([0, 1, 0], { sun: 14 }).lat - 90) > 1e-6) fail('Orbit: the north pole of the map is not on the axis');
+  const noon = orbit.mapAt([-1, 0, 0], { sun: 14 }).lon;
+  if (!(noon < orbit.HOME.lon && noon > orbit.HOME.lon - 90)) fail(`Orbit: the Sun is over ${noon.toFixed(0)}° E, which is not west of you in the afternoon`);
+  const jpg = readFileSync(new URL('../../rainbows/earth.jpg', import.meta.url));
+  let i = 2, size = null; while (i < jpg.length && !size) { const m = jpg[i + 1]; if (m >= 0xc0 && m <= 0xc2) size = [jpg.readUInt16BE(i + 7), jpg.readUInt16BE(i + 5)]; i += 2 + jpg.readUInt16BE(i + 2); }
+  if (!size || size[0] !== 2 * size[1] || Math.log2(size[0]) % 1) fail(`Orbit: the map is ${size}, not twice as wide as high with sides that are powers of two`);
+}
+
+// ---- Rain: the figure, its shadow and the near drops
+if (need(FIGURE, 'FIGURE')) {
+  const cones = Object.values(FIGURE).flat(), ends = cones.flatMap(c => [c.slice(0, 4), c.slice(4)]);
+  const low = Math.min(...ends.map(e => e[1] - e[3])), top = Math.max(...ends.map(e => e[1] + e[3]));
+  if (Math.abs(low) > 0.012) fail(`Rain: the figure's feet are ${(low * 100).toFixed(1)} cm off the ground`);
+  if (top < 1.73 || top > 1.77) fail(`Rain: the figure is ${top.toFixed(2)} m tall, not 1.75 m`);
+  const near = (p, e) => Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]) - e[3];
+  if (Math.min(...[...FIGURE.skin, ...FIGURE.hair].flatMap(c => [c.slice(0, 4), c.slice(4)]).map(e => near(EYE, e))) > 0) fail('Rain: the eye the sight lines run to is not in the figure\'s head');
+  // the two sides are the same, and the parts touch: each cone meets another one
+  for (const c of cones) if (!cones.some(d => d !== c && [c.slice(0, 4), c.slice(4)].some(a => [0, 0.25, 0.5, 0.75, 1].some(t => near(a, d.slice(0, 4).map((v, k) => v + (d[4 + k] - v) * t)) < a[3])))) fail(`Rain: a part of the figure at ${c.slice(0, 3)} touches no other`);
+  // the shadow of the head falls round the point opposite the Sun: the way from that point to the Sun goes through the head
+  for (const sun of [2, 14, 35, 50]) {
+    const s = sunDir({ sun }), t = EYE[1] / -s[1], ring = [EYE[0] + s[0] * t, 0, EYE[2] + s[2] * t];
+    if (!FIGURE.hair.some(c => { const w = [0, 1, 2].map(k => c[k] - ring[k]), l = -(w[0] * s[0] + w[1] * s[1] + w[2] * s[2]); return Math.hypot(...w.map((v, k) => v + s[k] * l)) < c[3]; })) fail(`Rain, Sun ${sun}° up: the shadow of the head is not where the ring is`);
+  }
+}
+if (!(rain.NEAR_GAIN > 0)) fail('rain NEAR_GAIN is not exported'); else {
+  const tab = bowTab(), light = d => Math.max(...O.sampleBow(tab, d)); let peak = 0, inside = 0;
+  for (let d = 40; d < 43; d += 0.05) peak = Math.max(peak, light(d));
+  for (let d = 22; d < 38; d += 0.05) inside = Math.max(inside, light(d));
+  if (rain.NEAR_GAIN * inside > 0.6 || rain.NEAR_GAIN * peak > 2) fail(`Rain: near drops are drawn at ${(rain.NEAR_GAIN * peak).toFixed(1)} times the brightest the screen shows in the bow and ${(rain.NEAR_GAIN * inside).toFixed(1)} times inside it, so both look white`);
+  if (inside * 3 > peak) fail(`Rain: drops inside the bow send ${(inside / peak).toFixed(2)} of the bow's light`);
+}
+
+// ---- Drop: the Sun's image, and the slider's reach
+if (!(drop.GLINT >= 0.0093 && drop.GLINT <= 0.02)) fail(`Drop: the Sun's image on the drop is drawn ${drop.GLINT} rad wide; the Sun is 0.0093`);
+if (need(drop.bowEnds, 'drop bowEnds')) for (let at = drop.BOW_REACH[0]; at <= drop.BOW_REACH[1]; at += 0.1) {
+  const [lo, hi] = drop.bowEnds([-0.8, 1.6], at);
+  if (at < lo + 1e-9 && at !== -0.8 || at > hi) { fail(`Drop: with the drop at ${at.toFixed(1)}, the slider runs from ${lo} to ${hi}`); break; }
+  if (at > -0.8 && at < 1.6 && (lo !== -0.8 || hi !== 1.6)) { fail(`Drop: the slider's ends moved with the drop in the bow (${at.toFixed(1)})`); break; }
+}
+
+// ---- the panel's words
+{
+  const S = { sun: 14, bowpos: 0.5, exag: false, second: false, theta: 59.4, tilt: 59.4, lambda: 550, cross: 'enter', pol: 's', mode: 'ray', focus: 'eye', bfield: true };
+  for (const stage of [orbit, rain, drop, surface, atoms]) for (const mode of ['ray', 'wave']) for (const focus of ['eye', 'sun', 'all']) {
+    const st = stage.default, T = { ...S, mode, focus }, c = st.caption(T), words = [c.title, c.body, st.readout?.(T) || '', st.scaleNote || '', st.hint || ''].join(' ');
+    const bad = words.match(/\b\w*(polaris|colour|metre|centre|grey|travell|modell)\w*/i);
+    if (bad) fail(`${st.name}: "${bad[0]}" is not American spelling`);
+  }
 }
 
 // ---- the colour drawn while a wavelength slider moves

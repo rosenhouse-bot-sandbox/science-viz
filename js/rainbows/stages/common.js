@@ -94,7 +94,7 @@ export function eyeGlyph(R, at, look, up, size, iris, alpha = 1) {
 
 // ---- the sky's brightness table, as a texture ----
 import { bowTable } from '../optics.js';
-import { latheMesh, sphereMesh, modelTRS } from '../gl.js';
+import { coneMesh, modelTRS } from '../gl.js';
 let bow = null;
 // (the table alone, for code that needs the colours and not the texture)
 let bowTab0 = null;
@@ -111,16 +111,21 @@ export function bowTexture(R) {
   return bow;
 }
 
-// ---- a simple standing figure, 1.75 m tall, eyes at 1.62 m ----
+// ---- a simple standing figure, 1.75 m tall, eyes at 1.62 m, facing -z ----
+// Round cones, [x, y, z, radius] at each end, in meters. The ground's shadow (sky.js) is cast by the same ones.
+const two = (...c) => [c, c.map((v, i) => (i % 4 === 0 ? -v : v))];
+export const FIGURE = {
+  legs: [...two(0.095, 0.88, 0, 0.088, 0.1, 0.47, -0.01, 0.06), ...two(0.1, 0.47, -0.01, 0.06, 0.105, 0.09, 0.02, 0.045), ...two(0.105, 0.05, 0.03, 0.045, 0.125, 0.04, -0.14, 0.038)],
+  coat: [[-0.06, 0.94, 0, 0.12, 0.06, 0.94, 0, 0.12], [0, 0.96, 0, 0.135, 0, 1.28, 0, 0.15], [-0.13, 1.36, 0, 0.08, 0.13, 1.36, 0, 0.08], [0, 1.28, 0, 0.15, 0, 1.4, 0.01, 0.09],
+    ...two(0.19, 1.37, 0, 0.06, 0.245, 1.1, 0.02, 0.05), ...two(0.245, 1.1, 0.02, 0.05, 0.25, 0.86, -0.05, 0.038)],
+  skin: [[0, 1.42, 0.01, 0.055, 0, 1.54, 0, 0.052], [0, 1.58, -0.025, 0.07, 0, 1.63, -0.02, 0.085], ...two(0.25, 0.82, -0.06, 0.04, 0.245, 0.76, -0.075, 0.03)],
+  hair: [[0, 1.6, 0.015, 0.082, 0, 1.655, 0, 0.095]],
+};
+const CLOTH = { legs: [0.045, 0.05, 0.07], coat: [0.15, 0.17, 0.24], skin: [0.3, 0.18, 0.12], hair: [0.035, 0.025, 0.02] };
 let fig = null;
 export function drawFigure(R, at, toSun, sunCol, scale = 1) {
-  if (!fig) fig = {
-    body: R.mesh(...latheMesh([[0.0, 0], [0.13, 0.0], [0.15, 0.45], [0.19, 0.85], [0.21, 1.15], [0.24, 1.38], [0.17, 1.47], [0.07, 1.5], [0.0, 1.5]], 18)),
-    head: R.mesh(...sphereMesh(18, 12)),
-  };
-  const col = [0.12, 0.13, 0.16], amb = [0.12, 0.15, 0.22];
-  R.drawMesh(fig.body, modelTRS(at, scale), col, toSun, sunCol, amb);
-  R.drawMesh(fig.head, modelTRS([at[0], at[1] + 1.63 * scale, at[2]], 0.125 * scale), col, toSun, sunCol, amb);
+  fig ??= Object.fromEntries(Object.entries(FIGURE).map(([k, list]) => [k, R.mesh(...coneMesh(list))]));
+  for (const k in fig) R.drawMesh(fig[k], modelTRS(at, scale), CLOTH[k], toSun, sunCol, [0.12, 0.15, 0.22]);
 }
 
 // Directions on a cone of half-angle theta about `axis`; psi = 0 is the highest point.

@@ -22,8 +22,12 @@ export function eyeAngle(S) {
 }
 // The slider runs from -0.8 to 1.6, the bow and a little either side. A marked drop flown into from the Rain
 // scale can be anywhere on its fall, further out than that: `bowpos` then holds its real place, out to
-// BOW_REACH, and the slider rests at its end.
+// BOW_REACH, and the slider reaches out to it (`fitBow` in main.js).
 export const BOW_REACH = [-8, 8];
+// The ends of the bow slider when the drop is at `at`: the ends it has, or a little past the drop where it is beyond them.
+export const bowEnds = ([lo, hi], at) => [at < lo ? at - 0.4 : lo, at > hi ? at + 0.4 : hi].map(v => +v.toFixed(1));
+// How wide the Sun's image on the drop is drawn, as the angle (radians) its light may be off a mirror's. The Sun is 0.0093 across.
+export const GLINT = 0.018;
 // The same, for real water: with the colours drawn spread out, the picture's angle is not the drop's
 // real place in the sky, and the words and numbers give the real one.
 export const trueEyeAngle = S => eyeAngle({ bowpos: S.bowpos, exag: false });
@@ -319,7 +323,7 @@ export default {
 
   init(R) {
     prog = R.rayProgram(`
-uniform float uBody, uSkin, uReach, uCut;
+uniform float uBody, uSkin, uReach, uCut, uPx;
 void main(){ vec3 ro = uEye, rd = rayDir();
   float b = dot(ro, rd), c = dot(ro, ro)-1.0, h = b*b-c;
   // On the way in to the Surface scale the drop is cut open, as that scale draws it: the part nearer
@@ -328,8 +332,11 @@ void main(){ vec3 ro = uEye, rd = rayDir();
   vec3 Pp = ro + rd*tp; float hp = length(Pp) - 1.0, fw = fwidth(hp);
   float wo = smoothstep(0.0, uSkin, max(sqrt(c + 1.0) - 1.0, ro.z - uCut));
   vec3 edge = ro.z > uCut && rd.z < 0.0 && tp > 0.0 && fw < 0.5 ? wo*vec3(0.45,0.72,1.0)*0.9*exp(-abs(hp)/(1.2*fw + 0.000012)) : vec3(0.0);
-  if(h < 0.0 || sqrt(h) <= b){ o = vec4(edge*uFade*uBody, 0.0); return; }      // the sight line misses the drop, or the drop is behind the camera
-  h = sqrt(h); float tN = -b-h, tF = -b+h; bool face = false, open = false;
+  // The share of the pixel that the drop covers, so that its outline is smooth: how far inside the outline the sight line
+  // passes, in pixels (uPx is the angle one pixel takes up).
+  float cover = c > 0.0 ? clamp(0.5 + 0.5*h/(uPx*max(-b, 1e-6)), 0.0, 1.0) : 1.0;
+  if(cover <= 0.0 || (c > 0.0 && b >= 0.0)){ o = vec4(edge*uFade*uBody, 0.0); return; }      // the sight line misses the drop, or the drop is behind the camera
+  h = sqrt(max(h, 0.0)); float tN = -b-h, tF = -b+h; bool face = false, open = false;
   if(rd.z < 0.0){ if(tp > tN){ tN = tp; face = true; } } else if(tp < tF){ tF = tp; open = true; }
   if(tF <= max(tN, 0.0)){ o = vec4(edge*uFade*uBody, 0.0); return; } vec3 n1 = normalize(ro + rd*(-b-h)), n2 = normalize(ro + rd*(-b+h));      // (seen from metres away, rounding would push these off the sphere)
   vec3 sun = vec3(-1.0, 0.0, 0.0);
@@ -343,10 +350,12 @@ void main(){ vec3 ro = uEye, rd = rayDir();
   // closes up on it very fast at the end, so by then the skin out to the edge has to have gone dim.)
   float there = mix(1.0 - exp(-2.0*tF/uReach), 1.0, wo);      // 0 for skin right at the eye
   vec3 col = vec3(0.30,0.52,0.95)*(0.035 + 0.55*f1)*there*mix(1.0, face ? 1.0 : mix(0.4, 1.0, smoothstep(0.0, 0.06, uCut)), wo);      // (the outside of a drop cut open is kept dim, as at the Surface scale)
-  col += vec3(1.0,0.95,0.85)*pow(max(dot(reflect(rd,n1), sun),0.0), 90.0)*2.5*wo*(face ? 0.0 : 1.0);          // the Sun's glint
-  col += vec3(0.5,0.7,1.0)*pow(max(dot(reflect(rd,-n2), -sun),0.0), 30.0)*0.25*there*(open ? 0.0 : 1.0);         // light gathered at the back
+  // The Sun's glint. Smooth water is a mirror, and the Sun is half a degree across, so its image is a point: drawn here
+  // about a degree wide, and never under a pixel or two, so that it can be seen.
+  float wide = max(${GLINT}, 2.5*uPx*max(-b-h, 0.0)), off = distance(reflect(rd, n1), sun)/wide;
+  col += vec3(1.0,0.95,0.85)*3.5*exp(-off*off)*wo*(face ? 0.0 : 1.0);
   col += vec3(0.25,0.4,0.7)*0.05*smoothstep(0.0, 2.0, tF - max(tN, 0.0));      // the water looked through
-  o = vec4((col + edge)*uFade*uBody, 0.0); }`);
+  o = vec4((col*cover + edge)*uFade*uBody, 0.0); }`);
   },
 
   draw(R, S, T) {
@@ -455,7 +464,7 @@ void main(){ vec3 ro = uEye, rd = rayDir();
     }
 
     const gl = R.gl;
-    gl.useProgram(prog.p); R.setRayUniforms(prog, T); gl.uniform1f(prog.u.uBody, 1); { const w = skinBlend(R, S); gl.uniform1f(prog.u.uSkin, w); gl.uniform1f(prog.u.uReach, Math.min(2, 10 * w)); gl.uniform1f(prog.u.uCut, cutPlane(R, S)); }
+    gl.useProgram(prog.p); R.setRayUniforms(prog, T); gl.uniform1f(prog.u.uBody, 1); { const w = skinBlend(R, S); gl.uniform1f(prog.u.uSkin, w); gl.uniform1f(prog.u.uReach, Math.min(2, 10 * w)); gl.uniform1f(prog.u.uCut, cutPlane(R, S)); gl.uniform1f(prog.u.uPx, 2 / (R.view.p11 * R.H)); }
     R.fullscreen(prog, 'add');
   },
 };

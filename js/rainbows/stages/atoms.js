@@ -102,7 +102,7 @@ function drawSum(cv, S, T) {
 }
 
 export default {
-  id: 'atoms', name: 'Molecules', scale: '1 nm', scaleNote: 'not to scale: see the note', modes: false, focus: false,
+  id: 'atoms', aliases: ['molecules'], name: 'Molecules', scale: '1 nm', scaleNote: 'not to scale: see the note', modes: false, focus: false,
   controls: ['tilt', 'lambda', 'bfield'], lambdaMin: 250, bloom: 0.55, exposure: 1.0,
   overlay: true,      // light on a dark ground: laid over the scale above during the flight in
   // The camera is the Surface scale's, moved closer: set in the drop's world with the same limits, so
@@ -169,7 +169,7 @@ ${bar('Water', [[e.electric, C.el], [e.stretch, C.st], [e.motion, C.mo], [e.magn
     const c = setup(S), at = (d, k, up = 0, b = null, kb = 0) => { const p = V.mul(d, k); if (b) { p[0] += b[0] * kb; p[2] += b[2] * kb; } p[1] += up; return p; };
     const mid = (a, b) => V.norm(V.add(a, b));
     const L = [
-      { p: [-5.5, 0, -3.0], text: 'Air', cls: 'big' }, { p: [5.5, 0, 4.5], text: 'Water', cls: 'big' },
+      { p: [-5.5, 0, -3.0], text: 'Air', cls: 'big', keep: true }, { p: [5.5, 0, 4.5], text: 'Water', cls: 'big', keep: true },
       { p: at(c.di, -7.2, 0, c.bi, 2.6), text: 'Electric field E', cls: 'key', color: css(O.wlRGB(c.l)) },
       { p: at(mid(c.di, [1, 0, 0]), -2.7, YF), text: (c.th / DEG).toFixed(1) + '°', cls: 'num' },
       { p: at(mid(c.dt, [1, 0, 0]), 2.9, YF), text: (c.thT / DEG).toFixed(1) + '°', cls: 'num' },

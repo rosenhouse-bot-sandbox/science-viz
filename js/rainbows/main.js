@@ -3,7 +3,7 @@ import { createEngine, makeView, project, slerp, V, DEG, clamp, lerp, sstep } fr
 import * as O from './optics.js';
 import orbit from './stages/orbit.js';
 import rain from './stages/rain.js';
-import drop, { trueEyeAngle, bowTrack, crossAngle, CROSSINGS, BOW_REACH } from './stages/drop.js';
+import drop, { trueEyeAngle, bowTrack, bowEnds, crossAngle, CROSSINGS, BOW_REACH } from './stages/drop.js';
 import surface, { presetAngle, maxAngle } from './stages/surface.js';
 import atoms from './stages/atoms.js';
 import { gamepad } from '../gamepad/gamepad.js';
@@ -234,7 +234,15 @@ const sliders = {
   tilt: v => `${v.toFixed(1)}°`,
   lambda: v => `${Math.round(v)} nm`,
 };
-$('bowpos').style.setProperty('--spec', bowTrack(+$('bowpos').min, +$('bowpos').max));
+// The bow slider runs a little past the bow on each side. A marked drop flown to from the Rain scale can be anywhere on its
+// fall, far outside that: the slider then reaches out to it, so that the knob shows where the drop is, and keeps that
+// reach for as long as the drop is looked at.
+const BOW_SLIDER = [+$('bowpos').min, +$('bowpos').max]; let ends = null;
+function fitBow() {
+  const to = S.stage === DROP ? bowEnds(ends || BOW_SLIDER, S.bowpos) : BOW_SLIDER;
+  if (ends && to[0] === ends[0] && to[1] === ends[1]) return;
+  ends = to; $('bowpos').min = to[0]; $('bowpos').max = to[1]; $('bowpos').style.setProperty('--spec', bowTrack(...to));
+}
 for (const id in sliders) $(id).addEventListener('input', e => { S[id] = parseFloat(e.target.value); syncUI(true); });
 // While a slider is held, the words above it stay as they are: a caption that changed length mid-drag
 // would move the slider out from under the pointer. They catch up on release. (The keyboard is not a hold.)
@@ -296,6 +304,7 @@ function syncUI(light) {
   const lmin = +$('lambda').min;
   $('lambda').style.setProperty('--spec', lmin < 400
     ? `linear-gradient(90deg,#3a3350,#8a7cd0 ${(400 - lmin) / (700 - lmin) * 100 - 6}%,#7b2cff ${(400 - lmin) / (700 - lmin) * 100}%,#3b5bff,#00b0d8,#3ccf5a,#f2d41d,#ff7a1a,#e8202b)` : '');
+  fitBow();
   for (const id in sliders) {
     const el = $(id), txt = sliders[id](S[id]); el.value = S[id]; $(id + 'V').textContent = txt; el.setAttribute('aria-valuetext', txt);
     el.style.setProperty('--v', ((S[id] - el.min) / (el.max - el.min) * 100) + '%');
@@ -384,10 +393,17 @@ gamepad({
 
 // ---------- labels ----------
 const labelBox = $('labels'), tagPool = [];
+// A name such as Air belongs to a whole side of the picture, not to a point: where its own place is under the panel, or
+// past an edge, it is moved in to the nearest free place. (Letters are about 13 px wide, in capitals and spaced.)
+function inside(s, text) {
+  const w = text.length * 13 + 14, top = wide ? 64 : 92, foot = wide ? cssH - 66 : cssH * (1 - offY / 0.92) - 24, left = wide ? offX * cssW + 14 : 14;
+  return [clamp(s[0], left, Math.max(left, cssW - w)), clamp(s[1], top, Math.max(top, foot)), ...s.slice(2)];
+}
 function drawLabels(list, view) {
   let n = 0;
   for (const L of list) {
-    const s = project(view, L.p, cssW, cssH);
+    let s = project(view, L.p, cssW, cssH);
+    if (s && L.keep) s = inside(s, L.text);
     if (!s || s[0] < -40 || s[0] > cssW + 40 || s[1] < 30 || s[1] > cssH) continue;
     if (wide ? s[0] < offX * cssW - 20 : s[1] > cssH * (1 - offY / 0.92) - 8) continue;      // under the panel
     let el = tagPool[n];

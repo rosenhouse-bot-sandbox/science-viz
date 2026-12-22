@@ -451,6 +451,22 @@ export function sphereMesh(seg = 20, ring = 14) {
   }
   return [new Float32Array(pos), new Uint16Array(idx)];
 }
+// one mesh of several round cones, each [ax,ay,az, ra, bx,by,bz, rb]: a ball at each end and the skin stretched over both
+export function coneMesh(list, seg = 14, cap = 5) {
+  const pos = [], idx = [];
+  for (const [ax, ay, az, ra, bx, by, bz, rb] of list) {
+    const A = [ax, ay, az], B = [bx, by, bz], L = V.len(V.sub(B, A)), w = V.norm(V.sub(B, A)), u = V.norm(V.cross(w, Math.abs(w[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), v = V.cross(w, u);
+    const k = Math.asin(clamp((ra - rb) / L, -1, 1)), base = pos.length / 6, rows = [];      // (the skin leaves each ball at the slant k)
+    for (let i = 0; i <= cap; i++) rows.push([A, ra, lerp(-Math.PI / 2, k, i / cap)]);
+    for (let i = 0; i <= cap; i++) rows.push([B, rb, lerp(k, Math.PI / 2, i / cap)]);
+    for (const [c, r, t] of rows) for (let i = 0; i <= seg; i++) {
+      const p = i / seg * 2 * Math.PI, n = V.add(V.mul(w, Math.sin(t)), V.mul(V.add(V.mul(u, Math.cos(p)), V.mul(v, Math.sin(p))), Math.cos(t)));
+      pos.push(...V.mad(c, n, r), ...n);
+    }
+    for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < seg; i++) { const a = base + j * (seg + 1) + i, b = a + seg + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  }
+  return [new Float32Array(pos), new Uint16Array(idx)];
+}
 // a body of revolution about Y from a profile of [radius, y] pairs
 export function latheMesh(profile, seg = 18) {
   const pos = [], idx = [], n = profile.length;

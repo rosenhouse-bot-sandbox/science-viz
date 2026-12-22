@@ -21,13 +21,19 @@ A page at `rainbows/`, in three dimensions at every scale, from the whole Earth 
 - The scales are one connected world. Each deeper scene sits inside the one above at its true place,
   size and orientation (the sky where you stand on the globe, the drop in the rain, a patch of surface
   tangent to the drop where the ray crosses it), and moving between scales is a single camera flight.
-- The continents and clouds on the globe, and the cloud tops you pass on the way down to the field,
-  are generated noise and not a map of the real Earth. The ring and dot at "You are here" are a marker
+- The land on the globe is the real Earth's (`rainbows/earth.jpg`, 2048 × 1024). It is NASA's Blue Marble picture with the
+  sea set to one color, inside coastlines from Natural Earth, and with simple late-winter ice near the North Pole. Both
+  sources are in the public domain. You stand at 24.8° N, 82° E, in the north of India, on a late afternoon in March, and
+  the Sun slider sets the hour. Fine detail in the land as the camera comes down, and all the clouds, are generated.
+- The air around the globe is computed: sunlight scattered once by air, short wavelengths most, with ozone's absorption and
+  the Earth's shadow. The Sun's glint on the sea is spread by waves in a 7 m/s wind (Cox and Munk 1954). The air is drawn 16 times thicker than it is, and the page says so.
+- The ring and dot at "You are here" are a marker
   and nothing more; they fade as the camera dives towards them. The cloud also parts around your spot
   as the camera comes down on it, which is staging and not weather. The cloud pattern does not
   move: weather crosses a few kilometres in the time the picture plays, too little to see from orbit.
 - The Rain scale used to be two, Sky and Rain. It is now one scene with one camera, which starts
-  behind your shoulder with the bow across the sky and moves in among the drops. How far in the
+  behind your shoulder with the bow across the sky and moves in among the drops. The standing figure is
+  1.75 m tall, and the ground's shadow is cast by the same shapes, with the soft edge the Sun's half degree gives. How far in the
   camera is sets the dressing: the sky is turned down (to about a third of its brightness, close in)
   so that single drops show against it, and the far bow fades with it. Old links with `s=sky` open
   the Rain scale.
@@ -41,7 +47,8 @@ A page at `rainbows/`, in three dimensions at every scale, from the whole Earth 
   hundredths of a second). The readout gives both, computed from the speeds in `rain.js`.
 - The near drops are coloured by what each sends to the standing figure, not to the camera, while
   the bow on the far rain is painted for the camera. From behind the figure the two nearly coincide;
-  from the side they part, which is the point: a bow belongs to one pair of eyes.
+  from the side they part, which is the point: a bow belongs to one pair of eyes. Near drops and far
+  rain are drawn on one scale of brightness (`NEAR_GAIN` in `rain.js`).
 - During a flight, both scenes are told how far it has gone (`R.zoom`), and nothing changes on a
   clock of its own. The Drop, Surface and Molecules scenes are light on a dark ground, so their light
   is added over the scene they sit in, and their own backdrop and framing (the block of water, the
