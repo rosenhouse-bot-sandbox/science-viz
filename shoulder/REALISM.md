@@ -44,7 +44,8 @@ Only the red belly shortens, to about half its longest working length at most. A
 - A tendon stays fixed to its place on the bone, unless the condition shown is a tear.
 - A slice across a muscle is a cross-section. It stays square to the muscle's length. A slice that leans means the muscle is sheared, which no pull does, and the drawn muscle then loses volume.
 - The drawn volume of a muscle is its volume at rest, within a few percent. Where bone presses a belly narrower, it bulges the other way.
-- Neighboring slices turn together. Where the line bends, the turn is shared by several slices, so the surface has no step.
+- Neighboring slices turn together. Where the line bends or twists, the turn is shared by several slices, so the surface has no step.
+- A small turn of the arm moves every point of a muscle a small way. No point sits farther from the joint than the muscle's own reach, so none can go more than a few millimeters for one degree. A point that jumps has changed sides of a bone.
 - A torn end is a rounded, closed surface. It does not thin out to a film.
 - Tendon is made of long fibers under pull, so its surface bends smoothly from end to end. It has no corners where one drawn piece meets the next.
 - A tear takes tendon away and moves none of what is left. A tear from below stays open, clear of the bone, at every lift. A full tear has nothing across it.
@@ -57,7 +58,9 @@ A muscle under tension is taut. It runs straight where nothing is in its way and
 
 - No muscle or tendon passes through bone or through another muscle. A tendon pushed aside by a thin bone stays on the side it is on: no bone comes between a tendon's middle and its surface.
 - The supraspinatus reaches the ball between the coracoid in front and the spine of the shoulder blade behind. Where the arm's turn would carry it into either one, it slides along between them.
+- The infraspinatus lies below the spine of the shoulder blade. Where a lift would carry its belly into the root of the spine, the belly bends round it and stays below.
 - A pulling muscle has no folds or kinks. A fold means the path is longer than it need be.
+- The inside of a bend is shorter than the outside, but no part of it runs backward. A belly too thick for a bend bends more gradually, over more of its length.
 - A muscle that wraps over the ball stays on the ball's surface as the arm turns. It does not lift off or cut through.
 - When a bone turns about its own length, a muscle fixed to it is carried by its end. It wraps round the bone only as far as the shortest path needs.
 - A tendon meets the bone along the bone's surface. The last part lies on the bone with no sharp bend, and the end is not a free stump.
@@ -72,13 +75,14 @@ The deltoid is one sheet of muscle with one attachment on the arm bone. The infr
 - Its origin runs without a break along the spine of the shoulder blade, the acromion and the collarbone, and moves with those bones.
 - Nothing lies between two parts of the deltoid, so no gap opens between them wider than at rest.
 - The parts of the deltoid lie in one sheet of fascia, which holds each part down on what is under it. A part drawn narrower spreads its area along the sheet and does not stand up from it as a lobe, so no part is drawn much thicker than at rest.
-- The infraspinatus and the teres minor never share space, and neither enters the deltoid.
+- The supraspinatus, the infraspinatus and the teres minor lie side by side in that order, and never share space. Where a lift presses two of them together, each gives way to the other. None enters the deltoid.
 
 ## The layers keep their order
 
 From the outside in: deltoid, bursa, cuff tendons, joint. The acromion is a roof over the supraspinatus tendon, with the bursa between them.
 
 - The order never changes with movement. Nothing passes through the layer beside it.
+- All of the cuff passes under the acromion, the infraspinatus and the teres minor too. With the arm overhead and turned in, their tendons lie between the ball and the acromion. Where the room there is less than a muscle is thick, the muscle is pressed: a belly spreads sideways, and a tendon hardly does.
 - The bursa is a thin sac of fluid. It stays between the tendon and the acromion, lies on the tendon, and slides. It does not crumple, lift off or get pierced.
 - The bursa is closed and stays the same thickness where there is room. Over a tear it lies where the tendon was, closed. It is never inside bone. Where the acromion leaves less room, the bursa is pressed thinner there.
 - Nothing shows through bone.

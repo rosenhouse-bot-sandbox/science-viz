@@ -57,7 +57,7 @@ export function solid(mesh, h = 1.5, box = null) {
     u = Math.min(n[0] - 1.001, Math.max(0, u)); v = Math.min(N1 - 1.001, Math.max(0, v)); w = Math.min(N2 - 1.001, Math.max(0, w));
     const i = Math.floor(u), j = Math.floor(v), k = Math.floor(w), fx = u - i, fy = v - j, fz = w - k, a = at(i, j, k), b = a + N1, c = a + N1 * N2, d = c + N1;
     const near = (1 - fx) * ((1 - fz) * (A[a] * (1 - fy) + A[a + 1] * fy) + fz * (A[b] * (1 - fy) + A[b + 1] * fy)) + fx * ((1 - fz) * (A[c] * (1 - fy) + A[c + 1] * fy) + fz * (A[d] * (1 - fy) + A[d + 1] * fy));
-    return u === u0 && v === v0 && w === w0 ? near : Math.min(near, 0) - h * Math.hypot(u - u0, v - v0, w - w0);
+    return u === u0 && v === v0 && w === w0 ? near : Math.min(near, 0) - h * Math.sqrt((u - u0) ** 2 + (v - v0) ** 2 + (w - w0) ** 2);
   };
   return { inside, depth, signed, out, n, h };
 }
