@@ -14,7 +14,7 @@
 // so it takes three times the room: the dots are moved out from the plug, so that the burned gas fills the flame's
 // sphere and the unburned gas is squeezed into what is left (see expand).
 // Not modeled: turbulence, the tumble and swirl of a real intake, and pressure waves in the pipes.
-import * as M from './model.js?v=56cdd4ac';
+import * as M from './model.js?v=20bfe3d0';
 
 const { clamp, mix, DECK, BORE, ROOF, ROOF_SLOPE, EVO, IVC, SPARK } = M;
 export const FUEL_SHARE = 1 / (M.AIR_FUEL + 1);                      // the fuel's share of the mixture, by mass
@@ -77,38 +77,53 @@ export function spaceDist(x, y, z, top) {
 export const inChamber = (x, y, z) => y < roofAt(z) + 1e-5 && x * x + z * z < BORE * BORE;
 
 // While a valve is open the dots are moved in a copy of the chamber in which that valve is always 6 mm open (the
-// grid's valve). `warp` takes a point of the copy to the real chamber, where the valve is open by `lift`: the layer of
-// gas between the valve's head and its seat is thinned or thickened to the real gap, and the gas under the head is
-// moved with the head, by less the nearer it is to the piston. `unwarp` goes back. z folded; `floor` is the piston's top.
-const HB_D = -LIFT_D - 0.0012;
-function warpT(t, lo, lift) {
-  if (t >= 0 || t <= lo) return t;
-  if (t >= -LIFT_D) return t * lift / LIFT_D;
+// grid's valve). `warp` takes a point of the copy to the real chamber, where the valve is open by `lift`: the gas
+// between the valve's head and its seat is thinned or thickened to the real gap, the gas above the head is pushed up
+// the port as the head rises, and the gas under the head is moved with the head, by less the nearer it is to the
+// piston. In the last SHUTS of the valve's travel the ring of gas on the seat itself is pressed out of the closing gap:
+// its inner half into the port and its outer half into the cylinder. So no gas is left where metal meets metal.
+// With `back` it goes from the real chamber to the copy. z folded; `floor` is the piston's top.
+const HB_D = -LIFT_D - 0.0012, UP = 0.016, SHUTS = 0.0008;
+const RIM_IN = 0.007, RIM = (RP + HEAD_R) / 2, RIM_OUT = 0.0168;      // the ring's inner reach, where it parts, and its outer reach (the cylinder's wall is 17 mm from a valve's middle)
+function warpT(t, lo, lift, up) {
+  if (t >= up || t <= lo) return t;
+  if (t >= -LIFT_D) return up - (up - t) * (up + lift) / (up + LIFT_D);
   if (t >= HB_D) return t + LIFT_D - lift;
   return lo + (t - lo) * (-lift - 0.0012 - lo) / (HB_D - lo);
+}
+function warpR(r, c, back) {      // c: 0 while the valve is open, 1 where it is shut
+  if (r <= RIM_IN || r >= RIM_OUT) return r;
+  const a = RIM - (RIM - RP + 0.0003) * c, b = RIM + (HEAD_R + 0.0003 - RIM) * c;
+  if (back) return r <= a ? RIM_IN + (r - RIM_IN) * (RIM - RIM_IN) / (a - RIM_IN) : r >= b ? RIM_OUT - (RIM_OUT - r) * (RIM_OUT - RIM) / (RIM_OUT - b) : RIM + (r - (a + b) / 2) * 1e-3;
+  return r < RIM ? RIM_IN + (r - RIM_IN) * (a - RIM_IN) / (RIM - RIM_IN) : RIM_OUT - (RIM_OUT - r) * (RIM_OUT - b) / (RIM_OUT - RIM);
 }
 function warp(x, y, z, lift, floor, out, back = false) {
   out[0] = x; out[1] = y; out[2] = z;
   const qx = Math.abs(x) - VX, qy = y - VS[1], qz = z - VS[2], t = qy * AX[1] + qz * AX[2];
-  const rad = Math.hypot(qx, qy - AX[1] * t, qz - AX[2] * t), wr = 1 - M.smooth(HEAD_R + 0.001, HEAD_R + 0.009, rad);
-  if (wr <= 0 || t > 0.0001) return;
-  const lo = Math.max(t - (y - floor) / AX[1], HB_D - 0.020);
+  const ry = qy - AX[1] * t, rz = qz - AX[2] * t, rad = Math.hypot(qx, ry, rz);
+  if (rad >= HEAD_R + 0.009 || t > UP) return;
+  // how far the ring on the seat has parted, at the height u in the real chamber
+  const shut = 1 - M.smooth(0, SHUTS, lift), part = (u) => (shut > 0 ? shut * (u > 0 ? 1 - M.smooth(0, 0.003, u) : 1 - M.smooth(0, 0.0012, -lift - u)) : 0);
+  const r0 = back ? warpR(rad, part(t), true) : rad;
+  const wr = 1 - M.smooth(HEAD_R + 0.001, HEAD_R + 0.009, r0), up = UP * (1 - M.smooth(RP - 0.002, RP, r0));
+  const lo = Math.max(t - (y - floor) / AX[1], HB_D - 0.020), to = (u) => u + wr * (warpT(u, lo, lift, up) - u);
   let tn;
-  if (!back) tn = t + wr * (warpT(t, lo, lift) - t);
-  else { let a = t - 0.012, b = t + 0.012; for (let i = 0; i < 34; i++) { const m = (a + b) / 2; if (m + wr * (warpT(m, lo, lift) - m) < t) a = m; else b = m; } tn = (a + b) / 2; }
-  out[1] = y + AX[1] * (tn - t); out[2] = z + AX[2] * (tn - t);
+  if (!back) tn = to(t);
+  else { let a = t - 0.012, b = t + 0.012; for (let i = 0; i < 34; i++) { const m = (a + b) / 2; if (to(m) < t) a = m; else b = m; } tn = (a + b) / 2; }
+  const r1 = back ? r0 : warpR(rad, part(tn), false), k = rad > 1e-9 ? r1 / rad : 1;
+  out[0] = (x < 0 ? -1 : 1) * (VX + qx * k); out[1] = VS[1] + AX[1] * tn + ry * k; out[2] = VS[2] + AX[2] * tn + rz * k;
 }
-// Negative inside the gas of that copy: the chamber over a floor, the ports, less the open side's valves. z folded to the open side.
+// Negative inside the gas of that copy: the chamber over a floor and the open side's ports, less its valves. z folded to the open side.
 // The copy's valve has no taper between head and stem. A dot may so pass through where the real valve's taper is; there it is
 // hidden by the valve, as gas behind the valve would be.
 function copyDist(x, y, z, floor) {
   const ch = Math.max(Math.hypot(x, z) - (BORE - 0.0006), floor - y, (y - roofAt(z)) * 0.94);
-  const d = Math.min(ch, portDist(x, y, z) - RP - 0.0006, portDist(x, y, -z) - RP - 0.0006);
+  const d = Math.min(ch, portDist(x, y, z) - RP - 0.0006);      // (the other side's valves are shut here: no way from the chamber into their ports)
   const qx = Math.abs(x) - VX, qy = y - VS[1], qz = z - VS[2], t = qy * AX[1] + qz * AX[2], rad = Math.hypot(qx, qy - AX[1] * t, qz - AX[2] * t);
-  return Math.max(d, -Math.max(rad - HEAD_R, HB_D - t, t + LIFT_D), -Math.max(rad - 0.003, -t, t - 0.098));      // the copy's valve: a flat head and a stem
+  return Math.max(d, -Math.max(rad - HEAD_R, HB_D - t, t + LIFT_D), -Math.max(rad - 0.003, -t - LIFT_D, t - 0.098));      // the copy's valve: a flat head and a stem
 }
 
-const inStem = (x, y, z) => { const qx = Math.abs(x) - VX, qy = y - VS[1], qz = z - VS[2], t = qy * AX[1] + qz * AX[2]; return t > 0 && t < 0.098 && Math.hypot(qx, qy - AX[1] * t, qz - AX[2] * t) < 0.003; };
+const inStem = (x, y, z) => { const qx = Math.abs(x) - VX, qy = y - VS[1], qz = z - VS[2], t = qy * AX[1] + qz * AX[2]; return t > -LIFT_D && t < 0.098 && Math.hypot(qx, qy - AX[1] * t, qz - AX[2] * t) < 0.003; };
 
 // ---- evenly squeezed gas: a point of the chamber keeps its share of the gas to each side of it, below it and behind it
 const zArea = (z, Hh) => { const s = Math.sqrt(Math.max(BORE * BORE - z * z, 0)), i1 = z * s + BORE * BORE * (Math.asin(clamp(z / BORE, -1, 1)) + Math.PI / 2);
@@ -317,6 +332,7 @@ export function* build() {
               continue;
             }
             let x = px[i], y = py[i], z = pz[i], left = dphi, guard = 0, went = 0;
+            if (z * sd < 0 && !inChamber(x, y, z)) continue;      // behind the other side's shut valves nothing moves
             while (left > 1e-9 && guard++ < 400) {
               const zs = z * sd; let mode;
               if (zs > ZG) { mode = 2; v[0] = 0; v[1] = pipeV * PIPE[0]; v[2] = pipeV * PIPE[1]; }
@@ -359,7 +375,7 @@ export function* build() {
         // to the copy in which the other side's valves are the open ones, and back
         const swap = (from, lfFrom, to, lfTo) => { for (let i = 0; i < N; i++) if (!gone[i] && !(fuel[i] && t0[i] < 0)) { warp(px[i], py[i], pz[i] * from, lfFrom, floor, q); px[i] = q[0]; py[i] = q[1]; pz[i] = q[2] * from; toCopy(i, to, lfTo, floor); } };
         if (Math.abs(out2) > 1e-12 && squeezed && lift2 > 0) {      // both valves open, at the top: first the flow through one side's, then through the other's
-          run(side, lift, out1, a, mid, true); swap(side, lift, -side, lift2); run(-side, lift2, out2, mid, b, false); swap(-side, lift2, side, lift);
+          run(side, lift, out1, a, mid, true); swap(side, lift, -side, liftOf(a, -side)); run(-side, lift2, out2, mid, b, false); swap(-side, liftOf(b, -side), side, lift);
         } else run(side, lift, out1, a, b, true);
         if (b === 720 - PHI_B) for (let i = 0; i < N; i++) if (!gone[i] && inChamber(px[i], py[i], pz[i]) && py[i] < YB) py[i] = YB;
       }

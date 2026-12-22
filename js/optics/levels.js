@@ -171,11 +171,14 @@ const HEAD = 0.75, STICK = [HEAD, -HEAD, HEAD + 5, -19, 1.1];
 
 // The eye of the glasses challenge. One surface does all its bending (the "reduced eye"), and it is
 // a little too long for that surface. The surface flattens toward its edge by just enough to give
-// the eye the spherical aberration of an average real eye. Kingston and Cox, Clinical Ophthalmology
-// 7:933 (2013), measured 1,124 eyes: on average +0.18 µm of Zernike spherical aberration over a
-// 6.0 mm pupil. The r⁴ part of that mode is 6·√5·c·(h/r)⁴ of extra path at height h. A ray's turn is
-// the slope of the path, so the eye is stronger at height h than at its middle by 24·√5·c·h²/r⁴.
-const EYE_SA = { c: 0.18e-3, r: 3 };                                    // mm
+// the eye the spherical aberration of an average real eye. Salmon and van de Pol, J Cataract Refract
+// Surg 32:2064 (2006), pooled 2,560 eyes from ten laboratories: over a 6.0 mm pupil the Zernike mode
+// Z(4,0) averages 0.13 µm in size. Their coefficients are the normalized kind: the three largest, 0.14,
+// 0.13 and 0.11 µm, give 0.22 µm of their total 0.33 µm RMS when added as squares, and would give under
+// 0.1 µm if they were the other kind. The r⁴ part of the mode is 6·√5·c·(h/r)⁴ of extra path at height
+// h. A ray's turn is the slope of the path, so the eye is stronger at height h than at its middle by
+// 24·√5·c·h²/r⁴.
+const EYE_SA = { c: 0.13e-3, r: 3 };                                    // mm
 export const eyeSA = (h) => 24 * Math.sqrt(5) * EYE_SA.c * h * h / EYE_SA.r ** 4 * 1000;   // diopters
 export const EYEBALL = { LEN: 23.45, RB: 11.2, RC: 5.55, PUPIL: 1.5, VERTEX: 12 };
 // The eye's error: how much weaker light must arrive at the cornea to focus on the retina. Light

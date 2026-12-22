@@ -49,8 +49,10 @@ export const MJ_PEAK = 1.875;
 export const peakSpeed = (amp) => MJ_PEAK * Math.abs(amp) / duration(amp);
 
 // ---- the nerve signal to each muscle (motor neurons, measured in monkeys) ----
-// rate = r0 + k × position + r × speed, each along the muscle's own pull, never below 0 [robinson]
-export const NEURON = { r0: 100, k: 4, r: 0.95, max: 800 };
+// rate = r0 + k × position + r × speed, each along the way the cell counts, never below 0 [robinson]. A saccade's burst
+// starts `lead` before the eye moves [king] and lasts as long as the saccade. A cell whose muscle the saccade stretches
+// falls silent for just as long, however small the saccade is [sparks].
+export const NEURON = { r0: 100, k: 4, r: 0.95, max: 800, lead: 0.0044 };
 
 // ---- the target ----
 export const TARGET = { amp: 12, still: 1 };    // swings 12° either side of center; "still" below 1°/s
@@ -67,6 +69,7 @@ export const swing = (ph, A = TARGET.amp) => A * Math.sin(ph);
 export const unswing = (x, A = TARGET.amp) => Math.asin(clamp(x / A, -1, 1));
 
 // ---- the simulation ----
+const LEAD_STEPS = Math.ceil(NEURON.lead / STEP);      // a jump is settled this many steps before the eye moves
 // cond: 'healthy' or 'poor'. speed: the target's speed in °/s. auto: the target moves by itself.
 export function makeSim({ cond = 'healthy', sacc = 'accurate', speed = 20, auto = true } = {}) {
   const N = 4096;                                // 4 s of history, one sample per ms
@@ -110,6 +113,7 @@ export function makeSim({ cond = 'healthy', sacc = 'accurate', speed = 20, auto 
     s.E[0] += mh; s.E[1] += mv; s.Ve = [mh / STEP, mv / STEP];
     if (s.sac && s.t - s.sac.t0 >= s.sac.D - 1e-9) end(s.sac);
     B.eh[i] = s.E[0]; B.ev[i] = s.E[1]; B.ph[i] = s.Vp[0]; B.pv[i] = s.Vp[1]; B.sac[i] = s.sac ? 1 : 0;
+    if (s.pending && !s.pending.plan && s.t >= s.pending.at - (LEAD_STEPS + 0.5) * STEP) s.pending.plan = plan(k + Math.max(0, Math.round((s.pending.at - s.t) / STEP)));
     // a jump that is due starts now
     if (s.pending && s.t >= s.pending.at - 1e-9) start();
     // decide whether to jump: the eye-crossing rule [trigger]
@@ -122,9 +126,10 @@ export function makeSim({ cond = 'healthy', sacc = 'accurate', speed = 20, auto 
       }
     }
   }
-  function start() {
-    s.pending = null;
-    const j = s.k - Math.round(CATCHUP.sample / STEP), J = at(j), v = tvel(j);
+  // The size of the jump that starts at step k0, now or in the next few steps. The nerve signal comes before the
+  // movement, so the jump is settled when its burst begins.
+  function plan(k0) {
+    const j = k0 - Math.round(CATCHUP.sample / STEP), J = at(j), v = tvel(j);
     const pe = [B.th[J] - B.eh[J], B.tv[J] - B.ev[J]];
     const rs = [v[0] - B.ph[J], v[1] - B.pv[J]];
     if (learned()) {
@@ -134,14 +139,17 @@ export function makeSim({ cond = 'healthy', sacc = 'accurate', speed = 20, auto 
       // before a turn is sized for where the target will be.
       const g = PURSUIT.gain[s.cond], a0 = len2(CATCHUP.pe * pe[0] + CATCHUP.rs * rs[0], CATCHUP.pe * pe[1] + CATCHUP.rs * rs[1]);
       const H = CATCHUP.sample + duration(a0);
-      rs[0] = (1 - g) * (ahead(H - CATCHUP.sample) - B.th[J]) / H;
+      rs[0] = (1 - g) * (ahead((k0 - s.k) * STEP + H - CATCHUP.sample) - B.th[J]) / H;
     }
     const m = len2(rs[0], rs[1]);
     const w = m <= CATCHUP.rsKnee ? CATCHUP.rs : (CATCHUP.rs * CATCHUP.rsKnee + CATCHUP.rsFast * (m - CATCHUP.rsKnee)) / m;  // seconds
     const f = CATCHUP.over[s.sacc];
     const A = [f * (CATCHUP.pe * pe[0] + w * rs[0]), f * (CATCHUP.pe * pe[1] + w * rs[1])], a = len2(A[0], A[1]);
-    if (a < 0.1) return;
-    s.sac = { t0: s.t, D: duration(a), A, amp: a, E0: s.E.slice(), T0: s.T.slice(), Tv0: tvel(s.k), auto: s.auto };
+    return a < 0.1 ? null : { t0: s.t + (k0 - s.k) * STEP, D: duration(a), A, amp: a };
+  }
+  function start() {
+    const q = s.pending.plan; s.pending = null; if (!q) return;
+    s.sac = { ...q, t0: s.t, E0: s.E.slice(), T0: s.T.slice(), Tv0: tvel(s.k), auto: s.auto };
   }
   function end(q) {
     s.sac = null; s.lastEnd = s.t;
@@ -191,6 +199,12 @@ export function makeSim({ cond = 'healthy', sacc = 'accurate', speed = 20, auto 
         num += (B.ph[J] * vh + B.pv[J] * vv) / Math.sqrt(v2); den += Math.sqrt(v2); n++;
       }
       return n > 200 ? num / den : null;
+    },
+    // the jump whose burst is in the nerves now: its speed, `lead` from now, and which way it goes. null between bursts.
+    burst() {
+      const q = s.sac && s.t + NEURON.lead < s.sac.t0 + s.sac.D ? s.sac : s.pending && s.pending.plan; if (!q) return null;
+      const u = (s.t + NEURON.lead - q.t0) / q.D; if (u < 0 || u > 1) return null;
+      const v = 30 * u * u * (1 - u) * (1 - u) / q.D; return { v: [q.A[0] * v, q.A[1] * v], u: [q.A[0] / q.amp, q.A[1] / q.amp] };
     },
     recent(win = 5) { return s.events.filter((e) => e.t1 > s.t - win); },
     learned,
@@ -315,10 +329,17 @@ export const PULL = Object.fromEntries(MUSCLES.map((m) => {
 }));
 // pulling axis for the left eye: the mirror image (a turning axis flips its y and z when x is mirrored)
 export const pullFor = (id, side) => { const a = PULL[id]; return side > 0 ? a : [a[0], -a[1], -a[2]]; };
-// nerve signal in spikes per second for a muscle, given the eye's turn (deg) and turning speed (deg/s) as rotation vectors
-export function rate(id, side, turn, speed) {
-  const a = pullFor(id, side), p = a[0] * turn[0] + a[1] * turn[1] + a[2] * turn[2], v = a[0] * speed[0] + a[1] * speed[1] + a[2] * speed[2];
-  return clamp(NEURON.r0 + NEURON.k * p + NEURON.r * v, 0, NEURON.max);
+// The way each muscle's nerve cells count. A cell in these nuclei follows either sideways movements or up and down ones
+// [king]: the cells of the outer and inner muscles follow sideways, those of the other four up, down and twist.
+export const COUNTS = Object.fromEntries(MUSCLES.map((m) => {
+  const [x, y, z] = PULL[m.id], l = Math.hypot(x, z); return [m.id, Math.abs(y) > 0.9 ? [0, Math.sign(y), 0] : [x / l, 0, z / l]];
+}));
+// Nerve signal in spikes per second for a muscle, given the eye's turn (deg) and its smooth turning speed (deg/s) as
+// rotation vectors, and the saccade whose burst is in the nerves now (makeSim's burst()), if any.
+export function rate(id, side, turn, speed, burst = null) {
+  const c = COUNTS[id], a = side > 0 ? c : [c[0], -c[1], -c[2]], along = (w) => a[0] * w[0] + a[1] * w[1] + a[2] * w[2];
+  const on = burst ? along([burst.u[1], -burst.u[0], 0]) : 0, silent = 1 - smooth((-on - 0.1) / 0.2);      // (nearly across the way it counts, a saccade neither drives nor silences it)
+  return silent * clamp(NEURON.r0 + NEURON.k * along(turn) + NEURON.r * (along(speed) + (burst ? along([burst.v[1], -burst.v[0], 0]) : 0)), 0, NEURON.max);
 }
 
 // ---- the muscles' bodies: what the picture draws, and what the tests check for shared space ----
@@ -355,7 +376,7 @@ export function muscleShape(m, s, e) {
 // lie round it. Returns the points, their normals, and each ring's middle and frame (ringsOnly: just the rings).
 // round: a tube that runs into the eye (the optic nerve). It is not bent round the eye, and no ring is turned over
 // from the one before it, which on a tube that points at the eye's center would leave a crack.
-export function tube(at, L, frame, shape, center, extra = null, ringsOnly = false, round = false) {
+export function tube(at, L, frame, shape, center, extra = null, ringsOnly = false, round = false, aside = null) {
   const { ns, na } = TUBE, pos = ringsOnly ? null : new Float32Array(ns * (na + 1) * 3), nor = ringsOnly ? null : new Float32Array(ns * (na + 1) * 3), rings = [];
   let prevW = null, prevB = null;
   for (let i = 0; i < ns; i++) {
@@ -366,7 +387,7 @@ export function tube(at, L, frame, shape, center, extra = null, ringsOnly = fals
     prevW = w;
     let b = vcross(t, w); if (vdot(b, round && prevB ? prevB : vsub(p, center)) < 0) b = vmul(b, -1);
     prevB = b;
-    const [hw, hh, lift = 0] = shape(s, L - s), C = vadd(p, vmul(b, lift + (extra ? extra[i] : 0))), rC = Math.hypot(...vsub(C, center)), out1 = vnorm(vsub(C, center));
+    const [hw, hh, lift = 0] = shape(s, L - s), C = vadd(vadd(p, vmul(b, lift + (extra ? extra[i] : 0))), aside ? aside[i] : [0, 0, 0]), rC = Math.hypot(...vsub(C, center)), out1 = vnorm(vsub(C, center));
     // near the eye the muscle lies on it: its width curves round the eye instead of standing off it flat
     const k2 = !round && rC < EYE_R + 4 ? smooth((EYE_R + 4 - rC) / 3) : 0;
     for (let j = 0; j <= na && !ringsOnly; j++) {
@@ -383,6 +404,22 @@ export function tube(at, L, frame, shape, center, extra = null, ringsOnly = fals
   }
   return { pos, nor, rings, L };
 }
+// How far a point (from the eye's center) must go, and which way, to be out of a muscle's body: null if it is outside.
+function wayOut(X, R, near) {
+  let far = 0, out = null; const r = Math.hypot(...X);
+  for (const k of near) {
+    const p = R[k], q = R[k + 1], dx = X[0] - p.C[0], dy = X[1] - p.C[1], dz = X[2] - p.C[2]; if (dx * dx + dy * dy + dz * dz > 49) continue;
+    const e = vsub(q.C, p.C), f = (dx * e[0] + dy * e[1] + dz * e[2]) / vdot(e, e); if (f < 0 || f > 1) continue;
+    const mix = (g, h) => g + (h - g) * f, C = vadd(p.C, vmul(e, f)), w = vadd(p.w, vmul(vsub(q.w, p.w), f)), hw = mix(p.hw, q.hw), hh = mix(p.hh, q.hh), k2 = mix(p.k2, q.k2), d = vsub(X, C);
+    // near the eye the body curves round it (see tube): there height is height over the eye, and width is measured round it
+    const rC = Math.hypot(...C), b0 = vadd(p.b, vmul(vsub(q.b, p.b), f)), up = vmul(X, 1 / r), b = vnorm(vadd(vmul(b0, 1 - k2), vmul(up, k2)));
+    const x = mix2(vdot(d, w), vdot(up, w) * rC / Math.max(0.5, vdot(up, vmul(C, 1 / rC))), k2) / hw, y = mix2(vdot(d, b0), r - rC, k2) / hh, rho = Math.hypot(x, y); if (rho >= 1) continue;
+    const g = Math.max(1e-3, Math.hypot(x / hw, y / hh)) / Math.max(rho, 1e-3), deep = Math.min((1 - rho) / g, hw);
+    if (deep > far) { far = deep; out = vmul(vnorm(vadd(vmul(w, x / hw), vmul(b, y / hh))), deep); }
+  }
+  return out;
+}
+const mix2 = (a, b, f) => a + (b - a) * f;
 // The optic nerve: from the back of the eye, a little toward the nose, to the back of the orbit, with slack.
 export function opticNerve(R, side = 1, center = [0, 0, 0]) {
   const mir = (p) => [side * p[0], p[1], p[2]], ex = rot(R, mir(OPTIC.exit)), out = vnorm(ex), P3 = mir(OPTIC.apex);
@@ -487,6 +524,29 @@ export function muscleBody(m, R, side = 1, center = [0, 0, 0], under = null, hol
       for (let i = 0; i < ns; i++) { let a = 0; for (let k = i - W; k <= i + W; k++) a += wide[clamp(k, 0, ns - 1)]; extra[i] = a / (2 * W + 1) * smooth((Ld - body.rings[i].s) / 4); }
       body = tube(at, Ld, frame, shape, center, extra);
     } else body = tube(at, Ld, frame, shape, center);
+  }
+  // Where the two cross at a slant, or lie side by side farther back, the lift along the ring's own direction is not enough. What is still inside
+  // the other body is moved out of it by the shortest way, and the rings on either side go some of the way with it.
+  if (under && under.length) {
+    const { na } = TUBE, W = 3; let aside = null;
+    for (let pass = 0; pass < 4; pass++) {
+      const push = Array.from({ length: ns }, () => null); let any = false;
+      for (let i = 0; i < ns; i++) for (const u of under) {
+        // (only the rings of the other body that this ring can reach)
+        const g = body.rings[i], near = []; for (let k = 0; k + 1 < u.rings.length; k++) { const q = u.rings[k], x = q.C[0] - g.C[0], y = q.C[1] - g.C[1], z = q.C[2] - g.C[2], reach = Math.max(g.hw, g.hh) + Math.max(q.hw, q.hh) + 2; if (x * x + y * y + z * z < reach * reach) near.push(k); }
+        if (near.length) for (let j = 0; j < na; j++) {
+          const k = (i * (na + 1) + j) * 3, X = [body.pos[k] - center[0], body.pos[k + 1] - center[1], body.pos[k + 2] - center[2]];
+          const v = wayOut(X, u.rings, near); if (v && vdot(v, v) > 4e-4 && (!push[i] || vdot(v, v) > vdot(push[i], push[i]))) { push[i] = v; any = true; }
+        }
+      }
+      if (!any) break;
+      aside ||= Array.from({ length: ns }, () => [0, 0, 0]);
+      const old = aside; aside = old.map((a, i) => {
+        let v = [0, 0, 0], sum = 0, most = 0; for (let k = Math.max(0, i - W); k <= Math.min(ns - 1, i + W); k++) if (push[k]) { const g = 1 - Math.abs(k - i) / (W + 1), l = Math.hypot(...push[k]); v = vadd(v, vmul(push[k], g)); sum += g; most = Math.max(most, l * g); }
+        const l = Math.hypot(...v); return l > 1e-6 ? vadd(a, vmul(v, 1.15 * most / l * smooth((Ld - body.rings[i].s) / 1.5) * smooth(body.rings[i].s / 4))) : a;
+      });
+      body = tube(at, Ld, frame, shape, center, extra, false, false, aside);
+    }
   }
   body.extra = extra; body.L = L; body.I = vadd(path.I, center);
   // of a muscle that runs through the loop, only the stretch from the loop to the eye can lie under another, and of

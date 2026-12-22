@@ -1,8 +1,8 @@
 // Overshoot saccades: the 3D picture. Two eyes with their six muscles and optic nerves, and the screen they
 // watch, all at true size in mm. The screen's picture (grid, target, where the eyes land) is drawn on a 2D canvas
 // and shown on the screen as a texture. Nothing here decides anything: it draws what model.js computes.
-import { program, meshBuffers, normals, perspective, lookAt, mul4 } from '../gl/gl.js?v=36d5478c';
-import { EYE_R, MUSCLES, SCREEN, TUBE, eyeMuscles, eyeCenter, rot, onScreen, LOOP_R, BAR_R, LOOP_N, whiteTo, opticNerve, IRIS } from './model.js?v=36d5478c';
+import { program, meshBuffers, normals, perspective, lookAt, mul4 } from '../gl/gl.js?v=5f7524ea';
+import { EYE_R, MUSCLES, SCREEN, TUBE, eyeMuscles, eyeCenter, rot, onScreen, LOOP_R, BAR_R, LOOP_N, whiteTo, opticNerve, IRIS } from './model.js?v=5f7524ea';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aT;

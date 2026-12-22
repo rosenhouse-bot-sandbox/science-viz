@@ -68,20 +68,27 @@ export function sunAt(day, hour = HOUR, lat = LAT) {
 
 // The light that reaches a level leaf in the open under a clear sky, in lux.
 //  - The direct beam: 1.353 kW/m2 x 0.7^(AM^0.678) across the beam (Meinel and Meinel 1976, as given by PVEducation,
-//    "Air Mass"), with the air mass AM of Kasten and Young (1989). On a level leaf it is that times the sine of the Sun's height.
-//  - The sky: about a tenth of the direct beam while the Sun is up (PVEducation), and never less than twilight gives:
-//    about 400 lux as the Sun sets, falling to about 3.4 lux at the end of civil twilight (Sun 6 degrees down).
+//    "Air Mass"), with the air mass AM of Kasten and Young (1989), times CLEAR, what Kyoto's air lets through of that in each
+//    month. On a level leaf it is that times the sine of the Sun's height.
+//  - The sky: SKY times the direct beam while the Sun is up, and never less than twilight gives: about 400 lux as the Sun
+//    sets, falling to about 3.4 lux at the end of civil twilight (Sun 6 degrees down).
+//  - CLEAR and SKY are from NASA's record for Kyoto (POWER, clear-sky beam and diffuse irradiance at 35.01 N, 135.77 E, the two
+//    hours about 4 PM, 2015 to 2024). Summer air is hazy: the beam is weaker and the sky gives a larger share than in winter.
+//  - `blue` is the part of the sky's light that the air itself scatters, which is blue: the share it gives in the clearest month.
+//    Droplets of haze scatter all wavelengths alike, so what they add is white.
 //  - After sunset only the sky's light is left.
 // `rel` is that light as a share of the most the leaf gets at this hour in the year.
 const LUX = 110;                          // lux for each watt per square metre of daylight (luminous efficacy, roughly 95 to 125)
 const SET = -0.833;                       // the Sun's height, in degrees, as its top goes below the horizon
 export function airMass(deg) { const z = 90 - deg; return 1 / (Math.cos(z * Math.PI / 180) + 0.50572 * Math.pow(96.07995 - z, -1.6364)); }
+const CLEAR = [0.94, 0.88, 0.78, 0.73, 0.74, 0.685, 0.705, 0.735, 0.76, 0.845, 0.87, 0.965], SKY = [0.13, 0.17, 0.23, 0.27, 0.27, 0.31, 0.28, 0.24, 0.20, 0.15, 0.13, 0.12];
+const byMonth = (T, day) => { const t = (((day - 0.5) / 365 * 12 - 0.5) % 12 + 12) % 12, i = Math.floor(t); return mix(T[i], T[(i + 1) % 12], smooth(t - i)); };
 function lux(day, hour) {
   const deg = sunAt(day, hour).el * 180 / Math.PI;
-  const beam = deg > SET ? 1353 * Math.pow(0.7, Math.pow(airMass(deg), 0.678)) * LUX : 0;
+  const beam = deg > SET ? 1353 * Math.pow(0.7, Math.pow(airMass(deg), 0.678)) * byMonth(CLEAR, day) * LUX : 0;
   const twilight = deg > SET ? 400 : 400 * Math.pow(3.4 / 400, (SET - deg) / (SET + 6));
-  const direct = beam * Math.max(Math.sin(deg * Math.PI / 180), 0), sky = Math.max(0.1 * beam, twilight);
-  return { deg, beam, direct, sky, total: direct + sky };
+  const direct = beam * Math.max(Math.sin(deg * Math.PI / 180), 0), sky = Math.max(byMonth(SKY, day) * beam, twilight);
+  return { deg, beam, direct, sky, total: direct + sky, blue: 0.12 / byMonth(SKY, day) };
 }
 const MOST = {};
 export function lightAt(day, hour = HOUR) {
@@ -105,6 +112,8 @@ export const FOCUS = { bud: 86, d0: 325.5, sun: 1, drop: 362.5, land: 365 };
 export function timetable(sun, r1, r2) {
   const d0 = 332.5 - 7 * sun + (r1 - 0.5) * 6;                // the day it stops renewing chlorophyll
   const drop = Math.min(360.5, d0 + 17 + r2 * 8);             // the day it falls
+  // Buds open from 26 March to 5 April. Growers near Kyoto give late March for the first buds (Aonagi garden, east Aichi, much the
+  // same spring), and in Kyoto the flowers, which come with the young leaves, usually show from mid-April (Souda Kyoto, 2018).
   return { bud: 85 + r1 * 11, d0, sun: 0.12 + 0.88 * sun, drop, land: drop + FALL_DAYS };
 }
 export const FALL_DAYS = 2.5;             // a fall is spread over this much of the slider so that it can be seen

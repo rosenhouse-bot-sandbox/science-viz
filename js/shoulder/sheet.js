@@ -11,7 +11,7 @@
 // at rest the muscle is drawn thicker, and where it covers more, thinner, so that its volume stays the same.
 //
 // Everything is worked out afresh from the pose, so the shape never depends on how the arm got there.
-import { V, K, binU } from './geom.js?v=1d8ad641';
+import { V, K, binU } from './geom.js?v=e8357c70';
 
 const NA = 25, NT = 21, EVEN = 3;           // fibers across the sheet, points along each; how often the way out is evened out
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));

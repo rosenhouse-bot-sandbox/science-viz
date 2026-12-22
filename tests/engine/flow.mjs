@@ -132,6 +132,23 @@ for (const [phi, name] of [[300, 'compression'], [420, 'power']]) {
   ok(moved === 0, `${moved} dots pass a shut valve during ${name}`);
 }
 
+// at every angle: gas moves between a port and the cylinder only while that port's valve is open, and a valve that has shut has
+// pressed its gas off the seat, not flat onto it
+for (const [name, side, lift] of [['intake', 1, M.liftIn], ['exhaust', -1, M.liftEx]]) {
+  const was = new Int8Array(P.n * P.cycles).fill(-1), A = M.VALVE_AXIS, S = M.VALVE_SEAT; let crossed = 0, first = 0, flat = 0;
+  for (let phi = 0; phi < 720; phi += 5) {
+    const shut = lift(phi) <= 0 && lift(phi - 5) <= 0, justShut = lift(phi) <= 0 && lift(phi - 15) > 0;
+    for (let i = 0; i < P.n; i++) for (let k = 0; k < P.cycles; k++) {
+      const id = i * P.cycles + k; if (!F.at(P, i, phi + 720 * k, at, k) || at[2] * side < 0.0005 || Math.hypot(at[0], at[2]) > M.BORE - 0.0003) { was[id] = -1; continue; }
+      const now = F.inChamber(at[0], at[1] - 0.0001, at[2]) ? 1 : 0; if (shut && was[id] >= 0 && was[id] !== now) { if (!crossed) first = phi; crossed++; } was[id] = now;
+      if (justShut) { const y = at[1] - S[1], z = at[2] * side - S[2], t = y * A[1] + z * A[2], r = Math.hypot(Math.abs(at[0]) - 0.0175, y - A[1] * t, z - A[2] * t); if (Math.abs(t) < 0.0002 && r > F.RP + 0.0002 && r < 0.0148) flat++; }
+    }
+  }
+  ok(crossed === 0, `${crossed} dots go past the ${name} valves while they are shut, the first at ${first}°`);
+  ok(flat <= 2, `${flat} dots lie flat between the ${name} valves and their seats when they have just shut`);
+  console.log(`${name} valves shut: ${crossed} dots go past them, ${flat} lie on their seats`);
+}
+
 // the same paths every time
 { const Q = run(); let same = Q.time.length === P.time.length; for (let i = 0; same && i < P.pos.length; i += 97) same = P.pos[i] === Q.pos[i]; ok(same, 'two runs give different paths'); }
 

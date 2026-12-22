@@ -1,20 +1,21 @@
 // Gears on a cube and an octahedron, the workshop: for each part, its dimensioned drawing, and how it is made on a
 // lathe and a mill, step by step. The state is which toy, which part, which view, the machine time, and the camera.
-import { MM, parts, unitMM } from './model.js?v=6684d97b';
-import { planOf, startOf, MANDREL, PARTS, NAMES, by, SHOWN } from './plan.js?v=6684d97b';
-import { gearSpec, screwSpec, coreSpec, bearingSpec, cutterProfile, sideSetting } from './spec.js?v=6684d97b';
-import { VISE, SQUARE, VBLOCK, boxOf, viseSeat, barSides, gripOf } from './fixture.js?v=6684d97b';
-import { timeline, makeReplay, gapCut, DZ } from './cut.js?v=6684d97b';
-import { makeLook } from './look.js?v=6684d97b';
-import { makeShop, M4, HEAD, TURN, turnedMesh, milledMesh, holeMesh, slotMesh } from './shop.js?v=6684d97b';
-import { grow, lathe, box, gearMesh, smallParts } from './mesh.js?v=6684d97b';
-import { collisions, filled, turnedEnvelope } from './collide.js?v=6684d97b';
-import { cutting, chipMesh, rnd } from './chips.js?v=6684d97b';
-import { drawing } from './drawing.js?v=6684d97b';
-import { perspective, lookAt, mul4 } from '../gl/gl.js?v=6684d97b';
-import { dot, cross, norm, bodyFaces } from './model.js?v=6684d97b';
-import { gamepad } from '../gamepad/gamepad.js?v=6684d97b';
-import { touchSliders } from '../touch/slider.js?v=6684d97b';
+import { MM, parts, unitMM } from './model.js?v=9d9030e8';
+import { planOf, startOf, MANDREL, PARTS, NAMES, by, SHOWN } from './plan.js?v=9d9030e8';
+import { gearSpec, screwSpec, coreSpec, bearingSpec, cutterProfile, sideSetting } from './spec.js?v=9d9030e8';
+import { VISE, SQUARE, VBLOCK, boxOf, viseSeat, barSides, gripOf } from './fixture.js?v=9d9030e8';
+import { timeline, makeReplay, gapCut, DZ } from './cut.js?v=9d9030e8';
+import { makeLook } from './look.js?v=9d9030e8';
+import { makeShop, M4, HEAD, TURN, turnedMesh, milledMesh, holeMesh, slotMesh } from './shop.js?v=9d9030e8';
+import { grow, lathe, box, gearMesh, smallParts } from './mesh.js?v=9d9030e8';
+import { collisions, filled, turnedEnvelope } from './collide.js?v=9d9030e8';
+import { cutting, chipMesh, offBit, offCutter, offDrill, land, PILE } from './chips.js?v=9d9030e8';
+import { drawing } from './drawing.js?v=9d9030e8';
+import { PLAIN } from './facts.js?v=9d9030e8';
+import { perspective, lookAt, mul4 } from '../gl/gl.js?v=9d9030e8';
+import { dot, cross, norm, bodyFaces } from './model.js?v=9d9030e8';
+import { gamepad } from '../gamepad/gamepad.js?v=9d9030e8';
+import { touchSliders } from '../touch/slider.js?v=9d9030e8';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -210,29 +211,36 @@ function frameOf() {
   items.push(chipsOf(r, op, tool, cutting));
   return { items, cutting, axis: spinAxis, tip: cutTip, shift: millShift };
 }
+// the height of what lies under the point q: the top slide, the cross slide, the carriage or the bed, with the cross slide at (tx, z)
+const slidesTop = (q, tx, z) => { const dx = Math.abs(q[0] - tx), dz = q[2] - z; return dx < 15 && dz > -8 && dz < 40 ? -53 : dx < 26 && dz > -40 && dz < 44 ? -65 : dx < 32 && Math.abs(q[2]) < 58 ? -81 : -113; };
+const lathePile = [];
 // the chips: flying off the tool while its edge is in metal, and piled below the work (see chips.js)
 function chipsOf(r, op, tool, cutting) {
   const lathe = op.machine === 'lathe', tail = tailTool(tool);
   let src = null, floor, pile;
   if (lathe) {
-    // off a turning tool: down and out toward the operator; out of a drilled hole: out round the drill, along it
+    // out of a drilled hole they come round the drill
     const L = r.lathe, end = Math.max(op.dir * (L.z0 - op.zJaw), op.dir * (L.z0 + (L.n - 1) * DZ - op.zJaw));
-    if (cutTip) src = tail ? { at: [end + 0.5, 0, 0], vel: (i) => { const a = rnd(i, 1) * 6.283, v = 150 + 250 * rnd(i, 2); return [80 + 200 * rnd(i, 9), v * Math.cos(a), v * Math.sin(a)]; } }
-      : { at: cutTip, vel: (i) => [(rnd(i, 1) - 0.5) * 300, -100 - 350 * rnd(i, 2), 150 + 400 * rnd(i, 9)] };
-    // they land on the cross slide (it carries them along), the compound, or the bed (sizes from shop.js)
-    const sl = slide, top = -65, bed = -113.5;
-    floor = (q) => { const dx = q[0] - sl.tx, dz = q[2] - sl.z; return Math.abs(dx) < 18 && dz > -8 && dz < 40 ? -53 : Math.abs(dx) < 26 && dz > -40 && dz < 44 ? top : bed; };
-    pile = (i) => [sl.tx + (rnd(i, 11) - 0.5) * 50, top + 0.3, sl.z - 39 + 30 * rnd(i, 12)];
+    if (cutTip) src = tail ? { at: [end + 0.5, 0, 0], vel: (i) => offDrill(i, [1, 0, 0], 0.5) } : { at: cutTip, vel: offBit };
+    // they land on the slides or the bed (sizes from shop.js)
+    const sl = slide, px = tail || tool.type === 'boring' ? 0 : tool.left ? -7 : 7;
+    floor = (q) => { const dx = q[0] - sl.tx - px, dz = q[2] - sl.z; return dx > -7 && dx < 15 && dz > 13 && dz < 37 ? 4 : slidesTop(q, sl.tx, sl.z); };      // some hit the tool post
+    // a slide carries along the chips that have landed on it, and the ones on the bed stay
+    if (!lathePile.length) for (let i = 0; i < PILE; i++) lathePile.push(land([0, 0, 15], offBit(i), 1, (q) => slidesTop(q, 0, 15)));
+    pile = (i) => { const q = lathePile[i], y = q[1]; return [q[0] + (y < -82 ? 12 : sl.tx), y, q[2] + (y > -66 ? sl.z - 15 : 0)]; };
   } else {
-    // off a milling cutter: out round it, a little up its axis
-    const s = spinAxis ? spinAxis.s : [0, 0, 1], e = norm(Math.abs(s[2]) < 0.9 ? cross(s, [0, 0, 1]) : cross(s, [1, 0, 0])), f = cross(s, e);
-    if (cutTip) src = { at: cutTip, vel: (i) => { const a = rnd(i, 1) * 6.283, v = 250 + 600 * rnd(i, 2), u = 80 + 250 * rnd(i, 9); return [0, 1, 2].map((k) => v * (Math.cos(a) * e[k] + Math.sin(a) * f[k]) + u * s[k]); } };
+    // a cutter's teeth throw them the way the teeth are going; a drill's flutes carry them out all round it
+    const s = spinAxis ? spinAxis.s : [0, 0, 1];
+    if (cutTip) {
+      const d = cutTip.map((v, k) => v - spinAxis.p[k]), a = dot(d, s), arm = d.map((v, k) => v - a * s[k]);
+      src = { at: cutTip, vel: Math.hypot(...arm) > 0.5 ? (i) => offCutter(i, arm, s, TURN) : (i) => offDrill(i, s) };
+    }
     // they land in the vise, on its jaws, or on the table (sizes from shop.js)
     const vise = op.hold === 'vise' || op.hold === 'colletblock', o = viseW / 2;
     const slot = (y) => [-50, 0, 50].some((c) => Math.abs(y - c) < 7);
     floor = (q) => (!vise || Math.abs(q[0]) > 52 || q[1] < -95 || q[1] > 75 ? (slot(q[1]) ? -14 : 0) : Math.abs(q[1]) > o + 0.5 && Math.abs(q[1]) < o + 28 ? 56 : 30);
-    const c = target;
-    pile = (i) => { const a = rnd(i, 11) * 6.283, d = 12 + 40 * Math.sqrt(rnd(i, 12)), q = [c[0] + d * Math.cos(a), c[1] + d * Math.sin(a), 0]; q[2] = floor(q) + 0.3; return q; };
+    // The cuts go every way in turn, so the pile lies all round the work, and clear of it.
+    pile = (i) => { const v = offDrill(i, [0, 0, 1]), k = Math.max(1, 12 / (0.03 * Math.hypot(v[0], v[1]))); return land(target, [v[0] * k, v[1] * k, v[2]], 2, floor); };
   }
   const key = 'C' + cur.key + st.t.toFixed(3) + (cutTip ? cutTip.map((x) => x.toFixed(2)).join() : '');
   chipKey = dynSet(shop.dyn.chips, key, chipKey, () => chipMesh({ spans: cur.spans[r.op], t: st.t, rate: rateAt(st.t), pileRate: cur.rate, src, up: lathe ? 1 : 2, floor, pile }));
@@ -716,6 +724,7 @@ function controls() {
 function start() {
   if (!gl) throw new Error('This browser does not offer WebGL 2.');
   look = makeLook(gl); shop = makeShop(gl, !!look);
+  $('plain').textContent = PLAIN; $('plain').hidden = !!look;
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shop = null; });
   cv.addEventListener('webglcontextrestored', () => { look = makeLook(gl); shop = makeShop(gl, !!look); meshCache.clear(); partKey = holeKey = slotKey = chipKey = ''; touch(); });
   $('loading').hidden = true;

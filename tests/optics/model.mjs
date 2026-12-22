@@ -445,7 +445,7 @@ begin('the glasses: the eye, its lens and the power that wins');
   // spherical aberration: light from the far point, through the cornea 1.5 mm from its middle, against the measured average
   const far = 1000 / K, o = trace({ surfaces: [{ ...cornea, h: 4 }], bounds: [-1000, -100, 1000, 100] }, { x: far, y: 0, dx: -far, dy: 1.5, nm: 550 }), k = o.pts.length;
   const sl = (o.pts[k - 1] - o.pts[k - 3]) / (o.pts[k - 2] - o.pts[k - 4]), sa = (n / (o.pts[k - 4] - o.pts[k - 3] / sl) - n / len) * 1000;
-  const measured = 24 * Math.sqrt(5) * 0.18e-3 * 1.5 ** 2 / 3 ** 4 * 1000;      // +0.18 µm of Zernike spherical aberration over a 6 mm pupil (Kingston and Cox 2013)
+  const measured = 24 * Math.sqrt(5) * 0.13e-3 * 1.5 ** 2 / 3 ** 4 * 1000;      // 0.13 µm of normalized Zernike spherical aberration over a 6 mm pupil (Salmon and van de Pol 2006)
   check(Math.abs(sa / measured - 1) < 0.03, `the model eye is ${sa.toFixed(2)} D stronger 1.5 mm from its middle; an average eye is ${measured.toFixed(2)} D`);
   const wins = [];
   let best = [Infinity, 0], d = 0;

@@ -155,6 +155,14 @@ void lipid(out vec3 pos, out vec3 nrm, out vec3 col, out float scale, out float 
 }
 `;
 
+const NOISE = `float hash3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vnoise(vec3 x){
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+`;
+
 const SPHERE_OUT = `
 out vec2 vUv; out vec3 vCenterV; out float vRad; out vec3 vMemN; out vec3 vColor; out vec3 vMisc; out float vCat; out float vFade;
 `;
@@ -174,13 +182,7 @@ void main(){
 export const sphereFS = HEAD + SKY + `
 in vec2 vUv; in vec3 vCenterV; in float vRad; in vec3 vMemN; in vec3 vColor; in vec3 vMisc; in float vCat; in float vFade;
 out vec4 o;
-float hash3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float vnoise(vec3 x){
-  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-// The nearest of n points laid evenly over a sphere on one spiral (inverse spherical Fibonacci mapping: Keinert et al.,
+` + NOISE + `// The nearest of n points laid evenly over a sphere on one spiral (inverse spherical Fibonacci mapping: Keinert et al.,
 // ACM Trans. Graph. 34:193, 2015). Returns its direction and its number.
 vec4 nearestHead(vec3 p, float n){
   const float G = 1.61803398875;
@@ -218,7 +220,7 @@ void main(){
     vec3 L = normalize(vec3(-0.38, 0.58, 0.72));
     if(style > 1.5){
       vec3 nw = transpose(mat3(uView)) * n;
-      if(style > 2.5) col *= 0.80 + 0.36 * vnoise(nw * 5.0 + vMisc.z * 31.0);      // a mitochondrion's mottled skin
+      if(style > 2.5) col *= 0.80 + 0.36 * vnoise(nw * 5.0 + vMisc.z * 31.0);      // a nucleus's mottled skin
       else {
         // Another vesicle: the same lipids as ours, one headgroup to every ${glf(0.68)} nm^2, for as long as they are wider than a pixel.
         float a = vMisc.z * 40.0, ca = cos(a), sa = sin(a), near = 1.0 - smoothstep(0.22, 0.5, fwidth(vUv.x) * vRad);
@@ -306,6 +308,81 @@ void main(){
   vc.xy += aCorner * rad;
   bool gone = rad < 0.01 || fade < 0.02 || (uBall.y > 0.5 && !big && cutDist(pos) < 0.0) || (halo ? (abs(style - 1.0) > 0.5 && !soft) : soft);
   gl_Position = gone ? vec4(2.0, 2.0, 2.0, 1.0) : uProj * vc;
+}`;
+
+// Microtubules, mitochondria and bundles of actin: a tube of one radius along each piece of a path, round at its ends, so that pieces
+// that meet have one unbroken surface. Each piece is the box round it, and the picture finds where each line of sight meets the tube.
+export const tubeVS = HEAD + `
+layout(location=1) in vec4 aA;      // one end, and the radius
+layout(location=2) in vec4 aB;      // the other end, and what it is: 0 a bundle of filaments, 3 a mitochondrion, 5 a microtubule
+layout(location=3) in vec4 aC;      // color, and how far along its path the first end is
+flat out vec4 vA, vB, vC; out vec3 vW;
+void main(){
+  int b = 1 << gl_VertexID;                       // the corners of a box, as one strip of 14
+  vec3 c = vec3((0x287a & b) != 0, (0x02af & b) != 0, (0x31e3 & b) != 0) * 2.0 - 1.0;
+  vec3 ax = aB.xyz - aA.xyz; float L = length(ax); ax /= L;
+  vec3 e = normalize(cross(ax, abs(ax.y) > 0.9 ? vec3(1, 0, 0) : vec3(0, 1, 0))), f = cross(ax, e);
+  vA = aA; vB = aB; vC = aC;
+  vW = 0.5 * (aA.xyz + aB.xyz) + ax * c.x * (0.5 * L + aA.w * 1.05) + (e * c.y + f * c.z) * aA.w * 1.05;
+  gl_Position = uProj * uView * vec4(vW, 1.0);
+}`;
+
+export const tubeFS = HEAD + CUT + SKY + `
+flat in vec4 vA, vB, vC; in vec3 vW;
+uniform vec3 uBall;      // as for the balls: (unused), apply cutaway, clear the line of sight
+out vec4 o;
+` + NOISE + `
+void main(){
+  // everything is measured from the middle of the piece, so that a thin tube seen from far off keeps its shape
+  vec3 mid = 0.5 * (vA.xyz + vB.xyz), ax = vB.xyz - vA.xyz, rd = normalize(vW - uCamPos), ro = uCamPos - mid;
+  float L = length(ax), R = vA.w, far = -dot(ro, rd); ax /= L; ro += rd * far;
+  vec3 w0 = ro + ax * 0.5 * L;
+  float b = dot(rd, ax), d = dot(rd, w0), e = dot(ax, w0);
+  float s = clamp((e - b * d) / max(1.0 - b * b, 1e-6), 0.0, L), edge = length(w0 + rd * (s * b - d) - ax * s) / R;      // how near the line of sight comes to the middle line
+  float aa = fwidth(edge), alpha = 1.0 - smoothstep(1.0 - aa, 1.0, edge);
+  if(edge >= 1.0) discard;
+  // where it enters and leaves
+  float A = 1.0 - b * b, B = d - e * b, C = dot(w0, w0) - e * e - R * R, h = B * B - A * C;
+  vec2 t = A > 1e-6 && h > 0.0 ? (vec2(-1, 1) * sqrt(h) - B) / A : vec2(1e9);
+  for(int k = 0; k < 2; k++){
+    float y = e + t[k] * b;
+    if(t[k] > 1e8 || y < 0.0 || y > L){ vec3 oc = w0 - ax * ((t[k] > 1e8 ? e > 0.5 * L : y > L) ? L : 0.0); float q = dot(rd, oc), g = max(q * q - dot(oc, oc) + R * R, 0.0); t[k] = -q + (k == 0 ? -1.0 : 1.0) * sqrt(g); }
+  }
+  vec3 p = ro + rd * t.x; bool inside = false, face = false; float T = t.x;
+  if(far + t.x < 0.0 || (uBall.y > 0.5 && cutDist(p + mid) < 0.0)){      // sliced open: a microtubule is hollow and shows its far wall from within; the others are solid and show a cut face
+    if(far + t.y < 0.0 || (uBall.y > 0.5 && cutDist(ro + rd * t.y + mid) < 0.0)) discard;
+    T = t.y; inside = vB.w > 4.0 || far + t.x < 0.0; face = !inside;
+    if(face){ float cutAway = t.x; for(int k = 0; k < 12; k++){ float m = 0.5 * (cutAway + T); if(cutDist(ro + rd * m + mid) < 0.0) cutAway = m; else T = m; } }
+    p = ro + rd * T;
+  }
+  float y = dot(p, ax) + 0.5 * L; vec3 axis = ax * (clamp(y, 0.0, L) - 0.5 * L), nw = normalize(p - axis), n = mat3(uView) * nw, P = p + mid;
+  float pz = (uView * vec4(P, 1.0)).z, dist = far + T;
+  gl_FragDepth = ((uProj[2][2] * pz + uProj[3][2]) / -pz) * 0.5 + 0.5;
+  if(uBall.z > 0.5){
+    vec3 ab = uFocus - uCamPos; float u = dot(axis + mid - uCamPos, ab) / dot(ab, ab);
+    float fade = mix(smoothstep(R + 14.0, R + 40.0, length(axis + mid - (uCamPos + clamp(u, 0.0, 1.0) * ab))), 1.0, smoothstep(0.88, 0.96, u));
+    if(fade < 0.02) discard;
+    if(fade < 1.0) alpha *= clamp(fade + 0.25 * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5), 0.0, 1.0);
+  }
+  vec3 col = vC.rgb; float style = vB.w, px = dist * 2.0 / (uViewport.y * uLens.y);      // nm to a pixel here
+  vec3 e1 = normalize(cross(ax, abs(ax.y) > 0.9 ? vec3(1, 0, 0) : vec3(0, 1, 0))), e2 = cross(ax, e1);
+  float turn = atan(dot(nw, e2), dot(nw, e1)) / (2.0 * PI), along = vC.w + y;
+  if(style > 4.0){                                // 13 strands side by side, each a row of beads 4 nm long; the rows climb as a three-start helix
+    float pf = turn * 13.0, near = 1.0 - smoothstep(0.12, 0.34, px / 6.0), row = (along + pf * 12.0 / 13.0) / 4.0;
+    vec2 q = 2.0 * abs(fract(vec2(pf, row)) - 0.5);
+    col *= mix(0.86, 1.06 - 0.42 * pow(q.x, 3.0) - 0.22 * pow(q.y, 4.0), near);
+  } else if(style > 2.0) col *= 0.80 + 0.36 * vnoise(P / 24.0);                     // a mitochondrion's mottled skin
+  else { float near = 1.0 - smoothstep(0.2, 0.6, px / 8.0); col *= mix(0.95, 0.72 + 0.46 * vnoise(vec3(nw * 7.0 + 9.0) + ax * along / 260.0), near); }      // the filaments of a bundle
+  if(inside) n = -n;
+  if(face){
+    vec2 k = vec2(0.5, 0.0); n = -mat3(uView) * normalize(vec3(cutDist(P + k.xyy) - cutDist(P - k.xyy), 0.0, cutDist(P + k.yyx) - cutDist(P - k.yyx)));
+    vec2 q = vec2(dot(p - axis, e1), dot(p - axis, e2)) / 9.0;                      // a bundle's filaments, cut across
+    col = vC.rgb * (style < 1.0 ? mix(0.85, 0.62 + 0.5 * smoothstep(0.42, 0.3, length(fract(q + vec2(0.5 * mod(floor(q.y), 2.0), 0.0)) - 0.5)), 1.0 - smoothstep(0.2, 0.6, px / 8.0)) : 0.85);
+  }
+  float z = clamp(dot(n, -normalize((uView * vec4(P, 1.0)).xyz)), 0.0, 1.0);
+  col *= (0.36 + 0.74 * max(dot(n, normalize(vec3(-0.38, 0.58, 0.72))), 0.0)) * mix(0.45, 1.0, smoothstep(0.0, 0.62, z)) * (inside ? 0.6 : 1.0);
+  col = hilite(excite(col, P), 0.0);
+  o = vec4(haze(col, dist, length(P - uFocus), 0.90), alpha);
 }`;
 
 // Soft additive glow around self-lit particles.

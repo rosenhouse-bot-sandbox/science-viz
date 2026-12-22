@@ -63,6 +63,36 @@ export function bandMesh(b, opts = {}) {
   return { pos, tt, idx, stride: 3 };
 }
 
+// The same closed mesh with `F` steps from one slice to the next, for a part seen from close by. A pulled tendon has no corner along it, so
+// each line along the band runs through its slices as a smooth curve (Catmull and Rom's), and not as a chain of straight pieces.
+// `fill` puts the band's corners into the finer mesh. `tear(t, s)` says what is left of the thickness there, from the under side (0) to the top
+// (1), as the model's own tears do: it is taken out of the finer mesh, so that a torn edge has its true shape and not that of the slices.
+export function fineBand(b, F) {
+  const S = b.S, M = 2 * K, R = (S - 1) * F + 1, n = R * M + 2, idx = [], old = S * M;
+  for (let r = 0; r + 1 < R; r++) for (let j = 0; j < M; j++) { const a = r * M + j, q = r * M + (j + 1) % M; idx.push(a, a + M, q, q, a + M, q + M); }
+  for (let j = 0; j < M; j++) { const q = (j + 1) % M, e = (R - 1) * M; idx.push(R * M, j, q); idx.push(R * M + 1, e + q, e + j); }
+  const mixed = (from, out, w) => {                        // each value carried straight from slice to slice, w values to a corner
+    for (let r = 0; r < R; r++) { const i = Math.min(S - 2, Math.floor(r / F)), f = r / F - i; for (let j = 0; j < M * w; j++) out[r * M * w + j] = from[i * M * w + j] * (1 - f) + from[(i + 1) * M * w + j] * f; }
+    for (let k = 0; k < 2 * w; k++) out[R * M * w + k] = from[old * w + k];
+    return out;
+  };
+  const fill = (pos, tear, out) => {
+    const L = 3 * M;
+    for (let r = 0; r < R; r++) {
+      const i = Math.min(S - 2, Math.floor(r / F)), f = r / F - i, a = Math.max(0, i - 1) * L, b0 = i * L, c = b0 + L, d = Math.min(S - 1, i + 2) * L;
+      const wa = ((2 - f) * f - 1) * f / 2, wb = ((3 * f - 5) * f * f + 2) / 2, wc = ((4 - 3 * f) * f + 1) * f / 2, wd = (f - 1) * f * f / 2;
+      for (let j = 0; j < L; j++) out[r * L + j] = wa * pos[a + j] + wb * pos[b0 + j] + wc * pos[c + j] + wd * pos[d + j];
+      if (tear) for (let j = 0; j < K; j++) {
+        const left = tear(r / (R - 1), binU(j)); if (!left) continue;
+        for (let x = 0; x < 3; x++) { const hi = r * L + 3 * j + x, lo = r * L + 3 * (M - 1 - j) + x, h = out[hi], l = out[lo]; out[hi] = l + left.to * (h - l); out[lo] = l + left.from * (h - l); }
+      }
+    }
+    for (let k = 0; k < 6; k++) out[R * L + k] = pos[old * 3 + k];
+    return out;
+  };
+  return { n, idx, mixed, fill, rings: R };
+}
+
 // sphere fit (least squares) for the humeral head
 export function sphereFit(ps) {
   // normal equations for [2x 2y 2z 1] c = x²+y²+z²

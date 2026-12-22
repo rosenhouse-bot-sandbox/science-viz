@@ -38,6 +38,7 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
   await page.goto(base + '?res=0.5&look=0');   // the plain lighting: the lit one is checked on its own below
   await page.waitForFunction(() => window.__gears?.drawn.shape && document.querySelector('#shapes button'), null, { timeout: 120000 });
+  if (!(await page.locator('#plain').isVisible())) fail(`${name}: the plain lighting has no shadows, and the page does not say so`);
   if (!(await page.$eval('#oops', (e) => e.hidden))) { fail(`${name}: the picture could not start`); await page.close(); continue; }
   const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const playing = () => page.evaluate(() => window.__gears.busy);
@@ -132,6 +133,7 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
   await page.goto(base + '?res=0.4#s=cube4');
   await page.waitForFunction(() => window.__gears?.drawn.shape, null, { timeout: 180000 });
   if (!(await page.evaluate(() => window.__gears.lit))) fail('lit: the page fell back to the plain lighting');
+  if (await page.locator('#plain').isVisible()) fail('lit: the page says it has no shadows, and it has them');
   for (const id of ['cube4', 'octa']) {
     await page.evaluate((id) => { location.hash = 's=' + id; }, id); await page.waitForFunction((id) => window.__gears.drawn.shape === id, id, { timeout: 120000 });
     if (spread(await page.evaluate(SNAP)) < 60) fail(`lit: the picture of ${id} is blank`);

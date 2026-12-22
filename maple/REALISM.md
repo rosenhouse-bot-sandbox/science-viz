@@ -53,7 +53,8 @@ At a fixed clock hour the Sun's height and direction depend on the date, the lat
 - Shadows fall away from the Sun. A shadow's length is the height of the thing divided by the tangent of the Sun's height.
 - A low Sun gives dimmer and warmer light, because its light crosses more air. Summer is brighter than autumn at every scale.
 - Light enters a leaf through its upper face.
-- The light that arrives is the same light at every scale. It is the direct beam, weakened by the air it crosses, plus the sky's light. When the tree is dim, fewer dots of light fall in its cells, in proportion. At 4 PM in December a level leaf gets about a seventh of the light it gets in June.
+- The light that arrives is the same light at every scale. It is the direct beam, weakened by the air it crosses, plus the sky's light. When the tree is dim, fewer dots of light fall in its cells, in proportion. At 4 PM in December a level leaf gets about a sixth of the light it gets in June.
+- Haze takes light out of the beam and sends part of it on from the whole sky. Summer air holds more of it than winter air, so summer shadows are paler than a clean sky would give.
 - Once the Sun is down only the sky's light is left, under 1% of full sunlight. Almost no dots fall then.
 - After sunset the light comes from the whole sky. There are no lit and shaded sides, no glints and no shadows.
 - A shadow is cast by what is there. A bare crown casts a thin shadow, and the trunk and every limb cast one too.
@@ -73,6 +74,7 @@ At a fixed clock hour the Sun's height and direction depend on the date, the lat
 - No leaf hangs in the air unattached, and none passes through the ground or a branch. Each pair of leaves sits on a drawn twig.
 - The wood is one unbroken body. Every limb grows out of another, thinner than it, and the trunk spreads into its roots at the ground.
 - Two cells cannot share space, and a cell cannot hang in air. Skin cells meet along their walls with no gap but the pores. A loose cell touches others, and through them the tall cells, the lower skin or a vein.
+- A cell under pressure is round, and so are its vacuole and its chloroplasts. An atom is round too. None shows a flat side in its outline, from any distance.
 - A vein's pipes are hollow, and a cut across them shows them open. They lie side by side.
 
 ## One leaf, one moment, at every scale
@@ -105,5 +107,5 @@ Zooming looks closer at the same thing at the same time.
 - Dots of green light go deeper into a green leaf than red or blue ones.
 - At the scale of molecules, anthocyanin is sparse: a few molecules in the view.
 - The Sun never sets on the slider. Every day is at 4 PM, and on the shortest days the Sun is still about 7° up.
-- Few dots of light fall in December. At 4 PM a level leaf gets about a seventh of the June light then.
+- Few dots of light fall in December. At 4 PM a level leaf gets about a sixth of the June light then.
 - A leaf that falls early can still hold a little chlorophyll. The fall comes 17 to 25 days after the leaf stops renewing it.

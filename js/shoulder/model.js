@@ -8,9 +8,9 @@
 //   rot    turning the arm about its own length: + turns out (the forearm swings out), - turns in
 //   elbow  elbow bend, in degrees (0 straight, 90 the forearm level)
 //   up     how far the ball of the arm bone has moved up toward the acromion, in mm (a large cuff tear)
-import { V, K, bandMesh, binU } from './geom.js?v=1d8ad641';
-import { solid } from './solid.js?v=1d8ad641';
-import { makeSheet } from './sheet.js?v=1d8ad641';
+import { V, K, bandMesh, binU } from './geom.js?v=e8357c70';
+import { solid } from './solid.js?v=e8357c70';
+import { makeSheet } from './sheet.js?v=e8357c70';
 
 // ---- reading the packed meshes -------------------------------------------------------------------
 export function unpack(json, buf) {
@@ -77,6 +77,16 @@ export const MUSCLES = [
 // which body each bone moves with
 const BODY = { scapula: 'scapula', clavicle: 'clavicle', humerus: 'humerus', radius: 'forearm', ulna: 'forearm' };
 
+// where the supraspinatus is torn: the last part of its length, a little under half its width in the middle (the cut runs along the middle of
+// it). Its edges run along lines of the drawn mesh.
+export const TEAR = { from: 37 / 44, s0: binU(4), s1: binU(11) }, INSIDE = 1e-6;
+// what is left of the tendon's thickness at t along it and s across it, from its under side (0) to its top (1)
+export const TORN = {
+  // a full tear: nothing is left in the hole (its surface is left out too: hole, in main.js). The torn end and edges are round, over about the
+  // tendon's half thickness: 2.5 mm, which is 0.016 of its length and 0.13 of its width.
+  full: (t, s) => { const u = Math.hypot(Math.max(0, TEAR.from - t) / 0.016, Math.max(0, TEAR.s0 - s, s - TEAR.s1) / 0.13); if (u >= 1) return null; const h = 0.5 * Math.sqrt(1 - (1 - u) ** 2); return { from: 0.5 - h, to: 0.5 + h }; },
+  partial: (t, s) => (t > TEAR.from && s > TEAR.s0 + INSIDE && s < TEAR.s1 - INSIDE ? { from: 0.5 * smooth((t - TEAR.from) / 0.04), to: 1 } : null),
+};
 // the bursa: from how far along the supraspinatus it starts (0 origin, 1 insertion), and how much wider than the tendon
 export const BURSA = { from: 0.7, wide: 1.15 };
 // A muscle drawn narrower is drawn thicker by as much, but with what shortening adds (frames, k) never more than THICK
@@ -831,6 +841,17 @@ export function makeModel(bones, musclesJson, table = null) {
       });
     }
     for (let i = 0; i < N; i++) { let q = V.add(carried[i], mv1[i]); if (most > 0.05) q = clearOf(q, i, false); out[3 * i] = q[0]; out[3 * i + 1] = q[1]; out[3 * i + 2] = q[2]; }
+    // A belly squeezed between bones bulges: where the bones have made a slice narrower than it was carried here, its top face stands out by as
+    // much as gives the slice its area back, up to THICK. (The supraspinatus has the acromion over it, and is pressed thin instead.)
+    if (most > 0.05 && b.cuff && b.id !== 'supra') {
+      const area = (at, i) => { let n = [0, 0, 0]; const c = fr[i].c; for (let j = 0; j < M; j++) n = V.add(n, V.cross(V.sub(at(i * M + j), c), V.sub(at(i * M + (j + 1) % M), c))); return V.len(n) / 2; };
+      const now = (i) => [out[3 * i], out[3 * i + 1], out[3 * i + 2]]; let g = fr.map((_, i) => clamp(area((k) => carried[k], i) / Math.max(area(now, i), 1e-3), 1, 3));
+      for (let pass = 0; pass < 2; pass++) g = g.map((x, i) => (g[Math.max(0, i - 1)] + 2 * x + g[Math.min(S - 1, i + 1)]) / 4);
+      for (let i = 0; i < S; i++) {
+        const more = Math.min(g[i], THICK / (fr[i].k * (tie ? Math.min(tie.sq[i].lam, THICK / fr[i].k) : 1))) - 1; if (more < 0.02) continue;
+        for (let j = 0; j < K; j++) { const k = i * M + j, q = clearOf(V.add(now(k), mv(fr[i].R, V.mul(b.sl[i].W, more * fr[i].k * 2 * b.at[k].h))), k, false); out[3 * k] = q[0]; out[3 * k + 1] = q[1]; out[3 * k + 2] = q[2]; }
+      }
+    }
     const whole = out; let pos = out;
     if (opts.tear) {
       pos = out.slice();

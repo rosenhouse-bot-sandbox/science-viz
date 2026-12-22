@@ -96,6 +96,12 @@ PAIRS.forEach(([A, B, , allow], i) => ok(worst[i].deep <= allow + 0.0004, `${A} 
     await touches('arms', 'block', n, `the ${side} mount's arm is on the block`); await touches('rubber', 'arms', b, `the ${side} mount's arm rests on its rubber`); await touches('rubber', 'rails', b, `the ${side} mount's rubber sits on its rail`);
   }
 }
+// ---- the car's body is sheet metal: nowhere is there a thick mass of it. Walls are 3 cm, so no point is far inside one but at a corner.
+{
+  const [ex, ey] = /const vec3 EO = vec3\(([^)]*)\)/.exec(WORLD_FS)[1].split(',').map(Number); let deep = 0, at = null, inA = 0;
+  for (const [x0, x1] of [[-2.2, -1.1], [-1.1, 0], [0, 1.1], [1.1, 2.2]]) { const r = await probe('body', 'body', 40, [ex - x1, 0.2 - ey, -0.9], [ex - x0, 1.45 - ey, 0.9], [56, 60, 78]); inA += r.inA; if (r.deep > deep) { deep = r.deep; at = r.at; } }
+  ok(inA > 5000 && deep < 0.026, `the car's body is a thin shell all over (${mm(deep)} from the nearest surface at the most${at ? `, at ${[ex - at[0], at[1] + ey, -at[2]].map((v) => v.toFixed(2))}` : ''})`);
+}
 await browser.close(); close();
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);

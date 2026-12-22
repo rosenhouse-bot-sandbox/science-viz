@@ -202,11 +202,11 @@ float hollowD(vec3 p){
   float bay = box(p, vec3(1.42, 0.455, 0.), vec3(0.60, 0.335, 0.46), 0.02);      // narrower than the wheel wells, so an inner fender is left
   return min(well, bay);
 }
-// the cabin, inside a body 3 cm thick
-float cabinD(vec3 p, float shell){ return max(shell + 0.03, max(p.x - 0.72, -0.88 - p.x)); }
+// A body is sheet metal round empty space. All of it is drawn 3 cm thick: the skin, the walls of the wheel wells and of
+// the engine bay, and so the wall between the engine and the cabin.
 float bodyD(vec3 p){
-  float d = shellD(p);
-  return max(d, -min(hollowD(p), cabinD(p, d)));
+  float d = shellD(p), h = hollowD(p);
+  return max(d, -min(h, max(d + 0.03, 0.03 - h)));
 }
 // What holds the engine up: a steel rail along each side of the bay, a block of rubber on it, and an arm from the block's side.
 // (The gearbox behind the engine, which is not drawn, carries the third mount.)

@@ -1,5 +1,5 @@
 // Overshoot saccades: every sentence on the page, with its sources. Numbers are put in from model.js.
-import { PURSUIT, CATCHUP, MAIN_SEQ, NEURON, INSET_DEG, TRACE_S } from './model.js?v=36d5478c';
+import { PURSUIT, CATCHUP, MAIN_SEQ, NEURON, INSET_DEG, TRACE_S } from './model.js?v=5f7524ea';
 
 export const SRC = {
   sanz: { name: 'Sanz, Aivar and Tejedor (2026). Differences in smooth pursuit and associated saccades in children with two common types of strabismus. Investigative Ophthalmology & Visual Science 67(2):28. Defines catch-up, overshoot, anticipatory and back-up saccades during pursuit.', url: 'https://doi.org/10.1167/iovs.67.2.28' },
@@ -11,6 +11,8 @@ export const SRC = {
   carl: { name: 'Carl and Gellman (1987). Human smooth pursuit: stimulus-dependent responses. Journal of Neurophysiology 57:1446–1463.', url: 'https://doi.org/10.1152/jn.1987.57.5.1446' },
   barnes: { name: 'Barnes (2008). Cognitive processes involved in smooth pursuit eye movements. Brain and Cognition 68:309–326.', url: 'https://doi.org/10.1016/j.bandc.2008.08.020' },
   robinson: { name: 'Robinson (1970). Oculomotor unit behavior in the monkey. Journal of Neurophysiology 33:393–403.', url: 'https://doi.org/10.1152/jn.1970.33.3.393' },
+  sparks: { name: 'Sparks (2002). The brainstem control of saccadic eye movements. Nature Reviews Neuroscience 3:952–964. A motor neuron bursts before a saccade its muscle makes, and stops completely during one the other way.', url: 'https://doi.org/10.1038/nrn986' },
+  king: { name: 'King, Fuchs and Magnin (1981). Vertical eye movement-related responses of neurons in midbrain near interstitial nucleus of Cajal. Journal of Neurophysiology 46:549–562. Bursts of 31 motor neurons started 4.4 ms before the saccade on average, and 0.2 to 8.7 ms from cell to cell.', url: 'https://doi.org/10.1152/jn.1981.46.3.549' },
   apt: { name: 'Apt and Call (1982). An anatomical reevaluation of rectus muscle insertions. Ophthalmic Surgery 13:108–112.', url: 'https://doi.org/10.3928/1542-8877-19820201-06' },
   demer: { name: 'Demer (2002). The orbital pulley system: a revolution in concepts of orbital anatomy. Annals of the New York Academy of Sciences 956:17–32.', url: 'https://doi.org/10.1111/j.1749-6632.2002.tb02805.x' },
   shumway: { name: 'Shumway, Motlagh and Wade (2022). Anatomy, Head and Neck, Eye Extraocular Muscles. StatPearls. The superior oblique runs under the superior rectus.', url: 'https://www.ncbi.nlm.nih.gov/books/NBK519565/' },
@@ -68,10 +70,10 @@ export const MODEL = [
   'Studies of pursuit count only saccades of 1° or more. This page counts every saccade, so its counts are higher.',
   `A saccade counts as on the target when it ends within ${scatter} of its own size from the target's middle. Measured saccades to a still target varied in size by that much from one to the next. An overshoot saccade starts farther behind the target than that and lands farther ahead. Ahead is the way the target is moving when the saccade starts. This rule is this page's choice.`,
   `A saccade of A degrees lasts ${MAIN_SEQ.a * 1000} ms plus ${MAIN_SEQ.b * 1000} ms for each degree. Its speed rises and falls smoothly. Real saccades vary from one to the next. These do not.`,
-  `Nerve signal from a typical nerve cell to a muscle, in spikes per second: ${NEURON.r0} + ${NEURON.k} × position + ${NEURON.r} × speed, along the direction the muscle pulls. These numbers were measured in monkeys. Using one rule for all six muscles is this page's choice. The burst during a saccade moves the eye fast. The steady rate after it holds the eye still.`,
+  `Nerve signal from a typical nerve cell to a muscle, in spikes per second: ${NEURON.r0} + ${NEURON.k} × position + ${NEURON.r} × speed. These numbers were measured in monkeys. The cells of the inner and outer muscles count sideways. The cells of the other four count up, down and twist. The burst for a saccade starts ${(NEURON.lead * 1000).toFixed(0)} ms before the eye moves. The opposing muscle's cell stops until the burst ends. The steady rate after it holds the eye still.`,
   'The eyes, muscles and screen are drawn to scale. Muscle widths and thicknesses are this page\'s estimates. Real rectus muscles run through sleeves of tissue called pulleys, which hold each path in place. Here each muscle takes the shortest path around the eye. Where two muscles cross, one lies on the eye and the other is drawn riding over it. The skull, eyelids and fat are left out, so the back ends of the muscles and the loop seem to hang in space. In the head, the four straight muscles start from a ring of tendon at the back of the eye socket. The loop is fixed to the frontal bone. The inferior oblique starts from the floor of the socket.',
   `The lines from the eyes to the screen show where each eye looks. The blue ring and trail on the screen show what an eye tracker would record. Orange ticks on the screen mark where overshoot saccades landed in the last ${TRACE_S} s. A real screen shows none of these.`,
 ];
-export const MODEL_SRC = ['carl', 'barnes', 'trigger', 'amplitude', 'collewijn', 'bahill', 'robinson', 'apt', 'demer', 'shumway', 'gupta', 'abdelhady', 'ludwig', 'leigh'];
+export const MODEL_SRC = ['carl', 'barnes', 'trigger', 'amplitude', 'collewijn', 'bahill', 'robinson', 'sparks', 'king', 'apt', 'demer', 'shumway', 'gupta', 'abdelhady', 'ludwig', 'leigh'];
 
 export const INSET = `What the right eye sees, ${INSET_DEG}° across. The ring marks the central 2°, where sight is sharpest. During a saccade the brain turns vision down, so a person does not see this jump.`;
