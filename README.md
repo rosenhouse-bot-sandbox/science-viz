@@ -1218,8 +1218,11 @@ the rest turn with it. A Take apart slider spreads the parts out along each gear
     holes (head at 35.26° for a face, 45° for an edge), and for the other end it is screwed by two finished faces to
     a V block in the same collet. Spacers and screws are turned from rod in
     collets; the screw's thread is cut with a die and its slot with a slitting saw. Times are real machine
-    times: each pass is its drawn travel over its feed. The animation plays them faster (the page says the total)
-    and draws the spindle 60 times slower than its stated speed (the tool line says so). On the mill the table
+    times: each pass is its drawn travel over its feed. The animation plays them faster (the page says the total).
+    A real cut takes about 0.05 mm a turn at up to thousands of turns a minute, too fine and too fast to see, so the spindle is drawn with fewer
+    turns and a wider bite in each, mostly 0.25 to 2.25 mm (`js/gears/spin.js`; the tool line says so). The metal goes only
+    where the drawn edge is, when it is there: a fly cutter's one bit leaves a step that waits for it to come
+    round, and on the lathe the old diameter stands until it has turned to the bit. On the mill the table
     carries the work under a still spindle. The mill is drawn with its column, knee and saddle, a head that tilts on
     its ram, or, for the gear cutter, an arm over the arbor with a bracket at the arbor's far end. What stands on the
     table is bolted into its slots. Chips leave the way the edge pushes them, over the top of a lathe's bit or along the path
@@ -1231,7 +1234,9 @@ the rest turn with it. A Take apart slider spreads the parts out along each gear
     its drawing (diameters, lengths, faces, holes, every gap, the slot), a tool comes within 0.4 mm of the jaws,
     a speed is out of range, a holder touches under 15 mm² of the part, a pass takes no metal or its time is not its
     travel over its feed, a tap or die is not backed out, or the center drill or gear cutter is off its drawn shape.
-    `node tests/gears/collide.mjs` (about 5 minutes) plays every step in the 3D
+    `node tests/gears/contact.mjs` (a few minutes a part) compares pictures one frame apart, as played, and fails if any
+    metal went that the drawn edge was not within 0.12 mm of in between.
+    `node tests/gears/collide.mjs` (a few minutes a part) plays every step in the 3D
     shop and fails if anything runs into anything: tool, post or tailstock into the chuck, jaws, collet or mandrel;
     a tool's body into the part; a mill cutter into the vise or fixture; anything on the table into the machine's column,
     head or arm. `node tests/gears/makepage.mjs` (`--quick` for the desktop only) checks that no

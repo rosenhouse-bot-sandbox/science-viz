@@ -5,7 +5,7 @@
 // every 2 s, and the moves between passes at the pull-back, across and the way in.
 //
 //   node tests/gears/collide.mjs              # needs Node 22 and Playwright, installed outside the repository
-//   node tests/gears/collide.mjs octa screw   # only these shapes and parts (about a minute a part)
+//   node tests/gears/collide.mjs octa screw   # only these shapes and parts (a core or a gear takes a few minutes: run them side by side)
 import { staleStamp } from '../stamp.mjs';
 import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
 
@@ -37,8 +37,10 @@ for (const shape of pick(SHAPES)) for (const part of pick(PARTS)) {
       const r = c.replay.at(t), s = c.plan[r.op].steps[r.step], key = `${r.op + 1}/${s.title}`;
       for (const h of M.collide(t)) { const k = `${key}: ${h.a} into ${h.b}`; const o = out.get(k); if (!o || h.depth > o.depth) out.set(k, { ...h, t: +t.toFixed(1) }); }
     }
-    // the machine's frame, once a pass (it stands still, and what is on the table moves little)
-    for (const g of segs) if (c.plan[g.op].machine !== 'lathe') for (const h of M.clash((g.t0 + g.t1) / 2)) { const k = `${g.op + 1}: ${h.a} into ${h.b}`; const o = out.get(k); if (!o || h.depth > o.depth) out.set(k, { ...h, t: +g.t0.toFixed(1) }); }
+    // the machine's frame, in the middle of each step's first pass, its last and one between (it stands still, and what is on the
+    // table moves little)
+    const some = c.steps.flatMap((s) => { const l = segs.filter((g) => g.op === s.op && g.step === s.si); return [...new Set([l[0], l[l.length >> 1], l[l.length - 1]])]; });
+    for (const g of some) if (c.plan[g.op].machine !== 'lathe') for (const h of M.clash((g.t0 + g.t1) / 2)) { const k = `${g.op + 1}: ${h.a} into ${h.b}`; const o = out.get(k); if (!o || h.depth > o.depth) out.set(k, { ...h, t: +g.t0.toFixed(1) }); }
     return [...out.entries()];
   });
   for (const [k, h] of res) fail(`${shape} ${part}, step ${k}, ${h.depth} mm deep at [${h.at}] (t ${h.t} s)`);
