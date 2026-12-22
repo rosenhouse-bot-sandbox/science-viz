@@ -31,20 +31,22 @@
     {
       "name": "face",
       "note": "The first face of the core, played. Expect: the metal goes only while the fly cutter's one bit is crossing it, along the bit's path; the step it leaves stands still for the rest of the turn; chips leave only then.",
-      "before": "location.hash = 's=cube4&p=core&v=make'; __tick(16); const s = __make.cur.steps[0]; __make.at(s.t0 + 1e-3); __make.st.play = true;",
+      "before": "const s = __make.cur.steps[0]; __make.at(s.t0 + 1e-3); __make.st.play = true;",
       "play": {
         "from": 2,
         "frames": 16
-      }
+      },
+      "hash": "s=cube4&p=core&v=make"
     },
     {
       "name": "turn",
       "note": "The outside of the gear blank, played. Expect: the larger diameter goes where it comes round to the bit, and nowhere else.",
-      "before": "location.hash = 's=cube4&p=gear&v=make'; __tick(16); const s = __make.cur.steps[1]; __make.at(s.t0 + 1e-3); __make.st.play = true;",
+      "before": "const s = __make.cur.steps[1]; __make.at(s.t0 + 1e-3); __make.st.play = true;",
       "play": {
         "from": 2,
         "frames": 12
-      }
+      },
+      "hash": "s=cube4&p=gear&v=make"
     }
   ],
   "canvas": "#view"

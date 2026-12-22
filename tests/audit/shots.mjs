@@ -29,7 +29,7 @@
 //           wait    milliseconds to wait before the picture is taken
 //           note    what the set is for and what should be seen; it heads the sheet
 //           play    { from, step, frames }, in place of values: the page plays, as a visitor sees it, on a clock that
-//                   this script steps. Nothing is held. `before` starts it (press Play, or set the state); then come
+//                   this script steps. Nothing is held. It opens at `hash`; `before` starts it (press Play, or set the state); then come
 //                   `from` seconds of playing, and a picture every `step` seconds (1/30 if not given), `frames` of
 //                   them. Under each picture the sheet shows what changed since the one before, bright on black: for
 //                   each change, find the drawn thing that made it, and see that it was there.
@@ -118,7 +118,7 @@ for (const size of sizeArg || plan.sizes || ['desktop', 'phone']) {
     const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch: size !== 'desktop' }), states = [];
     p.setDefaultTimeout(600000); p.on('pageerror', (e) => errors.push(e.message));
     try {
-      await p.addInitScript(CLOCK); await p.goto(base + (plan.query || ''));
+      await p.addInitScript(CLOCK); await p.goto(base + (plan.query || '') + (set.hash ? '#' + set.hash : ''));
       const go = async (s) => { for (let left = s * 1000; left > 1e-6; left -= 1000 / 60) await p.evaluate(`__tick(${Math.min(left, 1000 / 60)})`); };
       for (const t0 = Date.now(); !(await p.evaluate(`!!(${plan.ready || 'true'})`));) { if (Date.now() - t0 > 600000) throw new Error('the page did not get ready'); await go(1 / 60); await p.waitForTimeout(50); }
       await p.waitForTimeout(600); await go(1 / 30);

@@ -21,6 +21,16 @@
         0.75,
         1
       ]
+    },
+    {
+      "name": "turning",
+      "note": "The gears turning by themselves. Expect: at every mesh the driving tooth stays against its neighbor, neighbors turn opposite ways, the screws and inner rings stand still.",
+      "before": "__gears.st.play = true",
+      "play": {
+        "from": 1,
+        "frames": 8,
+        "step": 0.1
+      }
     }
   ]
 }
