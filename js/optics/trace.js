@@ -130,12 +130,13 @@ export function trace(scene, ray) {
 }
 
 // A bundle of parallel rays: `n` of them, evenly spaced across a width 2·half centred on (ox, oy),
-// travelling at `angle` (radians, anticlockwise from +x). Each carries s, its offset across the beam.
+// travelling at `angle` (radians, anticlockwise from +x). Each carries s, its offset across the beam,
+// and `far`: it comes from far beyond where it starts here.
 export function beam({ ox, oy, angle = 0, half, n, nm }) {
   const dx = Math.cos(angle), dy = Math.sin(angle), rays = [];
   for (let i = 0; i < n; i++) {
     const s = n === 1 ? 0 : -half + 2 * half * i / (n - 1);
-    rays.push({ x: ox - dy * s, y: oy + dx * s, dx, dy, nm, s });
+    rays.push({ x: ox - dy * s, y: oy + dx * s, dx, dy, nm, s, far: true });
   }
   return rays;
 }

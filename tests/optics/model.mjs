@@ -1,7 +1,8 @@
 // Checks the Optics workshop's model without a browser: the laws in optics/REALISM.md, worked out
 // here a second way and compared with what the page's own code gives over a spread of settings.
 // It fails if a ray bends anywhere but at a surface or by anything but Snell's law, if light passes
-// something drawn as solid, if a blur on screen is smaller than the wave nature of light allows, if
+// something drawn as solid, if a part stands on nothing or a ray starts where nothing shines, if the
+// insets' light does not add up, if a blur on screen is smaller than the wave nature of light allows, if
 // a meter of light rises when no more light lands, if the picture's stated size is not where the
 // light goes, if a part enters another, if a lens that is bent changes its focal length, if a
 // number in the text is not the model's, if a sensor is not at its best focus, if the glasses that
@@ -156,7 +157,93 @@ begin('light stops at every solid thing drawn, and solid parts do not overlap');
   console.log(`solids: ${n} rays against every stick, post, plate and sensor`);
 }
 
-// ── 3. light is a wave: no blur under the wave width ──────────────────────────────────────────────
+// ── 3. every part stands on something, and light does not begin or end in the open ────────────────
+begin('parts are held up, and light comes from somewhere and goes on until something stops it');
+{
+  // the least distance from a point to the outline of anything drawn that could stand on a post
+  const near = (b, x, y) => {
+    const segs = [];
+    for (const gl of item(b, 'glass')) for (let i = 0; i < gl.outline.length; i += 2) { const j = (i + 2) % gl.outline.length; segs.push([gl.outline[i], gl.outline[i + 1], gl.outline[j], gl.outline[j + 1]]); }
+    for (const o of item(b, 'iris')) segs.push([o.x, -o.h, o.x, -o.open]);
+    for (const o of item(b, 'sensor')) segs.push([o.x, (o.y || 0) - o.h, o.x, (o.y || 0) + o.h]);
+    for (const o of item(b, 'candle')) segs.push([o.x, -o.tip, o.x, o.tip]);
+    for (const o of item(b, 'match')) segs.push(o.stick.slice(0, 4));
+    return segs.map(([ax, ay, bx, by]) => { const ex = bx - ax, ey = by - ay, u = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - ax - u * ex, y - ay - u * ey); });
+  };
+  const solid = (b, ax, ay, bx, by) => b.surfaces.some((s) => s.act === 'absorb' && s.kind === 'seg' && (Math.hypot(s.ax - ax, s.ay - ay) + Math.hypot(s.bx - bx, s.by - by) < 1e-9 || Math.hypot(s.ax - bx, s.ay - by) + Math.hypot(s.bx - ax, s.by - ay) < 1e-9));
+  for (const L of LEVELS) for (const p of grid(L, { x: 5, c: 5, q: 9 })) {
+    const { b } = run(L, p), posts = item(b, 'post'), rail = item(b, 'rail')[0], name = `${L.id} ${at(p)}`;
+    if (L.id !== 'specs' && L.id !== 'tower') {                    // a face holds the glasses, and the ground the tower
+      const parts = ['glass', 'iris', 'sensor', 'candle', 'match'].reduce((a, t) => a + item(b, t).length, 0) - (L.id === 'picture' || L.id === 'far' ? item(b, 'glass').length : L.id === 'doublet' ? 1 : 0);      // the plate holds the candle's lens, and the doublet's glasses are cemented together
+      check(rail && posts.length === parts, `${name}: ${parts} parts and ${posts.length} posts`);
+      if (!rail) continue;
+      for (const o of posts) {
+        check(o.x >= rail.x0 && o.x <= rail.x1 && Math.abs(o.y1 - rail.y) < 1e-9, `${name}: the post at ${o.x.toFixed(1)} is not on the rail`);
+        const d = Math.min(...near(b, o.x, o.y0)); check(d < 1.6, `${name}: the post at ${o.x.toFixed(1)} ends ${d.toFixed(1)} mm from the nearest part`);
+        check(solid(b, o.x, o.y0, o.x, o.y1), `${name}: light goes through the post at ${o.x.toFixed(1)}`);
+      }
+      check(solid(b, rail.x0, rail.y, rail.x1, rail.y), `${name}: light goes through the rail`);
+      const [x0, y0, x1, y1] = L.bounds; check(rail.x0 >= x0 && rail.x1 <= x1 && rail.y >= y0 && rail.y <= y1, `${name}: the rail runs off the bench`);
+    }
+    const flame = item(b, 'candle')[0];
+    for (const r of b.draw) check(r.far || (flame && Math.abs(r.x - flame.x) < 1e-9 && Math.abs(Math.abs(r.y) - flame.tip) < 1e-9), `${name}: a ray begins at (${r.x.toFixed(1)}, ${r.y.toFixed(1)}), where nothing shines`);
+  }
+  // however small the hole, light from both points of the candle gets through it
+  for (const id of ['picture', 'far']) for (const D of some(lv('picture').params[1], 20)) {
+    const { b, paths } = R(id, id === 'far' ? {} : { D }), through = new Set(b.draw.filter((_, i) => paths[i].end === 'target').map((r) => r.c));
+    check(through.size === 2, `${id} hole ${D}: light from ${through.size} of the candle's two points is drawn through it`);
+  }
+  // the sensor sits squarely on the axis of its lens
+  for (const L of LEVELS) for (const o of item(R(L.id, {}).b, 'sensor')) check(!o.y, `${L.id}: the sensor's middle is ${o.y} mm off the axis`);
+}
+
+// ── 4. what the insets add up ─────────────────────────────────────────────────────────────────────
+begin('white light is many wavelengths, a spot keeps its light, and the things that shine are drawn as they are');
+{
+  const S = await load('spot.js').catch(() => ({})), { SPECTRUM } = G;
+  check(SPECTRUM && S.roundSpot, 'the insets do not add up a spectrum');
+  if (SPECTRUM && S.roundSpot) {
+    for (const c of [0, 1, 2]) check(Math.abs(SPECTRUM.reduce((a, q) => a + q.rgb[c], 0) - 1) < 1e-9, `the wavelengths of white light do not add up to white (${'red green blue'.split(' ')[c]})`);
+    const top = (c) => SPECTRUM.reduce((a, q) => (q.rgb[c] > a.rgb[c] ? q : a)).nm;
+    check(top(2) < 480 && top(1) > 510 && top(1) < 560 && top(0) > 580 && top(0) < 630, `the brightest blue, green and red are at ${top(2)}, ${top(1)} and ${top(0)} nm`);
+    check(Math.max(...SPECTRUM.map((q, i) => (i ? q.nm - SPECTRUM[i - 1].nm : 0))) <= 20, 'the wavelengths are too far apart to blend');
+    // Bessel I0 by its integral, (1/π)·∫ exp(x·cos θ) dθ, times exp(−x)
+    for (const x of [0, 0.5, 2, 3.7, 3.8, 10, 60]) { let a = 0; for (let i = 0; i < 4000; i++) a += Math.exp(x * (Math.cos((i + 0.5) / 4000 * Math.PI) - 1)); a /= 4000; check(Math.abs(S.i0e(x) / a - 1) < 1e-5, `exp(−x)·I0(x) at ${x} is ${S.i0e(x)}; it is ${a}`); }
+    // the light of a spot, added up over the sensor, is the light that made it, and its blur is the model's
+    for (const [id, p] of [['camera', {}], ['camera', { D: 4 }], ['colour', {}], ['doublet', {}], ['doublet', settings('doublet')], ['wide', {}]]) {
+      const { b, m } = R(id, p), F = m.fine || m;
+      F.groups.forEach((Gr, c) => {
+        if (b.spot.slices && c) return;
+        const rays = []; for (let i = 0; i < F.hits.length; i += 3) if (F.hits[i + 2] === c) rays.push([Math.abs(F.hits[i]) * 1000, b.spot.slices ? Math.abs(F.s[i / 3]) : F.hits[i + 1]]);
+        const sg = T.waveSigma(Gr.wave) * 1000, far = Math.max(...rays.map((r) => r[0])), step = sg / 8, spot = S.roundSpot([{ rays, rgb: [1, 0, 0], sigma: sg }], far + 6 * sg, step);
+        let light = 0, r2 = 0, dip = 0, peak = 0; for (let i = 0; i < spot.n; i++) { const r = i * step, v = spot.at[i * 3]; light += v * 2 * Math.PI * r * step; r2 += v * 2 * Math.PI * r * r * r * step; peak = Math.max(peak, v); if (v < -1e-12) dip = v; }
+        check(Math.abs(light - 1) < 0.01 && dip === 0, `${id} ${at(p)} light ${c}: the spot in the inset holds ${light.toFixed(3)} of its light`);
+        const blur = 2 * Math.sqrt(r2 / light), want = Gr.spread * 1000; if (!b.spot.slices) check(Math.abs(blur / want - 1) < 0.03, `${id} ${at(p)} light ${c}: the inset's blur is ${blur.toFixed(1)} µm; the model's is ${want.toFixed(1)} µm`);
+      });
+    }
+  }
+  // the boiler is dark with no light on it, and brighter with more
+  check(M.boilerColor, 'the boiler has no color of its own when cold');
+  if (M.boilerColor) {
+    const [r, , bl] = M.boilerColor(0), sum = (f) => M.boilerColor(f).reduce((a, v) => a + v, 0);
+    check(r <= bl && sum(0) < 255, `the cold boiler glows: rgb(${M.boilerColor(0)})`);
+    for (let f = 0.16; f <= 1.0001; f += 0.02) check(sum(f) >= sum(f - 0.02) && M.boilerColor(f)[0] >= M.boilerColor(f)[2], `the boiler is dimmer with ${(f * 100).toFixed(0)}% of the light than with less`);
+  }
+  // the candle in the picture is the candle on the bench, and its flame is far brighter than its wax
+  globalThis.document ||= { createElement: () => ({}) };
+  const { drawCandle } = await load('picture.js');
+  check(drawCandle, 'the candle in the picture is not the candle on the bench');
+  if (drawCandle) {
+    const fills = []; const g = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    let ys = []; for (const k of ['moveTo', 'bezierCurveTo']) g[k] = (...a) => ys.push(a[a.length - 1]); g.fillRect = (x, y, w, h) => ys.push(y, y + h);
+    drawCandle(g, 10, (c) => { fills.push(c); return '#fff'; });
+    const lum = fills.map((c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]);
+    check(Math.max(...ys) === 10 && Math.min(...ys) === -10, `the candle is drawn from ${Math.min(...ys)} to ${Math.max(...ys)} mm, not from the foot to the tip that are traced`);
+    check(lum.length === 5 && lum[3] > 5 * lum[0] && lum[4] > lum[3], `the flame is ${(lum[3] / lum[0]).toFixed(1)} times as bright as the wax`);
+  }
+}
+
+// ── 5. light is a wave: no blur under the wave width ──────────────────────────────────────────────
 begin('no blur shown, and no goal, is under the width the wave nature of light gives the spot');
 {
   check(Math.abs(AIRY - 2.4393) < 1e-3, `the Airy width worked out here is ${AIRY}`);
@@ -200,7 +287,7 @@ begin('no blur shown, and no goal, is under the width the wave nature of light g
   console.log(`wave: ${n} settings; wave width ${WAVE.toFixed(4)} λN (${AIRY.toFixed(4)} λN across the first dark ring); camera's sharpest opening f/${(50 / Ds[best]).toFixed(1)}, blur ${(blur[best] * 1000).toFixed(1)} µm; the least a meter reads is ${least.toFixed(2)} of its wave width`);
 }
 
-// ── 4. a measure of light is an amount ───────────────────────────────────────────────────────────
+// ── 6. a measure of light is an amount ───────────────────────────────────────────────────────────
 begin('a meter of light rises only when more light lands');
 {
   const sol = settings('tower'), L = lv('tower');
@@ -221,7 +308,8 @@ begin('a meter of light rises only when more light lands');
   for (const lens of [0, 1]) for (const D of [16, 12, 6, 1]) for (const xs of [30, 55, 70, 84]) {
     const { b, score } = run(P, { lens, D, xs }), scene = { surfaces: b.surfaces, bounds: P.bounds };
     let all = 0, got = 0; for (const r of b.probe) { all += Math.abs(r.s); if (trace(scene, r).end === 'target') got += Math.abs(r.s); }
-    const want = (D / 16) ** 2 * got / all * 100;
+    // the two faces of a lens reflect some of it away
+    const n = G.BK7.n(550), pass = lens ? (1 - ((n - 1) / (n + 1)) ** 2) ** 2 : 1, want = pass * (D / 16) ** 2 * got / all * 100;
     check(Math.abs(num(score.meters[1].text) - want) <= 0.5 + 1e-9, `picture ${at({ lens, D, xs })}: the light meter reads ${score.meters[1].text}; ${want.toFixed(1)}% lands on the screen`);
     // each part of the picture is lit by the opening's area over the picture's area
     if (b.picture.light !== undefined) { const ref = run(P, { lens, D: 16, xs: 30 }).b.picture.light; check(Math.abs(b.picture.light / ref - (D / 16) ** 2 * (30 / xs) ** 2) < 1e-9, `picture ${at({ lens, D, xs })}: the panel's brightness does not go with (hole / distance)²`); }
@@ -232,7 +320,7 @@ begin('a meter of light rises only when more light lands');
   for (const id of ['colour', 'doublet', 'wide']) check((R(id, {}).b.spot.light ?? 1) === 1, `${id}: the inset is dimmed`);
 }
 
-// ── 5. the picture is where the light goes ───────────────────────────────────────────────────────
+// ── 7. the picture is where the light goes ───────────────────────────────────────────────────────
 begin('the picture has the size and place the light gives it');
 {
   const P = lv('picture'), sizeRow = (score) => score.rows.find((r) => /Picture/.test(r[0]))[1];
@@ -261,7 +349,7 @@ begin('the picture has the size and place the light gives it');
   }
 }
 
-// ── 6. bending a lens keeps its focal length; the text's numbers are the model's ─────────────────
+// ── 8. bending a lens keeps its focal length; the text's numbers are the model's ─────────────────
 begin('a number in the text is the model\'s');
 {
   const lensOf = (b) => b.surfaces.filter((s) => s.tag === 'part' && s.act === 'refract');
@@ -300,7 +388,7 @@ begin('a number in the text is the model\'s');
   }
 }
 
-// ── 7. every goal is judged on the number shown ──────────────────────────────────────────────────
+// ── 9. every goal is judged on the number shown ──────────────────────────────────────────────────
 begin('a meter that reads as meeting its goal meets it, and nothing reads "NaN"');
 {
   let n = 0;
@@ -326,7 +414,7 @@ begin('a meter that reads as meeting its goal meets it, and nothing reads "NaN"'
   console.log(`meters: ${n} settings`);
 }
 
-// ── 8. a sensor that focuses itself is at the best focus, on the bench ───────────────────────────
+// ── 10. a sensor that focuses itself is at the best focus, on the bench ───────────────────────────
 begin('the sensor reaches the best focus at every setting');
 {
   let n = 0;
@@ -346,7 +434,7 @@ begin('the sensor reaches the best focus at every setting');
   console.log(`sensor: ${n} settings`);
 }
 
-// ── 9. the glasses that win are the eye's error moved to the lens ────────────────────────────────
+// ── 11. the glasses that win are the eye's error moved to the lens ────────────────────────────────
 begin('the glasses: the eye, its lens and the power that wins');
 {
   const L = lv('specs'), n = G.EYE.n(550), key = keyText(L, R('specs', {}).b).join(' | ');
@@ -386,7 +474,7 @@ begin('the glasses: the eye, its lens and the power that wins');
   console.log(`glasses: the eye's error ${K.toFixed(2)} D, ${need.toFixed(2)} D at the lens; wins ${wins.join(', ')} D; edge of the pupil ${sa.toFixed(2)} D stronger`);
 }
 
-// ── 10. the known solutions win, and nothing is solved when it opens ─────────────────────────────
+// ── 12. the known solutions win, and nothing is solved when it opens ─────────────────────────────
 begin('the known solutions win');
 for (const L of LEVELS) {
   check(PLAYS[L.id], `${L.id}: no known solution in plays.mjs`);
@@ -404,5 +492,5 @@ for (const [name, list] of fails) {
   for (const m of list.slice(0, 6)) console.log('  ' + m);
   if (list.length > 6) console.log(`  ... and ${list.length - 6} more`);
 }
-console.log(total ? `\n${total} failure(s) in ${fails.size} of 10 checks` : '\nThe Optics model obeys its laws: 10 checks passed.');
+console.log(total ? `\n${total} failure(s) in ${fails.size} of 12 checks` : '\nThe Optics model obeys its laws: 12 checks passed.');
 process.exit(total ? 1 : 0);

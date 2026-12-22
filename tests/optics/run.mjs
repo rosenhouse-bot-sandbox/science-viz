@@ -5,6 +5,7 @@
 // on a short phone screen and checks the controls again.
 //
 //   node tests/optics/run.mjs            # needs Node 22 and Playwright, installed outside the repository
+//   node tests/optics/run.mjs desktop    # one pass only: desktop, phone or short
 //
 // Screenshots of each challenge, before and after, go to tests/optics/out/ (not committed).
 
@@ -24,11 +25,12 @@ const landing = (page) => page.evaluate(() => {
   return [...document.querySelectorAll('#controls input, #controls button, .meter')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= p.top - 1 && r.bottom <= Math.min(innerHeight, p.bottom) + 1; });
 });
 
+const only = process.argv[2], wanted = (name) => !only || only === name;
 const fails = [];
 const check = (ok, msg) => { if (!ok) { fails.push(msg); console.log('  FAIL ' + msg); } };
 
 const browser = await findChromium().launch();
-for (const [name, viewport, touch] of [['desktop', { width: 1280, height: 800 }, false], ['phone', { width: 390, height: 844 }, true]]) {
+for (const [name, viewport, touch] of [['desktop', { width: 1280, height: 800 }, false], ['phone', { width: 390, height: 844 }, true]].filter(([name]) => wanted(name))) {
   const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const errors = [];
@@ -118,11 +120,33 @@ for (const [name, viewport, touch] of [['desktop', { width: 1280, height: 800 },
       small: [...document.querySelectorAll('button, input, a.back')].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.height < (matchMedia('(pointer:coarse)').matches ? 44 : 24) - 0.5; }).map((e) => e.id || e.textContent.trim()) }));
     check(!layout.wide, `${name}/${id}: something overflows sideways`);
     check(!layout.small.length, `${name}/${id}: controls too small: ${layout.small.join(', ')}`);
+    // light from far off comes in at the edge of the screen: it is not drawn starting in the open
+    const dark = await page.evaluate(() => {
+      const o = window.__optics, cv = document.querySelector('canvas'), k = cv.width / cv.clientWidth, X = 3, missing = [];
+      const copy = document.createElement('canvas'); copy.width = 1; copy.height = cv.height;
+      const g = copy.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, -Math.round(X * k), 0);
+      o.S.out.b.draw.forEach((r) => {
+        if (!r.far) return;
+        const a = o.toScreen(r.x, r.y), b = o.toScreen(r.x + r.dx, r.y + r.dy), y = a[1] + (X - a[0]) * (b[1] - a[1]) / (b[0] - a[0]);
+        if (y < 3 || y > innerHeight - 3 || a[0] <= X) return;
+        const d = g.getImageData(0, Math.round((y - 2) * k), 1, Math.round(5 * k)).data; let top = 0; for (let i = 0; i < d.length; i += 4) top = Math.max(top, d[i + 3]);
+        if (top < 40) missing.push(Math.round(y));
+      });
+      return missing;
+    });
+    check(!dark.length, `${name}/${id}: light starts in the open: none at the edge of the screen at y = ${dark.join(', ')}`);
+    if (id === 'burn') {                                       // a match that has burned is not new again until Start over
+      const head = () => page.evaluate(() => { const o = window.__optics, cv = document.querySelector('canvas'), k = cv.width / cv.clientWidth, [x, y] = o.toScreen(0, 0), r = Math.max(3, (o.toScreen(1, 0)[0] - x) * 0.75); const copy = document.createElement('canvas'); copy.width = copy.height = 1; const g = copy.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, -Math.round((x + r) * k), -Math.round(y * k)); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); });
+      await page.evaluate(() => { const o = window.__optics; o.S.p.x = -20; o.update(); }); await page.waitForTimeout(150);
+      const out1 = await head(); await page.click('#reset'); await page.waitForTimeout(150); const fresh = await head();
+      check(Math.max(...out1) < 80, `${name}/burn: the match is unburned (${out1}) after it has burned`);
+      check(fresh[0] > 180 && fresh[0] > 2 * fresh[2], `${name}/burn: Start over does not bring a new match (${fresh})`);
+    }
   }
   check(!errors.length, `${name}: console: ${errors.join(' ; ')}`);
   await ctx.close();
 }
-{ // a phone with the browser's bars showing
+if (wanted('short')) { // a phone with the browser's bars showing
   const ctx = await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
   await ctx.addInitScript((ids) => { try { localStorage.setItem('optics.solved', JSON.stringify(ids)); } catch { /* none */ } }, Object.keys(PLAYS));
   const page = await ctx.newPage();

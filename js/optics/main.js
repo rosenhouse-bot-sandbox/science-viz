@@ -3,11 +3,11 @@
 // with one exception: the match flares for four seconds when it lights, and then holds still. With
 // reduced motion switched on it is simply alight.
 
-import { LEVELS, run, say } from './levels.js';
+import { LEVELS, run, say, boilerColor } from './levels.js';
 import { drawChart, CHART_ASPECT } from './chart.js';
-import { drawPicture } from './picture.js';
-import { drawScene, ringTaps, sliceTaps } from './scene.js';
-import { WHITE } from './glass.js';
+import { drawPicture, drawCandle } from './picture.js';
+import { drawScene } from './scene.js';
+import { SPECTRUM } from './glass.js';
 import { waveSigma } from './trace.js';
 import { gamepad } from '../gamepad/gamepad.js';
 import { touchSliders } from '../touch/slider.js';
@@ -73,7 +73,7 @@ function go(i, quiet) {
 
   if (!quiet) { try { history.replaceState(null, '', '#l=' + L.id); } catch { /* sandboxed frame */ } }
   $('panel').scrollTop = 0;
-  S.lit = undefined; S.fx = null;            // arriving at a challenge is not lighting the match
+  S.lit = undefined; S.fx = null; S.burnt = false;            // arriving at a challenge is not lighting the match, and the match is a new one
   update();
   // the key: a line may take its numbers from what was built
   const key = $('key'); key.replaceChildren();
@@ -129,8 +129,8 @@ function update() {
   S.out = run(L, S.p);
   if (S.out.b.fix) Object.assign(S.p, S.out.b.fix);      // a part that was pushed by another: the setting follows the part
   const lit = S.out.score.solved;
-  if (lit && S.lit === false && !REDUCE.matches) S.fx = { t0: performance.now() };
-  if (!lit) S.fx = null;
+  if (lit && S.lit === false && !REDUCE.matches) S.fx = { t0: performance.now(), again: S.burnt };
+  if (!lit) S.fx = null; else S.burnt = true;          // a match that has burned stays burned until Start over. It can catch again, but its head has nothing left to flare with
   if (lit !== S.lit && S.lit !== undefined) $('status').textContent = lit ? 'Goal met. Submit your design.' : '';
   S.lit = lit;
   swap();
@@ -188,6 +188,7 @@ $('prev').addEventListener('click', () => { if (S.i > 0) go(S.i - 1); });
 $('next').addEventListener('click', () => { if (S.i < LEVELS.length - 1 && solved.has(LEVELS[S.i].id)) go(S.i + 1); });
 $('reset').addEventListener('click', () => {
   for (const q of LEVELS[S.i].params) S.p[q.id] = q.value;
+  S.burnt = false;
   update();
 });
 // A controller: the bumpers are the two buttons of the bar (the right one is Submit while that is on offer).
@@ -230,9 +231,12 @@ function line(x0, y0, x1, y1) { g.beginPath(); g.moveTo(sx(x0), sy(y0)); g.lineT
 
 const ITEMS = {
   axis() { g.strokeStyle = `rgba(${INK},.13)`; g.lineWidth = 1; g.setLineDash([2, 6]); const [x0, , x1] = LEVELS[S.i].bounds; line(x0, 0, x1, 0); g.setLineDash([]); },
-  rail(o) { g.strokeStyle = `rgba(${INK},.3)`; g.lineWidth = 3; g.lineCap = 'round'; line(o.x0, o.y, o.x1, o.y); },
-  post(o) { g.strokeStyle = `rgba(${INK},.3)`; g.lineWidth = 2; line(o.x, o.y0, o.x, o.y1); },
-  ground() { g.strokeStyle = `rgba(${INK},.3)`; g.lineWidth = 2; line(-400, 0, 400, 0); },
+  rail(o) { g.strokeStyle = '#4a5067'; g.lineWidth = 3; g.lineCap = 'round'; line(o.x0, o.y, o.x1, o.y); },
+  post(o) {                                                 // with a foot that clamps it to the rail
+    g.strokeStyle = '#4a5067'; g.lineWidth = 2; g.lineCap = 'butt'; line(o.x, o.y0, o.x, o.y1);
+    g.fillStyle = '#4a5067'; g.fillRect(sx(o.x) - 6, sy(o.y1) - 4, 12, 7);
+  },
+  ground() { g.strokeStyle = '#4a5067'; g.lineWidth = 2; line(-400, 0, 400, 0); },
   glass(o) {
     g.beginPath();
     for (let i = 0; i < o.outline.length; i += 2) g[i ? 'lineTo' : 'moveTo'](sx(o.outline[i]), sy(o.outline[i + 1]));
@@ -241,19 +245,20 @@ const ITEMS = {
     g.strokeStyle = o.flint ? 'rgba(200,245,215,.85)' : 'rgba(205,228,255,.85)'; g.lineWidth = 1.5; g.lineJoin = 'round'; g.stroke();
   },
   candle(o) {
-    const w = Math.max(3, V.k * 3), x = sx(o.x), top = sy(o.tip - 6.8), r = Math.max(2.5, V.k * 2.2);
-    g.fillStyle = '#d8cdb4'; g.fillRect(x - w / 2, top, w, sy(-o.tip) - top);
-    g.fillStyle = '#ffbe5a';
-    g.beginPath(); g.moveTo(x, sy(o.tip)); g.quadraticCurveTo(x + r, sy(o.tip - 4), x + r * 0.9, sy(o.tip - 5.4)); g.arc(x, sy(o.tip - 5.4), r * 0.9, 0, Math.PI); g.quadraticCurveTo(x - r, sy(o.tip - 4), x, sy(o.tip)); g.fill();
+    const cx = sx(o.x), cy = sy(o.tip - 3.8), r = V.k * 9, gr = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+    gr.addColorStop(0, 'rgba(255,190,90,.28)'); gr.addColorStop(1, 'rgba(255,150,60,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    g.save(); g.translate(sx(o.x), sy(0)); g.scale(V.k, -V.k); drawCandle(g, o.tip); g.restore();
   },
   match(o, lit) {
     const [ax, ay, bx, by, w] = o.stick;                    // the stick, as it is traced
     g.strokeStyle = '#b89a6a'; g.lineWidth = Math.max(2, V.k * w); g.lineCap = 'butt';
     line(ax, ay, bx, by);
     const r = Math.max(3, V.k * o.r), cx = sx(o.x) + r, cy = sy(0);
-    if (!lit) { g.fillStyle = '#e8553d'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); return; }
     // t: seconds since it caught. Past the flare (or with reduced motion) the flame holds still.
     const t = S.fx ? Math.min(FLARE, (performance.now() - S.fx.t0) / 1000) : FLARE;
+    if (S.burnt) { const f = 0.2 * (S.fx && !S.fx.again ? t / FLARE : 1); g.strokeStyle = '#2b2019'; line(ax, ay, ax + (bx - ax) * f, ay + (by - ay) * f); }      // the top of the stick chars as it burns
+    if (!lit) { g.fillStyle = S.burnt ? '#2b2019' : '#e8553d'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); return; }
     const u = Math.min(1, t / 0.45), grow = 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2;      // overshoots, then settles
     const live = Math.max(0, 1 - t / FLARE) ** 1.5;                                        // how much flicker is left
     const H = V.k * 17 * grow * (1 + 0.1 * live * Math.sin(t * 23)), W = V.k * 3.6 * (1 + 0.12 * live * Math.sin(t * 17 + 1));
@@ -262,11 +267,11 @@ const ITEMS = {
     const halo = H * 1.5, gr = g.createRadialGradient(cx, cy - H * 0.3, 0, cx, cy - H * 0.3, halo);
     gr.addColorStop(0, 'rgba(255,170,60,.5)'); gr.addColorStop(1, 'rgba(255,90,20,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(cx, cy - H * 0.3, halo, 0, 7); g.fill();
-    if (t < 0.3) {                                                    // the flash as it catches
+    if (t < 0.3 && !S.fx.again) {                                                    // the flash as it catches
       const f = t / 0.3; g.fillStyle = `rgba(255,244,214,${(0.9 * (1 - f)).toFixed(3)})`;
       g.beginPath(); g.arc(cx, cy, r + H * 0.9 * Math.sqrt(f), 0, 7); g.fill();
     }
-    if (S.fx) for (let i = 0; i < 22; i++) {                           // sparks, the same every time
+    if (S.fx && !S.fx.again) for (let i = 0; i < 22; i++) {                           // sparks, the same every time
       const h1 = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1, h2 = Math.abs(Math.sin(i * 78.233) * 12345.678) % 1, h3 = Math.abs(Math.sin(i * 39.425) * 9876.543) % 1;
       const life = 0.55 + 0.9 * h3, a = t / life;
       if (a >= 1) continue;
@@ -307,24 +312,31 @@ const ITEMS = {
     g.fillStyle = 'rgba(135,146,184,.35)'; g.fillRect(sx(o.x), sy(y + o.h + 1.5), V.k * 3.5, V.k * (2 * o.h + 3));
     g.strokeStyle = lit ? '#6fe3a1' : '#e8553d'; g.lineWidth = 3; g.lineCap = 'butt'; line(o.x, y - o.h, o.x, y + o.h);
   },
-  tower(o) {
-    // The boiler glows by how much of the mirrors' light is landing on it: dull red with none,
-    // brighter with each mirror that finds it, white-hot with all three.
-    const f = S.out.score.glow, mix = (a, b) => Math.round(a + (b - a) * f);
+  tower(o, lit) {
+    // The boiler glows by how much of the mirrors' light is landing on it: dark metal with none, then
+    // dull red, orange and yellow with each mirror that finds it, and white-hot with all three.
+    const f = S.out.score.glow, col = boilerColor(f);
     g.fillStyle = 'rgba(135,146,184,.3)'; g.fillRect(sx(o.x), sy(o.y1), V.k * o.w, V.k * o.y1);
-    g.fillStyle = `rgb(${mix(150, 255)},${mix(58, 244)},${mix(44, 208)})`; g.fillRect(sx(o.x) - 1.5, sy(o.y1), V.k * o.w + 1.5, V.k * (o.y1 - o.y0));
+    g.fillStyle = `rgb(${col})`; g.fillRect(sx(o.x), sy(o.y1), V.k * o.w, V.k * (o.y1 - o.y0));
+    g.strokeStyle = lit ? '#6fe3a1' : '#e8553d'; g.lineWidth = 3; g.lineCap = 'butt'; line(o.x, o.y0, o.x, o.y1);       // the face the light must land on
     if (f > 0.01) {
       const cx = sx(o.x + o.w / 2), cy = sy((o.y0 + o.y1) / 2), r = V.k * (12 + 30 * f);
       const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r);
-      gr.addColorStop(0, `rgba(255,${mix(150, 215)},${mix(70, 130)},${(0.25 + 0.55 * f).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,120,30,0)');
+      gr.addColorStop(0, `rgba(${col},${(0.7 * f).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,120,30,0)');
       g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.restore();
     }
   },
   heliostat(o) {
-    g.strokeStyle = `rgba(${INK},.3)`; g.lineWidth = 2; line(o.px, 0, o.px, o.py);
+    g.strokeStyle = '#4a5067'; g.lineWidth = 2; g.lineCap = 'butt'; line(o.px, -6, o.px, o.py);        // the post stands in the ground, down to its knob
     g.strokeStyle = '#cfe4ff'; g.lineWidth = 3.5; g.lineCap = 'round'; line(o.m.ax, o.m.ay, o.m.bx, o.m.by);
   },
 };
+
+// Where a line from a point of the bench leaves the screen, in the bench's units.
+function leave(x, y, dx, dy) {
+  const t = Math.min(dx > 0 ? (wx(V.w) - x) / dx : dx < 0 ? (wx(0) - x) / dx : Infinity, dy > 0 ? (wy(0) - y) / dy : dy < 0 ? (wy(V.h) - y) / dy : Infinity);
+  return t > 0 && isFinite(t) ? [x + dx * t, y + dy * t] : null;
+}
 
 function draw() {
   fit();
@@ -333,16 +345,21 @@ function draw() {
   g.clearRect(0, 0, V.w, V.h);
   g.lineCap = 'butt'; g.setLineDash([]);
   for (const o of b.items) if (o.t === 'axis' || o.t === 'ground' || o.t === 'rail' || o.t === 'post') ITEMS[o.t](o, lit, m);
-  // the light, added up where rays overlap
-  g.globalCompositeOperation = 'lighter'; g.lineWidth = 1.4; g.lineJoin = 'round';
+  // The light. White light is drawn as its wavelengths, which add up to white where they overlap. Where the colors
+  // only say where the light came from, they do not add up. Light does not end in the open: it comes in from the edge
+  // of the screen if its source is far off, and goes out at the edge if nothing stops it.
+  g.globalCompositeOperation = b.white ? 'lighter' : 'source-over'; g.lineWidth = 1.4; g.lineJoin = 'round';
   const tints = new Map();                       // rays of one colour are stroked together
-  paths.forEach((p, i) => { const rgb = b.draw[i].rgb, key = rgb ? `rgb(${rgb})` : LIGHT; if (!tints.has(key)) tints.set(key, []); tints.get(key).push(p); });
+  paths.forEach((p, i) => { const rgb = b.draw[i].rgb, key = rgb ? `rgb(${rgb})` : LIGHT; if (!tints.has(key)) tints.set(key, []); tints.get(key).push([p, b.draw[i].far]); });
   for (const [tint, list] of tints) for (const pass of ['absorbed', 'target']) {
     g.strokeStyle = tint; g.globalAlpha = pass === 'target' ? 0.85 : 0.4;
     g.beginPath();
-    for (const p of list) {
+    for (const [p, far] of list) {
       if ((p.end === 'target') !== (pass === 'target')) continue;
-      for (let i = 0; i < p.pts.length; i += 2) g[i ? 'lineTo' : 'moveTo'](sx(p.pts[i]), sy(p.pts[i + 1]));
+      const q = p.pts, n = q.length, from = far && leave(q[0], q[1], q[0] - q[2], q[1] - q[3]), to = p.end === 'out' && leave(q[n - 2], q[n - 1], q[n - 2] - q[n - 4], q[n - 1] - q[n - 3]);
+      if (from) g.moveTo(sx(from[0]), sy(from[1]));
+      for (let i = 0; i < n; i += 2) g[i || from ? 'lineTo' : 'moveTo'](sx(q[i]), sy(q[i + 1]));
+      if (to) g.lineTo(sx(to[0]), sy(to[1]));
     }
     g.stroke();
   }
@@ -373,33 +390,22 @@ function draw() {
 function inset(spot, m, lit) {
   const wide = WIDE.matches, size = wide ? 132 : INSET, x = wide ? V.box[2] - size : V.box[0], y = wide ? (spot.low ? V.box[3] - size : V.box[1]) : (V.box[1] + V.box[3] - size) / 2;
   const G = size * V.dpr / 14, k = G / spot.goal;       // the inset is fourteen goal widths across                    // the goal's width, and a millimetre, in device pixels
-  const lists = [];                                // per kind of light: (distance from its centre, weight) pairs
-  const mids = m.groups.map((Gr) => (spot.slices && Gr && Gr.w ? Gr.u / Gr.w : 0));
-  const tot = [], r2 = [];                         // per panel: all the light on one, or each direction on its own
-  for (let i = 0, j = 0; i < m.hits.length; i += 3, j++) {
-    const c = m.hits[i + 2], d = (m.hits[i] - (mids[c] || 0)) * k, round = !spot.slices || c === 0;
-    const wt = spot.slices && round ? Math.abs(m.s[j]) : m.hits[i + 1];
-    (lists[c] || (lists[c] = [])).push(round ? [Math.abs(d), wt] : [d, wt]);
-    const q = spot.slices ? c : 0;
-    tot[q] = (tot[q] || 0) + wt; r2[q] = (r2[q] || 0) + wt * d * d;
+  // White light is traced in many wavelengths for the inset; other light is one wavelength, drawn in white.
+  const T = m.fine || m, lists = [];               // for each kind of light: (distance from its middle in device pixels, weight) pairs
+  for (let i = 0, j = 0; i < T.hits.length; i += 3, j++) {
+    const c = T.hits[i + 2], Gr = T.groups[c], round = !(spot.slices && c), mid = spot.slices ? Gr.u / Gr.w : 0, d = (T.hits[i] - mid) * k;
+    (lists[c] || (lists[c] = [])).push([round ? Math.abs(d) : d, spot.slices && round ? Math.abs(T.s[j]) : T.hits[i + 1]]);
   }
-  // The wave's part of each spot: a Gaussian as wide as the model's wave width (see trace.js), in device pixels, across and up.
-  const sig = (c) => { const Gr = m.groups[c]; return Gr ? [waveSigma(Gr.waveX) * k, waveSigma(Gr.wave) * k] : [0, 0]; };
-  const fOf = (q) => Math.min(10, Math.max(1, Math.round(Math.sqrt((r2[q] || 0) / (tot[q] || 1) + 2 * sig(q)[1] ** 2) / 5))), f = fOf(0);
   const dim = (spot.light ?? 1) ** 0.6;                 // the share of light let through, compressed as the picture panel's is
-  const scaled = (c, ff) => sig(c).map((v) => v / ff);
+  const kind = (c, sigma) => (lists[c] ? [{ rays: lists[c], rgb: (m.fine ? SPECTRUM[c].rgb : [1, 1, 1]).map((v) => v * dim), sigma }] : []);
+  const wave = (v) => waveSigma(v) * k;
   g.save();
   g.beginPath(); g.roundRect(x, y, size, size, 10); g.fillStyle = 'rgb(7,11,24)'; g.fill(); g.clip();
   if (spot.slices) {
-    drawScene(g, x, y, size / 2, size, V.dpr, f, lists[0] ? [{ rgb: [dim, dim, dim], taps: ringTaps(lists[0], f), sigma: scaled(0, f) }] : [], true);
-    drawScene(g, x + size / 2, y, size / 2, size, V.dpr, fOf(1), lists[1] ? [{ rgb: [dim, dim, dim], taps: sliceTaps(lists[1], fOf(1)), sigma: scaled(1, fOf(1)) }] : [], true);
+    if (lists[0]) drawScene(g, x, y, size / 2, size, V.dpr, kind(0, wave(T.groups[0].wave)), { narrow: true });
+    if (lists[1]) drawScene(g, x + size / 2, y, size / 2, size, V.dpr, kind(1, [wave(T.groups[1].waveX), wave(T.groups[1].wave)]), { narrow: true, up: true });
     g.strokeStyle = `rgba(${INK},.3)`; g.lineWidth = 1; g.beginPath(); g.moveTo(x + size / 2, y); g.lineTo(x + size / 2, y + size); g.stroke();
-  } else {
-    // white light: each wavelength's picture in its drawn colour, scaled so that the three in focus add up to white
-    const sum = [0, 1, 2].map((q) => WHITE.reduce((a, col) => a + col.rgb[q], 0));
-    const many = lists.length > 1;
-    drawScene(g, x, y, size, size, V.dpr, f, lists.map((list, c) => list && { rgb: (many ? WHITE[c].rgb.map((v, q) => v / sum[q]) : [1, 1, 1]).map((v) => v * dim), taps: ringTaps(list, f), sigma: scaled(c, f) }).filter(Boolean), false);
-  }
+  } else drawScene(g, x, y, size, size, V.dpr, T.groups.flatMap((Gr, c) => kind(c, wave(Gr.wave))));
   g.restore();
   g.strokeStyle = lit ? '#6fe3a1' : `rgba(${INK},.25)`; g.lineWidth = lit ? 2 : 1; g.beginPath(); g.roundRect(x, y, size, size, 10); g.stroke();
   // scale bar: the goal's own width, so the number is the model's

@@ -2,7 +2,7 @@
 // those, and a score read off the traced rays. Text here states what the model does; every number
 // shown while playing is computed from the trace.
 
-import { AIR, BK7, F2, NSF10, CAF2, CR39, EYE, GREEN, WHITE, abbe } from './glass.js';
+import { AIR, BK7, F2, NSF10, CAF2, CR39, EYE, GREEN, WHITE, SPECTRUM, abbe } from './glass.js';
 import { trace, beam, lens, stack, paraxial, seg, arc, conic, conicSag, mirror, WAVE_K } from './trace.js';
 
 const DEG = Math.PI / 180;
@@ -48,8 +48,8 @@ function tally(scene, rays, ring, N, Nx) {
     traced, wave, blur: Math.hypot(traced, wave), hits, groups, s };
 }
 
-// White light: the same bundle at each of three wavelengths.
-const white = (src, n) => WHITE.flatMap((col, c) => beam({ ...src, n, nm: col.nm }).map((r) => ({ ...r, c, rgb: col.rgb })));
+// White light: the same bundle at each of three wavelengths, or of the fourteen that the insets add up.
+const white = (src, n, light = WHITE) => light.flatMap((col, c) => beam({ ...src, n, nm: col.nm }).map((r) => ({ ...r, c, rgb: col.rgb })));
 // Where the rays that leave a lens (a list of traces, with their weights) are tightest about the axis.
 // Each ray leaves as a straight line y = a + b·x, so the plane where the ring-weighted mean square
 // height is least has a closed form.
@@ -65,6 +65,15 @@ function bestFocus(scene, rays) {
 }
 const GLASSES = [CAF2, BK7, F2, NSF10];
 const focusRows = (surfaces, from) => WHITE.map((col) => [f0(col.nm) + ' nm focuses', f1(paraxial(surfaces, col.nm).at - from) + ' mm behind']);
+
+// What holds the parts up: a rail along the foot of the bench at height y, and a post from it to the foot of each part.
+// `posts` lists each part's x and the height of its foot. They are solid, so light stops at them.
+const stand = (y, x0, x1, posts) => ({
+  surfaces: [seg(x0, y, x1, y, { act: 'absorb' }), ...posts.map(([x, top]) => seg(x, y, x, top, { act: 'absorb' }))],
+  items: [{ t: 'rail', x0, x1, y }, ...posts.map(([x, top]) => ({ t: 'post', x, y0: top, y1: y }))] });
+
+// Where a lens meets its post: the middle of its rim, which is off to one side of its center when it is hollow in front.
+const rimAt = (L) => (L.outline[0] + L.outline[L.outline.length - 2]) / 2;
 
 // A crown glass lens of focal length f, bent by q: −1 is flat in front, 0 the same on both sides,
 // +1 flat behind, and past those one face is hollow. Bending changes the faces and the thickness
@@ -114,38 +123,41 @@ const slideX = (param, x, h, pad, ky) => ({ param, cursor: 'ew', knobs: [[x, ky]
 // a lens that fills the hole or nothing in it, and a screen. Two points of the candle are traced,
 // its tip and its foot, each as a fan of light spread across the opening. Distances are from the
 // plate, which is also the middle of the lens.
-const TIP = 10, SCREEN = 19, HOLE = 16;      // the candle's half height, the screen's, and the widest hole (mm)
+const TIP = 10, SCREEN = 19, HOLE = 16, RAIL = -23;      // the candle's half height, the screen's, the widest hole, and the height of the rail (mm)
 const candleLens = (D) => lens({ x: 0, h: D / 2, R1: 41.4, R2: -41.4, mat: BK7, tmin: 1, tag: 'part' });
 const FOCAL = candleLens(HOLE).focal(GREEN);
 function candle(level, p, { lens: has, D, d }) {
   const L = candleLens(D);
   const optics = [...(has ? L.surfaces : []), seg(0, D / 2, 0, SCREEN, { act: 'absorb' }), seg(0, -D / 2, 0, -SCREEN, { act: 'absorb' })];
-  const surfaces = [...optics, seg(p.xs, -SCREEN, p.xs, SCREEN, { act: 'target' })];
-  const x0 = level.bounds[0], xo = -d;
+  const x0 = level.bounds[0], xo = -d, on = xo >= x0 + 4;
+  const held = stand(RAIL, x0 + 2, level.params.find((q) => q.id === 'xs').max + 2, [...(on ? [[xo, -TIP]] : []), [0, -SCREEN], [p.xs, -SCREEN]]);
+  const surfaces = [...optics, seg(p.xs, -SCREEN, p.xs, SCREEN, { act: 'target' }), ...held.surfaces];
   // a ray from a point of the candle to (xa, s); drawn from the candle, or from the edge of the bench
   const toward = (yo, xa, s, more) => {
     const len = Math.hypot(xa - xo, s - yo), dx = (xa - xo) / len, dy = (s - yo) / len, x = Math.max(xo, x0 - 1);
-    return { x, y: yo + (x - xo) * dy / dx, dx, dy, nm: GREEN, s, ...more };
+    return { x, y: yo + (x - xo) * dy / dx, dx, dy, nm: GREEN, s, far: x > xo, ...more };
   };
   // the fan is spread across the opening: the front rim of the lens, or the hole in the plate
   const xa = has ? L.outline[0] : 0;
   const fan = (yo, c, rgb, n, half) => Array.from({ length: n }, (_, i) => toward(yo, xa, n === 1 ? 0 : -half + 2 * half * i / (n - 1), { c, rgb }));
-  const on = xo >= x0 + 4;
   // Where the middle of each point's light lands: the ray through the middle of the opening. The
   // picture's size and place come from these two, whatever part of the light the screen catches.
   const tall = { surfaces: [...optics, seg(p.xs, -1e4, p.xs, 1e4, { act: 'target' })], bounds: level.bounds };
   const chief = [TIP, -TIP].map((yo) => { const o = trace(tall, toward(yo, 0, 0)); return o.end === 'target' ? o.u : NaN; });
   return { surfaces, ring: true, L, d, D, has, chief, N: [p.xs / D, p.xs / D],
-    draw: [...fan(TIP, 0, null, on ? 13 : 5, on ? 17 : D / 2 * 0.92), ...fan(-TIP, 1, [150, 205, 255], on ? 13 : 5, on ? 17 : D / 2 * 0.92)],
+    // One ray of each point goes through the middle of the opening, so any hole lets it by. Far off, the two sets are
+    // all but parallel and go through side by side, so that neither covers the other.
+    draw: on ? [...fan(TIP, 0, null, 13, 17), ...fan(-TIP, 1, [150, 205, 255], 13, 17)] : [...fan(TIP, 0, null, 5, D / 2 * 0.92), ...fan(-TIP, 1, [150, 205, 255], 4, D / 2 * 0.92 * 3 / 4)],
     probe: [...fan(TIP, 0, null, 121, D / 2 * 0.999), ...fan(-TIP, 1, null, 121, D / 2 * 0.999)],
     // The panel. A picture under 1 mm tall has no shape to show and is drawn as a dot. The light on
     // each part of the picture goes with the opening's area over the picture's area, so with
     // (D / distance to the screen)²: `light` is that, against the widest hole with the screen one
     // focal length back (the brightest sharp picture this lens can make).
-    picture: { tip: TIP, half: SCREEN, at: chief, dot: Math.abs(chief[0] - chief[1]) < 1, light: (D / HOLE) ** 2 * (FOCAL / p.xs) ** 2 },
-    items: [...(on ? [{ t: 'candle', x: xo, tip: TIP }] : []), ...(has ? [{ t: 'glass', outline: L.outline }] : []),
+    // Less what the faces of the lens reflect, if there is one.
+    picture: { tip: TIP, half: SCREEN, at: chief, dot: Math.abs(chief[0] - chief[1]) < 1, light: (has ? 1 - reflected(BK7) : 1) * (D / HOLE) ** 2 * (FOCAL / p.xs) ** 2 },
+    items: [...held.items, ...(on ? [{ t: 'candle', x: xo, tip: TIP }] : []), ...(has ? [{ t: 'glass', outline: L.outline }] : []),
       { t: 'iris', x: 0, open: D / 2, h: SCREEN }, { t: 'sensor', x: p.xs, h: SCREEN }],
-    handles: [slideX('xs', p.xs, SCREEN, 4, -SCREEN)] };
+    handles: [slideX('xs', p.xs, SCREEN, 4, RAIL)] };
 }
 const worst = (m) => Math.max(m.groups[0] ? m.groups[0].spread : Infinity, m.groups[1] ? m.groups[1].spread : Infinity);
 const sharpMM = (blur, goal) => ({ label: 'Sharpness', goal: `blur ${goal} mm or less`, ok: +f2(blur) <= goal, frac: goal / blur, text: isFinite(blur) ? 'blur ' + f2(blur) + ' mm' : 'no light' });
@@ -231,6 +243,14 @@ function fieldFull(q, bounds) {
   return fieldBest;
 }
 
+// The boiler's color by its share of the light, as red, green and blue: dark metal in the cold, then the order in
+// which hot metal changes. A drawing, not a temperature.
+const HEAT = [[0, [52, 57, 76]], [0.15, [96, 34, 30]], [0.4, [208, 66, 26]], [0.7, [255, 164, 64]], [1, [255, 246, 216]]];
+export function boilerColor(f) {
+  const i = Math.max(1, HEAT.findIndex((h) => Math.min(1, f) <= h[0])), [f0, c0] = HEAT[i - 1], [f1, c1] = HEAT[i];
+  return c0.map((v, q) => Math.round(v + (c1[q] - v) * (Math.min(1, f) - f0) / (f1 - f0)));
+}
+
 export const LEVELS = [
   // ───────────────────────────────────────────────────────────── 1
   {
@@ -248,14 +268,15 @@ export const LEVELS = [
     build(p) {
       const R = 1000 / p.c;
       const L = lens({ x: p.x, h: 15, R1: R, R2: -R, mat: BK7, tag: 'part' });
+      const held = stand(-21, -82, 10, [[p.x, -15], [STICK[2], STICK[3]]]);
       // the head is a ball that counts the light on its lit side; the stick stops what passes under it
       const surfaces = [...L.surfaces,
         arc(HEAD, 0, HEAD, -1, HEAD, { act: 'target' }), arc(HEAD, 0, HEAD, 1, HEAD, { act: 'absorb' }),
-        ...bar(...STICK, { act: 'absorb' })];
+        ...bar(...STICK, { act: 'absorb' }), ...held.surfaces];
       const src = { ox: -112, oy: 0, half: 14.6, nm: GREEN };
       return { surfaces, ring: true, L,
         draw: beam({ ...src, n: 15 }), probe: beam({ ...src, n: 241 }),
-        items: [{ t: 'axis' }, { t: 'rail', x0: -78, x1: -42, y: -21 }, { t: 'post', x: p.x, y0: -15, y1: -21 },
+        items: [{ t: 'axis' }, ...held.items,
           { t: 'glass', outline: L.outline }, { t: 'match', x: 0, r: HEAD, stick: STICK }],
         handles: [slideX('x', p.x, 15, 6, -21)] };
     },
@@ -272,8 +293,8 @@ export const LEVELS = [
     task: 'Put a sharp, bright picture of the candle on the screen.',
     brief: 'Every point of the candle sends light out in all directions. Light from the tip of the flame is drawn in gold, and light from the foot of the candle is drawn in pale blue. The panel shows what lands on the screen. Blur is twice the average radius of one point’s spot.',
     learned: 'A picture is sharp when the light from each point of the candle lands on its own point of the screen. A small hole does it by blocking nearly all of the light. A lens bends the whole fan of light from a point back to a point, but at one distance only. That is focusing.',
-    key: [['k-ray', 'Light from the tip of the flame'], ['k-ray2', 'Light from the foot of the candle'], ['k-stop', 'Plate with a hole'], ['k-glass', `Crown glass lens, ${f0(candleLens(HOLE).focal(GREEN))} mm`], ['k-target', 'Screen'], ['k-inset', 'Panel: the picture on the screen, made from the traced light. Its brightness is compressed so that a dim picture still shows.']],
-    bounds: [-108, -20, 88, 20], aside: true,
+    key: [['k-ray', 'Light from the tip of the flame'], ['k-ray2', 'Light from the foot of the candle'], ['k-stop', 'Plate with a hole'], ['k-glass', `Crown glass lens, ${f0(candleLens(HOLE).focal(GREEN))} mm. It reflects about ${f0(reflected(BK7) * 100)}% of the light away.`], ['k-target', 'Screen'], ['k-inset', 'Panel: the picture on the screen, made from the traced light. Its brightness is compressed so that a dim picture still shows.']],
+    bounds: [-108, -25, 88, 20], aside: true,
     params: [
       { id: 'lens', label: 'In the hole', options: ['Nothing', 'A lens'], value: 0 },
       { id: 'D', label: 'Size of the hole', min: 1, max: HOLE, step: 0.5, value: HOLE, show: (v) => f1(v) + ' mm across' },
@@ -281,8 +302,8 @@ export const LEVELS = [
     ],
     build(p) { return candle(this, p, { lens: p.lens, D: p.D, d: 100 }); },
     score(m, b, p) {
-      // the light that lands on the screen, against all that the widest hole lets through
-      const light = (p.D / HOLE) ** 2 * m.share, meters = [sharpMM(worst(m), 0.5), percent('Light on the screen', light, 50)];
+      // the light that lands on the screen, against all that the widest hole lets through. The faces of a lens reflect some away.
+      const light = (p.D / HOLE) ** 2 * m.share * (p.lens ? 1 - reflected(BK7) : 1), meters = [sharpMM(worst(m), 0.5), percent('Light on the screen', light, 50)];
       if (light < 0.0995) meters[1].text = f1(light * 100) + '%';
       return { solved: all(meters), meters,
         rows: [['Candle to hole', f1(b.d) + ' mm'], ['Picture, against the candle', size(b)]] };
@@ -296,7 +317,7 @@ export const LEVELS = [
     brief: 'The same bench. Slide the candle away and watch the light that gets through the hole.',
     learned: 'Rays from a far-off point reach the lens parallel to each other. The lens focuses them to a small spot, one focal length behind it. That spot is the picture of the point, and the smaller it is, the sharper the picture.',
     key: [['k-ray', 'Light from the tip of the flame'], ['k-ray2', 'Light from the foot of the candle'], ['k-stop', 'Plate with a hole, 10 mm'], ['k-glass', `Crown glass lens, ${f0(candleLens(10).focal(GREEN))} mm`], ['k-target', 'Screen'], ['k-inset', 'Panel: the picture on the screen, made from the traced light. A candle too far off to show its shape is drawn as a dot big enough to see.']],
-    bounds: [-108, -20, 88, 20], aside: true,
+    bounds: [-108, -25, 88, 20], aside: true,
     params: [
       // the slider and the candle move the same way: left is further off
       { id: 'near', label: 'Candle', min: 0, max: 1, step: 0.01, value: 1, show: (v, b) => (b.d < 1000 ? f0(b.d) + ' mm away' : b.d < 1e5 ? inMeters(b.d) + ' away' : 'very far away') },
@@ -316,7 +337,7 @@ export const LEVELS = [
     task: 'Choose the lens power that puts the focus back on the retina and clears the eye chart.',
     brief: 'This eye is relaxed and looking far. It is a little too long, so light from a distant point meets in front of the retina and lands as a blur. That is nearsightedness. The chart shows what this eye makes of an eye chart across the room.',
     learned: `A lens that is thinner in the middle spreads light, which pushes the focus further back. Opticians measure power in diopters, one over the focal length in meters, negative for a spreading lens. Look at the lens. The stronger it is, the thicker the edge. This eye is ${f1(-EYE_K)} D too strong for its length. From ${f0(EYEBALL.VERTEX)} mm in front it takes ${signed(EYE_NEED, 1)} D to cancel that, and a little more for light through the edge of the pupil. A letter on the 20/20 line is only ${f0(5 * ARCMIN)} µm tall on the retina, so the blur must be far smaller.`,
-    key: [['k-ray', 'Light from a far-off point (550 nm)'], ['k-glass', `Spectacle lens, 40 mm across, ${f0(EYEBALL.VERTEX)} mm from the eye`], ['k-target', 'Retina'], ['k-inset', 'Chart: an eye chart as this eye sees it. The bottom row is the 20/20 line.']],
+    key: [['k-ray', 'Light from a far-off point (550 nm)'], ['k-glass', `Spectacle lens, 40 mm across, ${f0(EYEBALL.VERTEX)} mm from the eye`], ['k-target', 'Retina. The eye is simplified: one curved surface does the bending that the cornea and the lens share in a real eye.'], ['k-inset', 'Chart: an eye chart as this eye sees it. The bottom row is the 20/20 line.']],
     bounds: [-27, -21.5, 25, 21.5], aside: true,
     params: [
       { id: 'P', label: 'Power of the lens', min: -8, max: 4, step: 0.25, value: 0, show: (v) => signed(v, 2) + ' D' },
@@ -356,7 +377,7 @@ export const LEVELS = [
     brief: 'This is one 50 mm lens with a distant point of light. Wide open, the picture is bright but soft. Closing the iris sharpens it and blocks more of the light. Drag a white knob to open or close the iris.',
     learned: 'Rays through the edge of a spherical lens bend too much and cross early. That is spherical aberration. It grows steeply with the opening, so closing the iris shrinks it, at the cost of light. Close it too far and the blur grows again, because light is a wave and a small opening spreads it. Shape matters as well. With the curved face toward the distant scene both faces share the bending, and the blur is about a quarter of what the same glass gives turned around. Real camera lenses stack several elements so the errors of one cancel those of the next. Only light along the axis is traced here; blur off the axis and other wavelengths are for later challenges.',
     key: [['k-ray', 'Light from a far-off point (550 nm)'], ['k-glass', 'Crown glass lens, 50 mm'], ['k-stop', 'Iris'], ['k-target', 'Sensor, at the best focus'], ['k-inset', 'Inset: a night scene as this sensor records it, magnified. It shows stars, two of them close together, and a lit window. It dims as the iris closes. The dimming is compressed so that the scene still shows. The bar is as wide as the blur you are allowed.']],
-    bounds: [-46, -20, 64, 20],
+    bounds: [-46, -24, 64, 20],
     params: [
       { id: 'q', label: 'Lens shape', min: -1, max: 1, step: 0.05, value: -1, show: (v, b) => 'front ' + mm(b.R1) + ', back ' + mm(b.R2) },
       { id: 'D', label: 'Iris opening', min: 4, max: 24, step: 0.1, value: 24, show: (v, b) => f1(v) + ' mm, f/' + f1(b.fnum) },
@@ -370,11 +391,12 @@ export const LEVELS = [
       const probe = beam({ ...src, half: Math.min(open, H) * 0.999, n: 241 });
       const xs = bestFocus({ surfaces: front, bounds: this.bounds }, probe);      // autofocus
       const f = L.focal(GREEN);
-      return { surfaces: [...front, seg(xs, -12, xs, 12, { act: 'target' })], ring: true, L, R1, R2, xs, f, fnum: f / p.D, N: [f / p.D],
+      const held = stand(-22, XI - 4, 60, [[XI, -18], [rimAt(L), -H], [xs, -13.5]]);
+      return { surfaces: [...front, seg(xs, -12, xs, 12, { act: 'target' }), ...held.surfaces], ring: true, L, R1, R2, xs, f, fnum: f / p.D, N: [f / p.D],
         draw: beam({ ...src, half: 12.6, n: 15 }), probe,
         // the inset dims by the share of light the iris lets through
         spot: { goal: 0.040, unit: 'µm', per: 1000, light: (p.D / wide) ** 2 },
-        items: [{ t: 'axis' }, { t: 'glass', outline: L.outline }, { t: 'iris', x: XI, open, h: 18 }, { t: 'sensor', x: xs, h: 12 }],
+        items: [{ t: 'axis' }, ...held.items, { t: 'glass', outline: L.outline }, { t: 'iris', x: XI, open, h: 18 }, { t: 'sensor', x: xs, h: 12 }],
         // Drag a blade up or down: a tenth of a millimetre of opening for each pixel, so a thumb
         // can find f/4. The knob follows more slowly than the finger.
         handles: [{ param: 'D', cursor: 'ns', knobs: [[XI, open], [XI, -open]],
@@ -396,8 +418,8 @@ export const LEVELS = [
     task: 'Pick a glass and set the curve for a 100 mm lens that lands the wavelengths closest together.',
     brief: 'White light is a mix of many wavelengths, and glass slows the short ones more than the long ones. So a lens brings short wavelengths, which we see as blue, to a nearer focus than long ones, which we see as red. A white point lands with colored fringes.',
     learned: `Every glass bends short wavelengths more than long ones. The Abbe number says how little the bending varies: fluorite, at ${f0(abbe(CAF2))}, spreads the wavelengths least, which is why long camera lenses use it. Notice that a glass with a higher index needs gentler curves for the same focal length. No single glass brings every wavelength to one focus, though. With one simple lens that spread, chromatic aberration, is set by the width of the lens and the Abbe number. A stronger curve adds spherical aberration on top. The cure is the next challenge.`,
-    key: [['k-ray', 'White light, traced at 486, 546 and 656 nm, each drawn in the color we see it as. Sharpness counts all three.'], ['k-glass', 'Lens'], ['k-target', 'Sensor, at the best focus'], ['k-inset', 'Inset: a night scene as this sensor records it, magnified. It shows white stars, two of them close together, and a white window. Any color in it is the lens’s doing. The bar is as wide as the blur you are allowed.']],
-    bounds: [-30, -14, 150, 14],
+    key: [['k-ray', 'White light, traced at 486, 546 and 656 nm, each drawn in the color we see it as. Sharpness counts all three.'], ['k-glass', 'Lens'], ['k-target', 'Sensor, at the best focus'], ['k-inset', `Inset: a night scene as this sensor records it, magnified. It shows white stars, two of them close together, and a white window, in ${SPECTRUM.length} wavelengths. Any color in it is the lens’s doing. The bar is as wide as the blur you are allowed.`]],
+    bounds: [-30, -17, 150, 14],
     params: [
       { id: 'glass', label: 'Glass', options: ['Fluorite', 'Crown', 'Flint', 'Dense flint'], value: 3 },
       // the weakest curve still focuses fluorite, the weakest glass, on the bench
@@ -408,11 +430,13 @@ export const LEVELS = [
       const L = lens({ x: 0, h: H, R1: R, R2: -R, mat, tag: 'part' });
       const src = { ox: -30, oy: 0 }, probe = white({ ...src, half: H - 0.1 }, 81);
       const xs = bestFocus({ surfaces: L.surfaces, bounds: this.bounds }, probe);
-      return { surfaces: [...L.surfaces, seg(xs, -11, xs, 11, { act: 'target' })], ring: true, L, mat, xs,
+      const held = stand(-15.5, -4, 148, [[0, -H], [xs, -12.5]]);
+      return { surfaces: [...L.surfaces, seg(xs, -11, xs, 11, { act: 'target' }), ...held.surfaces], ring: true, L, mat, xs,
         f: paraxial(L.surfaces, WHITE[1].nm).f, N: WHITE.map((col) => paraxial(L.surfaces, col.nm).f / (2 * H)),
-        draw: white({ ...src, half: 7.4 }, 7), probe,
+        draw: white({ ...src, half: 7.4 }, 7), probe, white: true,
+        fine: { rays: white({ ...src, half: H - 0.1 }, 61, SPECTRUM), N: SPECTRUM.map((col) => paraxial(L.surfaces, col.nm).f / (2 * H)) },
         spot: { goal: 0.070, unit: 'µm', per: 1000 },
-        items: [{ t: 'axis' }, { t: 'glass', outline: L.outline }, { t: 'sensor', x: xs, h: 11 }],
+        items: [{ t: 'axis' }, ...held.items, { t: 'glass', outline: L.outline, flint: p.glass > 1 }, { t: 'sensor', x: xs, h: 11 }],
         handles: [] };
     },
     score(m, b) {
@@ -425,11 +449,11 @@ export const LEVELS = [
   {
     id: 'doublet', nav: 'Doublet', unit: 'mm', scale: 'Lens 12 mm across',
     title: 'An achromatic doublet',
-    task: 'Design a 50 mm lens from two cemented glasses that brings all the wavelengths to one sharp point.',
+    task: 'Design a 50 mm lens from two cemented glasses that brings white light to one sharp point.',
     brief: 'A crown glass lens sits in front, with a second lens cemented behind it. Set the curve of the front lens, choose the glass of the second, and shape its back face. Shaped right, the second lens brings the wavelengths that the first one separated back together.',
-    learned: 'A lens that spreads light separates the wavelengths the opposite way to one that gathers it. Flint glass separates them nearly twice as strongly as crown for the same bending, so a weak spreading lens of flint cancels all of the crown lens’s chromatic error and only a bit more than half of its power. Made of crown as well, it cannot: cancelling the chromatic error would cancel the focusing too. This is the achromatic doublet (the name means without color), the front lens of telescopes and binoculars since the 1750s. It trims spherical aberration as well, which is why the spot shrank so far. Dense flint cancels the chromatic error too, but with these shapes it leaves more spherical aberration behind, so the choice of glass pair decides how sharp the lens can be.',
-    key: [['k-ray', 'White light, traced at 486, 546 and 656 nm, each drawn in the color we see it as. Sharpness counts all three.'], ['k-glass', 'Crown lens in front, your lens cemented behind'], ['k-target', 'Sensor, at the best focus'], ['k-inset', 'Inset: a night scene as this sensor records it, magnified. It shows white stars, two of them close together, and a white window. Any color in it is the lens’s doing. The bar is as wide as the blur you are allowed.']],
-    bounds: [-16, -11, DOUBLET_END, 11],
+    learned: 'A lens that spreads light separates the wavelengths the opposite way to one that gathers it. Flint glass separates them nearly twice as strongly as crown for the same bending, so a weak spreading lens of flint cancels nearly all of the crown lens’s chromatic error and only a bit more than half of its power. Made of crown as well, it cannot: cancelling the chromatic error would cancel the focusing too. Two glasses cannot bring every wavelength to one point, so a little violet is left around the stars. This is the achromatic doublet (the name means without color), the front lens of telescopes and binoculars since the 1750s. It trims spherical aberration as well, which is why the spot shrank so far. Dense flint cancels the chromatic error too, but with these shapes it leaves more spherical aberration behind, so the choice of glass pair decides how sharp the lens can be.',
+    key: [['k-ray', 'White light, traced at 486, 546 and 656 nm, each drawn in the color we see it as. Sharpness counts all three.'], ['k-glass', 'Crown lens in front, your lens cemented behind'], ['k-target', 'Sensor, at the best focus'], ['k-inset', `Inset: a night scene as this sensor records it, magnified. It shows white stars, two of them close together, and a white window, in ${SPECTRUM.length} wavelengths. Any color in it is the lens’s doing. The bar is as wide as the blur you are allowed.`]],
+    bounds: [-16, -14, DOUBLET_END, 11],
     params: [
       // the ranges stop where the pair would no longer focus on the bench
       { id: 'c1', label: 'Curve of the front lens', min: 40, max: 60, step: 0.5, value: 40, show: (v) => 'radius ' + f1(1000 / v) + ' mm' },
@@ -442,11 +466,13 @@ export const LEVELS = [
       const K = stack({ x: 0, h: H, R: [RC, -RC, Math.abs(p.c) < 0.126 ? Infinity : 1000 / p.c], mats: [BK7, mat], tag: 'part' });
       const src = { ox: -16, oy: 0 }, probe = white({ ...src, half: H * 0.98 }, 81);
       const xs = bestFocus({ surfaces: K.surfaces, bounds: this.bounds }, probe);
-      return { surfaces: [...K.surfaces, seg(xs, -9, xs, 9, { act: 'target' })], ring: true, K, mat, xs,
+      const held = stand(-13, -4, DOUBLET_END - 2, [[(K.outlines[0][0] + K.outlines[1][K.outlines[1].length - 2]) / 2, -H], [xs, -10.5]]);
+      return { surfaces: [...K.surfaces, seg(xs, -9, xs, 9, { act: 'target' }), ...held.surfaces], ring: true, K, mat, xs,
         f: paraxial(K.surfaces, WHITE[1].nm).f, N: WHITE.map((col) => paraxial(K.surfaces, col.nm).f / (2 * H)),
-        draw: white({ ...src, half: H * 0.93 }, 7), probe,
+        draw: white({ ...src, half: H * 0.93 }, 7), probe, white: true,
+        fine: { rays: white({ ...src, half: H * 0.98 }, 61, SPECTRUM), N: SPECTRUM.map((col) => paraxial(K.surfaces, col.nm).f / (2 * H)) },
         spot: { goal: 0.006, unit: 'µm', per: 1000 },
-        items: [{ t: 'axis' }, { t: 'glass', outline: K.outlines[0] }, { t: 'glass', outline: K.outlines[1], flint: p.glass > 0 }, { t: 'sensor', x: xs, h: 9 }],
+        items: [{ t: 'axis' }, ...held.items, { t: 'glass', outline: K.outlines[0] }, { t: 'glass', outline: K.outlines[1], flint: p.glass > 0 }, { t: 'sensor', x: xs, h: 9 }],
         handles: [] };
     },
     score(m, b) {
@@ -464,7 +490,7 @@ export const LEVELS = [
     brief: 'A stop is a plate with a hole in it, like the iris in the camera challenge. Only light through the hole reaches the sensor. Gold light comes from straight ahead and makes the middle of the picture. Pale blue light, of the same wavelength, comes from 20° off to one side and makes the edge. Sliding the stop lets in the same amount of light, but it changes where the side light crosses the lens. Drag the white knob and watch the pale blue rays. The gold rays stay in the center.',
     learned: 'Off the axis a simple lens smears a point into a comet shape (coma), and focuses it on a curved surface where the sensor is flat. Each patch of the lens makes its own errors, because light meets the glass there at its own angle. The stop picks the patch. The further the stop sits from the lens, the further from the center the light from the side crosses the glass, while light from straight ahead keeps to the center. With the lens bent into a meniscus, hollow side to the scene, and the stop at the right distance, those errors nearly cancel. William Wollaston found this in 1812, and his landscape lens went into simple cameras for well over a century. Only an up-and-down slice of each beam is traced here, so the error of the sideways slice (astigmatism) is not counted.',
     key: [['k-ray', 'Light from straight ahead (550 nm)'], ['k-ray2', 'Light from 20° off to one side (also 550 nm)'], ['k-glass', (b) => `Crown glass lens, ${f0(b.f)} mm`], ['k-stop', (b) => `Stop: a plate with a ${f1(b.D)} mm hole, which makes this an f/${f0(b.f / b.D)} lens`], ['k-target', 'Sensor, at the best focus for the middle'], ['k-inset', 'Inset: stars as the sensor records them, magnified, in the middle of the picture (left half) and at its edge (right half). At the edge only the up-and-down smear is traced.']],
-    bounds: [-46, -24, WIDE_END, 30],
+    bounds: [-46, -33, WIDE_END, 29],
     params: [
       { id: 'q', label: 'Lens faces', min: -2.5, max: 1, step: 0.05, value: 0, show: (v, b) => side(b.R1, -1) + ', ' + side(b.R2, 1) },
       { id: 'xi', label: 'Stop position', min: -30, max: -6, step: 0.25, value: -6, show: (v, b) => f1(-b.xi) + ' mm from the lens center' },   // slider and stop move the same way
@@ -482,15 +508,16 @@ export const LEVELS = [
       const f = L.focal(GREEN), cos = Math.cos(ANGLE);
       // The wave's spread. From the side the hole looks narrower by cos, the light travels further
       // by 1/cos, and it lands on a slant that stretches it up and down by 1/cos again.
-      return { surfaces: [...front, seg(xs, -23, xs, 29, { act: 'target' })], ring: false, L, R1, R2, xs, xi, D, f,
+      const held = stand(-31, stop.min - 3, WIDE_END - 2, [[xi, -21], [rimAt(L), -H], [xs, -27.5]]);
+      return { surfaces: [...front, seg(xs, -26, xs, 26, { act: 'target' }), ...held.surfaces], ring: false, L, R1, R2, xs, xi, D, f,
         N: [f / D, f / (D * cos ** 3)], Nx: [f / D, f / (D * cos)],
         fix: xi !== p.xi ? { xi } : null,
         draw: [...bundle(0, 7, 0, null, 0.92), ...bundle(ANGLE, 7, 1, [150, 205, 255], 0.92)], probe,
         off: trace({ surfaces: L.surfaces, bounds: this.bounds }, bundle(ANGLE, 1, 1, null, 0)[0]).pts[3],   // where the middle ray from the side meets the lens
         spot: { goal: 0.060, unit: 'µm', per: 1000, low: true, slices: true },
-        items: [{ t: 'axis' }, { t: 'glass', outline: L.outline }, { t: 'iris', x: xi, open: D / 2, h: 21 }, { t: 'sensor', x: xs, h: 26, y: 3 }],
-        handles: [{ param: 'xi', cursor: 'ew', knobs: [[xi, -21]],
-          hit: (wx, wy, k) => (Math.abs(wx - xi) * k <= 26 && Math.abs(wy) <= 21 + 12 / k ? Math.abs(wx - xi) : Infinity),
+        items: [{ t: 'axis' }, ...held.items, { t: 'glass', outline: L.outline }, { t: 'iris', x: xi, open: D / 2, h: 21 }, { t: 'sensor', x: xs, h: 26 }],
+        handles: [{ param: 'xi', cursor: 'ew', knobs: [[xi, -31]],
+          hit: (wx, wy, k) => (Math.abs(wx - xi) * k <= 26 && wy <= 21 + 12 / k && wy >= -31 - 12 / k ? Math.abs(wx - xi) : Infinity),
           start: (wx, wy, v) => v - wx, move: (wx, wy, c) => wx + c }] };
     },
     score(m, b) {
@@ -544,5 +571,6 @@ export function run(level, p) {
   const scene = { surfaces: b.surfaces, bounds: level.bounds };
   const paths = b.draw.map((r) => trace(scene, r));
   const m = tally(scene, b.probe, b.ring, b.N, b.Nx);
+  if (b.fine) m.fine = tally(scene, b.fine.rays, b.ring, b.fine.N);       // white light for the inset
   return { b, paths, m, score: level.score(m, b, p) };
 }

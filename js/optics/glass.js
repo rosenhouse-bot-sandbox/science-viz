@@ -41,5 +41,19 @@ export const GREEN = 550;      // the one wavelength the first levels trace
 // (486 and 656 nm) and one between them. `rgb` is the colour each is drawn in, roughly as we see it.
 export const WHITE = [{ nm: 486.13, rgb: [70, 130, 255] }, { nm: 546.07, rgb: [60, 225, 90] }, { nm: 656.27, rgb: [255, 70, 55] }];
 
+// White light for the insets: fourteen wavelengths across what we see. `rgb` is what each adds to a screen's red,
+// green and blue, in linear light. It is the CIE 1931 observer's color for that wavelength (the fits of Wyman, Sloan
+// and Shirley, JCGT 2(2), 2013), scaled so that the fourteen in one place add up to white. A pure wavelength is more
+// vivid than a screen can show, so some numbers are negative. They are added up before anything is cut off.
+const lobe = (x, m, a, b) => Math.exp(-0.5 * ((x - m) * (x < m ? a : b)) ** 2);
+const observer = (l) => [1.056 * lobe(l, 599.8, 0.0264, 0.0323) + 0.362 * lobe(l, 442.0, 0.0624, 0.0374) - 0.065 * lobe(l, 501.1, 0.0490, 0.0382),
+  0.821 * lobe(l, 568.8, 0.0213, 0.0247) + 0.286 * lobe(l, 530.9, 0.0613, 0.0322), 1.217 * lobe(l, 437.0, 0.0845, 0.0278) + 0.681 * lobe(l, 459.0, 0.0385, 0.0725)];
+const screen = ([X, Y, Z]) => [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.2040 * Y + 1.0570 * Z];
+export const SPECTRUM = (() => {
+  const L = Array.from({ length: 14 }, (_, i) => ({ nm: 420 + 20 * i, rgb: screen(observer(420 + 20 * i)) }));
+  const sum = [0, 1, 2].map((c) => L.reduce((a, q) => a + q.rgb[c], 0));
+  return L.map((q) => ({ nm: q.nm, rgb: q.rgb.map((v, c) => v / sum[c]) }));
+})();
+
 // The Abbe number: how little a glass's index varies with wavelength. Higher spreads less.
 export const abbe = (mat) => (mat.n(587.56) - 1) / (mat.n(486.13) - mat.n(656.27));
