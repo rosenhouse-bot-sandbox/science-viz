@@ -8,6 +8,8 @@ What light does at glass and mirrors, and what that forces the bench to show. Ea
 - At glass it bends by Snell's law, toward the normal going in and away from it coming out.
 - At a mirror the two angles are equal. A mirror sends sunlight to a target when it faces halfway between the Sun and the target.
 - A ray that meets something opaque stops there.
+- Light does not begin or end in the open. A ray starts at a thing that shines, or comes in at the edge of the screen from far off. It ends at a thing that stops it, or leaves at the edge.
+- A point of a thing shines every way, so some of its light goes through the middle of any hole, however small.
 - A path works the same in reverse.
 
 ## What is drawn solid is solid
@@ -16,6 +18,7 @@ What light does at glass and mirrors, and what that forces the bench to show. Ea
 - Light stops at each of them. No ray is drawn on the far side of one.
 - Two solid parts cannot share a place. A plate cannot enter glass. Where a lens reaches forward at its rim, the rim stops the plate, and pushes it when the lens is bent further.
 - A lens said to be in a hole fills the hole and sits in the plate's plane.
+- Nothing floats. Each part stands on something that reaches the bench or the ground, and touches the part where the part is solid: a lens at its rim. A knob that moves a part is on that support. Glasses are held by a face, which is not drawn.
 - A part moves only when something moves it. A sensor that keeps itself at the best focus says so.
 
 ## A lens makes a picture
@@ -29,6 +32,7 @@ Each point of a thing sends rays in all directions. A lens brings the rays from 
 - The picture's size and place do not change when part of the light misses the screen. The picture only loses that light.
 - A blurred picture of a wide thing is that thing smeared. Every point makes a separate spot at its own place. It is never the spot of one point.
 - A thing too far off to show a shape is a point of light.
+- A picture of a thing has the thing's own shape and proportions, and its bright parts are brighter than its dim ones by as much. A flame is many times brighter than the wax it lights, so a badly blurred candle is mostly the light of its flame.
 - A stronger curve or a higher index gives a shorter focal length.
 - Bending a lens changes the faces and the thickness, not the focal length.
 - A lens thicker in the middle gathers light. One thinner in the middle spreads it.
@@ -47,7 +51,7 @@ Glass and mirrors move light. They do not make it.
 - A mirror turned away from the Sun catches less sunlight. Light it does not catch is not light on the boiler.
 - Each mirror that finds the boiler adds its own share, and no more.
 - The Sun is a disc half a degree wide. Its picture is a disc about a hundredth of the focal length across, never a point.
-- Glass reflects part of the light at each face: about 4% for crown glass, so about 8% for a lens. A bench that leaves this out says so.
+- Glass reflects part of the light at each face: about 4% for crown glass, so about 8% for a lens. A share of light counts it, or the bench says that it is left out.
 
 ## Shorter wavelengths bend more
 
@@ -57,6 +61,9 @@ Glass has a higher index for shorter wavelengths, and glasses differ in how much
 - One lens focuses short wavelengths nearer than long ones. A point of white light becomes a spot with colored edges.
 - The distance between the two focuses is the focal length over the Abbe number. The blur it leaves at the best focus goes with the lens's width over the Abbe number, whatever the focal length.
 - A ray keeps one wavelength through every surface, so its drawn color does not change.
+- White light has every wavelength we see, so the edge of a blurred white point changes color smoothly. It has no separate rings.
+- Wavelengths of white light that land in one place add up to white. Colors that only say where light came from do not add up.
+- Two glasses bring two wavelengths to one point. The rest land close to it, and the shortest land farthest off, so a good doublet leaves a faint violet surround.
 - Two lenses of the same glass cannot cancel this and still focus. A gathering lens and a weaker spreading lens of a glass that separates wavelengths more can. The two powers are in the ratio of the two Abbe numbers.
 
 ## A round surface does not focus perfectly
@@ -94,6 +101,11 @@ Light from a far-off point through a round opening makes a spot whose width goes
 - A spectacle lens curves the same way on both faces.
 - An eye can add focusing power of its own, and cannot take any away. The eye on the bench is relaxed, looking far.
 - What the eye can read depends on the size of the spot on the retina against the size of a letter there.
+
+## Hot things
+
+- A thing glows when it is hot. With no light on it a boiler is dark metal, and it goes from dull red to white as more light lands.
+- Burning cannot be undone. A match that has burned is charred, and its head cannot flare again.
 
 ## Looks wrong, is right
 

@@ -467,9 +467,14 @@ text under the bar becomes a note about what you just built and why it works. No
 - Nothing moves unless you move it, with one exception: when the match lights it flares, with
   sparks, for four seconds and then the flame holds still. With reduced motion switched on it is
   simply alight. The flame is a drawing, not a model of combustion.
-- The solar tower's boiler glows by the light that lands on it, against the most the three mirrors can send it, from dull red
-  to white-hot, so each mirror that finds it makes it visibly brighter. The colours are a drawing,
-  not a temperature.
+- A match that has burned stays charred until Start over. It can catch again, without the flash and the sparks.
+- The solar tower's boiler glows by the light that lands on it, against the most the three mirrors can send it. It is dark
+  metal with no light on it, then dull red, orange, yellow and white, so each mirror that finds it makes it visibly brighter.
+  The colors are a drawing, not a temperature.
+- Every part on a bench stands on a post that is clamped to a rail along the foot of the bench. (A face would hold the glasses. It is not drawn.) The rail and the posts are in the
+  trace, so light stops at them. Light from far off comes in at the edge of the screen, and light that nothing stops leaves at the edge.
+- The candle on the bench and the candle in the picture are the same drawing (`drawCandle` in `picture.js`). Its flame is
+  about twelve times as bright as the brightest of its wax, so a badly blurred picture is mostly the flame's light.
 - Beside the eye is an eye chart as that eye sees it. The chart is laid out at its true size on the
   retina (a 20/20 letter is five minutes of arc, 26 µm, tall; the eye turns angles into distances
   about the centre of the cornea's curve) and every point of it is spread into the spot the traced
@@ -478,7 +483,8 @@ text under the bar becomes a note about what you just built and why it works. No
   challenge after `#`.
 
 Code: `js/optics/trace.js` is the ray tracer, `glass.js` the refractive indices, `levels.js` the
-challenges (their text, their scenes and their scoring), `chart.js` the eye chart, `main.js` the page. `css/optics.css` is the
+challenges (their text, their scenes and their scoring), `spot.js` the spot one point of light makes, `scene.js` the night scene, `picture.js` the
+candle and its picture, `chart.js` the eye chart, `main.js` the page. `css/optics.css` is the
 stylesheet. `node tests/optics/run.mjs` plays every challenge in a real browser with a mouse, a
 finger and the keyboard. `node tests/optics/layout.mjs` moves every slider through every value, on a
 desktop and two phone sizes, and fails if anything in the panel or the bench changes place or size.
@@ -496,10 +502,11 @@ The physics:
 - The text keeps wavelength and colour apart: wavelength is a property of the light, colour is what
   we see. White light is a mix of many wavelengths; it is traced as three of them, 486 nm, 546 nm
   and 656 nm, each drawn in the colour we see it as (blue, green, red). In the two chromatic challenges the blur behind "Sharpness" is
-  over the three together, equally weighted. The inset adds the three drawings up; it is not a
-  rendering of what an eye would see of a full spectrum.
+  over the three together, equally weighted. The inset adds up fourteen wavelengths, 420 to 680 nm, each traced and each
+  given the color that the CIE 1931 standard observer sees (`SPECTRUM` in `glass.js`), scaled so that together they are white.
+- Where a color only says where the light came from (gold and pale blue in Picture, Far and Wide), rays that cross are not added up.
 - The insets show a small night scene (white stars, a close pair, a lit window) as the sensor records
-  it: each point is spread into the traced spot, per wavelength in white light. Brightness is compressed.
+  it: each point is spread into the traced spot (`spot.js`), per wavelength in white light. Brightness is compressed.
   The spot includes the wave width (below). The Camera's inset dims with the iris, compressed in the same way.
 - In the Wide view challenge the second bundle arrives 20° off the axis, so its spot is not round.
   Only the slice of that bundle in the plane of the picture is traced, each ray weighted equally,
@@ -514,11 +521,12 @@ The physics:
   is smallest.
 - The eye is the textbook "reduced eye": one surface of radius 5.55 mm into a fluid of
   index 4/3, with a 3 mm pupil, made 23.45 mm long so that it is nearsighted. The surface flattens toward
-  its edge (conic constant −0.49), which gives the average spherical aberration measured in real eyes.
+  its edge (conic constant −0.49), which gives the average spherical aberration measured in real eyes. The key says that the
+  one surface stands for both the cornea and the lens.
 
 Simplifications, which the panel also states where they matter: one wavelength (550 nm) outside the
-two chromatic challenges; light on the axis only outside Wide view; no reflection losses at the
-glass; the Sun is a point, not a half-degree disc; the spectacle lens (40 mm across, 1.5 mm at its thinnest) is a meniscus whose front curve is the page's choice; the solar field is a flat slice with three mirrors. The
+two chromatic challenges; light on the axis only outside Wide view; reflection losses at the glass
+counted only in Picture; the Sun is a point, not a half-degree disc; the spectacle lens (40 mm across, 1.5 mm at its thinnest) is a meniscus whose front curve is the page's choice; the solar field is a flat slice with three mirrors. The
 inset that magnifies the spot compresses brightness (a square root) so that a wide blur can still be
 seen.
 
