@@ -97,7 +97,7 @@ Light from a far-off point through a round opening makes a spot whose width goes
 - A nearsighted eye focuses far-off light in front of its retina. A spreading lens moves the focus back.
 - A lens's power in diopters is one over its focal length in meters.
 - An eye whose error at the cornea is K needs a lens of power K / (1 + d·K) at a distance d in front of it. For a nearsighted eye that is a little stronger than K.
-- An average eye bends light through the edge of its pupil a little more than light through the middle: about a quarter of a diopter more, 1.5 mm out. So the sharpest lens is a little stronger again.
+- An average eye bends light through the edge of its pupil a little more than light through the middle: about a fifth of a diopter more, 1.5 mm out. So the sharpest lens is a little stronger again.
 - A spectacle lens curves the same way on both faces.
 - An eye can add focusing power of its own, and cannot take any away. The eye on the bench is relaxed, looking far.
 - What the eye can read depends on the size of the spot on the retina against the size of a letter there.

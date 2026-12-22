@@ -524,7 +524,7 @@ The physics:
   is smallest.
 - The eye is the textbook "reduced eye": one surface of radius 5.55 mm into a fluid of
   index 4/3, with a 3 mm pupil, made 23.45 mm long so that it is nearsighted. The surface flattens toward
-  its edge (conic constant −0.49), which gives the average spherical aberration measured in real eyes. The key says that the
+  its edge (conic constant −0.52), which gives the average spherical aberration measured in real eyes. The key says that the
   one surface stands for both the cornea and the lens.
 
 Simplifications, which the panel also states where they matter: one wavelength (550 nm) outside the
