@@ -216,7 +216,9 @@ Before pushing:
   `node tests/gears/page.mjs` (`--quick` for the desktop only). Numbers and sentences on screen come from
   `js/gears/model.js` and `js/gears/facts.js`. The workshop page (`gears/make.html`): after changing a size, a plan or
   how cuts are replayed, run `node tests/gears/make.mjs` (no browser; the finished part must match its drawing) and
-  `node tests/gears/collide.mjs` (about 5 minutes; nothing in the shop may run into anything), then
+  `node tests/gears/contact.mjs` (metal may go only where the drawn edge is, when it is there) and
+  `node tests/gears/collide.mjs` (nothing in the shop may run into anything). Both take a few minutes a part: give each run one
+  shape and part (`octa core`) and run them side by side. Then
   `node tests/gears/makepage.mjs` (`--quick` for the desktop only). After changing any file under `js/gears/` or
   `css/gears.css`, run `node tests/stamp.mjs gears`.
 - After changing `js/gamepad/`, `css/gamepad.css`, a page's `gamepad({ ... })` mapping, or which

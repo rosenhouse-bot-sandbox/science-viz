@@ -4,7 +4,7 @@
 // curled pieces, so each chip is a short curled strip. A chip leaves the way the edge pushes it: over the top of a
 // lathe's bit, and the way a milling cutter's teeth are going. It lands where its fall ends. How fast it leaves, and how
 // widely chips scatter, are the picture's choice.
-import { grow } from './mesh.js?v=9d9030e8';
+import { grow } from './mesh.js?v=13067550';
 
 const G = 9810;                 // mm/s², down
 const PER_S = 60;               // chips a second of playing time
@@ -45,7 +45,8 @@ export function land(at, v, up, floor) {
 }
 
 // spans: from cutting(); t: machine time; rate: machine seconds per second of playing time;
-// src: { at, vel(i) -> [vx, vy, vz] mm/s } where chips come off now; up: the world's up axis (1: y, 2: z);
+// src: { at, vel(i) -> [vx, vy, vz] mm/s } where chips come off now (when(t), if there is one: where they came off at
+// machine time t, or null if the edge was out of the metal then); up: the world's up axis (1: y, 2: z);
 // floor(p): the height a chip stops at, at point p; pile(i) -> where the i-th landed chip lies
 // pileRate: a fixed rate for the part, so that the pile grows with the machine time alone
 export function chipMesh({ spans, t, rate, pileRate = rate, src, up, floor, pile }) {
@@ -54,7 +55,8 @@ export function chipMesh({ spans, t, rate, pileRate = rate, src, up, floor, pile
   if (src) for (const [a, b, size] of spans) {
     if (b < t - life || a > t) continue;
     for (let i = Math.ceil(Math.max(a, t - life) / dt); i * dt <= Math.min(b, t); i++) {
-      const s = (t - i * dt) / rate, p = fall(src.at, src.vel(i), s, up);
+      const from = src.when ? src.when(i * dt) : src.at; if (!from) continue;
+      const s = (t - i * dt) / rate, p = fall(from, src.vel(i), s, up);
       if (p[up] < floor(p)) continue;
       chip(g, p, size * (0.6 + 0.6 * rnd(i, 3)), i, s * 40);
     }

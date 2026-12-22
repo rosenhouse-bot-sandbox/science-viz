@@ -7,19 +7,21 @@
 //  - at every cutting step the part is held: each vise jaw, collet flat and V seat touches at least MIN_HOLD mm² of
 //    it, and a collet holds at least a diameter of its length, or half the part;
 //  - every pass takes metal off, takes as long as its travel at its feed, and knows which tool makes it; a tap and
-//    a die go in and come back out, one turn a pitch;
+//    a die go in and come back out, one turn a pitch; the drawn spindle turns with the feed (contact.mjs then checks, from
+//    the picture, that the edge is there when the metal goes);
 //  - the gear cutter starts each pass clear of the blank, is nowhere wider than the finished gap, and is drawn to
 //    that shape; a center drill is drawn to the shape of the hole it makes; the saw starts clear of the screw's head;
 //  - no cut leaves a wall too thin to stand; milled faces are not drawn as turned ones.
 //
 //   node tests/gears/make.mjs
 import { planOf, startOf, PARTS, by, SHOWN, LATHE_MAX, MILL_MAX } from '../../js/gears/plan.js';
-import { timeline, makeReplay, outline, gapCut, lathePass, latheStart } from '../../js/gears/cut.js';
+import { timeline, makeReplay, outline, gapCut, lathePass, latheStart, SHORTEST } from '../../js/gears/cut.js';
 import { gearSpec, spacerSpec, screwSpec, coreSpec, cutterProfile, sideSetting } from '../../js/gears/spec.js';
 import { holding, gripOf } from '../../js/gears/fixture.js';
 import { cutting, offBit, offCutter, offDrill, fall, land } from '../../js/gears/chips.js';
 import { dot, cross } from '../../js/gears/model.js';
 import { millTool, rotaryTool, gearCutter, colletMesh, milledMesh, TURN } from '../../js/gears/shop.js';
+import { DRAWN } from '../../js/gears/spin.js';
 import { gearMesh } from '../../js/gears/mesh.js';
 import { parts, R_IN, R_OUT } from '../../js/gears/model.js';
 // how far out a mill tool's bottom reaches, as drawn
@@ -32,6 +34,8 @@ const TOL = 0.025;
 // the least a jaw, a collet flat or a V seat must touch of the part (mm²), and the least a parallel under it must;
 // and the most a side pass of the gear cutter may leave on a flank the picture draws finished (mm)
 const MIN_HOLD = 15, MIN_REST = 5, MAX_LEFT = 0.25;
+// the most feed for each cutting edge that comes round, as drawn (mm)
+const MAX_BITE = 1.7;
 // the outside radius of a turned piece at z, read off its outline
 function rOf(piece, z) {
   const o = piece.outer;
@@ -172,7 +176,14 @@ for (const id of SHOWN) for (const part of PARTS) {
     if (p.k === 'plane' || p.k === 'hole' || p.k === 'tap') d = Math.hypot(...b.tip.at.map((x, i) => x - a.tip.at[i]));
     if (p.k === 'gap') d = Math.abs(b.tip.x - a.tip.x);
     if (p.k === 'slot') d = Math.abs(b.tip.slot - a.tip.slot);
-    if (d !== null && !(Math.abs(d - (g.t1 - g.t0) * p.feed) < 0.02 || (g.t1 - g.t0 <= 0.4 + 1e-9 && d <= 0.4 * p.feed + 0.02))) fail(`${what}: ${d.toFixed(2)} mm in ${(g.t1 - g.t0).toFixed(1)} s is not its feed, ${p.feed.toFixed(3)} mm/s`);
+    // (a bit in a lathe then dwells for one drawn turn; a pass shorter than SHORTEST is drawn in that time)
+    const cutting = (g.t1 - g.t0) / (1 + (g.turns.dwell || 0) / g.turns.n);
+    if (d !== null && !(Math.abs(d - cutting * p.feed) < 0.02 || (cutting <= SHORTEST + 1e-9 && d <= SHORTEST * p.feed + 0.02))) fail(`${what}: ${d.toFixed(2)} mm in ${cutting.toFixed(1)} s is not its feed, ${p.feed.toFixed(3)} mm/s`);
+    // the drawn spindle turns with the feed: each cutting edge takes a narrow bite as it comes round; a tap or a die goes a turn for each pitch
+    { const made = tl.turns(g.t1) - tl.turns(g.t0), want = g.turns.n + Math.sign(g.turns.n) * (g.turns.dwell || 0);
+      if (!(Math.abs(made - want) < 1e-6 * Math.max(1, Math.abs(want)))) fail(`${what}: the spindle makes ${made.toFixed(2)} turns, should make ${want.toFixed(2)}`);
+      if (p.pitch) near(Math.abs(made), d === null ? Math.abs(want) : d / p.pitch, 0.02, `${what}: turns against the thread's pitch`);
+      else if (d !== null) { const each = d / (made - (g.turns.dwell || 0)) / DRAWN[(p.tool?.type ? p.tool : st.tool).type].edges; if (!(each <= MAX_BITE)) fail(`${what}: ${each.toFixed(2)} mm of feed for each edge that comes round, over ${MAX_BITE}`); } }
     // the tool that makes it suits the cut, and a hand tool has no spindle speed
     const tool = p.tool && typeof p.tool === 'object' ? p.tool : st.tool, rpm = p.rpm ?? st.rpm;
     const suits = { hole: p.spot ? ['spot'] : ['drill'], tap: ['tap'], thread: ['die'], gap: ['gearcutter'], slot: ['saw'], plane: [p.tool], drill: ['center', 'drill'], part: ['part'] }[p.k];
@@ -183,7 +194,7 @@ for (const id of SHOWN) for (const part of PARTS) {
       const nx = tl.segs[gi + 1];
       if (!(nx && nx.p.out && nx.p.k === p.k && nx.op === g.op && nx.t0 <= g.t1 + 1e-9)) fail(`${what}: nothing brings the ${tool.type} back out`);
       if (!(p.pitch > 0)) fail(`${what}: no pitch to turn by`);
-      if (p.k === 'tap') near(b.tip.turns, p.depth / p.pitch, 1e-3, `${what}: turns of the tap at full depth`);
+      if (p.k === 'tap') near(tl.turns(g.t1) - tl.turns(g.t0), p.depth / p.pitch, 1e-3, `${what}: turns of the tap at full depth`);
     }
     // a center drill is drawn to the shape of the hole it makes
     if (tool.type === 'center') {

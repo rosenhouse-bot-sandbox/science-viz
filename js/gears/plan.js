@@ -6,8 +6,8 @@
 // faces (dir +1: its +z end toward the tailstock) and where the chuck's jaws end (zJaw). Mill passes are in the
 // part's frame too; a setup says how the part sits on the machine (rot: part to machine) and how far the head
 // is tilted. Speeds are real; feeds are real, in mm a second.
-import { by, SHOWN, gearSpec, spacerSpec, screwSpec, coreSpec, stockOf, sideSetting } from './spec.js?v=9d9030e8';
-import { norm, cross, dot } from './model.js?v=9d9030e8';
+import { by, SHOWN, gearSpec, spacerSpec, screwSpec, coreSpec, stockOf, sideSetting } from './spec.js?v=13067550';
+import { norm, cross, dot } from './model.js?v=13067550';
 
 const D = Math.PI / 180;
 // spindle speed for a cut at surface speed v (m/min) on diameter d (mm), within what the machine can do
@@ -31,6 +31,8 @@ function taper(z0, r0, z1, r1, depth, cut, feed, side = 1) {
   for (const off of passes(depth, 0, cut)) out.push({ k: 'turn', pts: [[z0 + nz * off, r0 + nr * off], [z1 + nz * off, r1 + nr * off]], feed });
   return out;
 }
+// the way back along such a cut, as the lathe's tools have it: [toward the free end, out toward the operator]
+const backAlong = (dir, z0, r0, z1, r1) => { const l = Math.hypot(z1 - z0, r1 - r0); return [dir * (z0 - z1) / l, (r0 - r1) / l]; };
 // how far the expanding mandrel's shoulder stands out from the chuck's jaws: far enough that the tool post, which
 // reaches 7 mm toward the chuck past the tool's point, stays clear of the jaws while the tool works on the gear
 export const MANDREL = 24;
@@ -39,10 +41,13 @@ function gearPlan(sh) {
   const T = g.tipOut, B = g.rootOut, Ti = g.tipIn, Bi = g.rootIn, zo = g.zo, zi = g.zi, rb = g.bore / 2;
   const cutZ = Ti.z - 0.3;                         // where it is parted off, leaving 0.3 to face in the second setup
   const n1 = lrpm(st.d), nD = lrpm(3.8, 40), nR = lrpm(4, 15);
-  // the back cone, extended past the tips so that the tool runs out clear: from below the tip corner up to the outer face
+  // the back cone, from the outer face out to past the tips, where the tool runs out clear
   const bc = (r) => B.z + (B.r - r) / Math.tan(Math.PI / 2 - a);           // z on the back cone at radius r
   const fc = (r) => Bi.z + (Bi.r - r) / Math.tan(Math.PI / 2 - a);         // z on the front cone at radius r
   const face = (r) => Ti.z + (r - Ti.r) * (T.z - Ti.z) / (T.r - Ti.r);       // z on the face cone (the teeth's tops) at radius r
+  const back = [zo + 0.02, B.r - 0.02 * Math.tan(a), bc(T.r + 0.3), T.r + 0.3];
+  const tops = [Ti.z - 0.3 * Math.cos(g.tip), Ti.r - 0.3 * Math.sin(g.tip), T.z + 0.02 * Math.cos(g.tip), T.r + 0.02 * Math.sin(g.tip)];
+  const front = [Ti.z - 0.02, Ti.r + 0.02, zi, Bi.r];
   const op1 = {
     machine: 'lathe', hold: 'chuck', dir: 1, zJaw: zo - 16, stock: { r: R0, free: zo + 0.5 }, title: 'Lathe: outer side',
     steps: [
@@ -50,8 +55,8 @@ function gearPlan(sh) {
         passes: passes(zo + 0.5, zo, 0.25).map((z) => ({ k: 'face', z, r0: R0 + 0.5, r1: 0, feed: perRev(0.05, n1) })) },
       { title: 'Turn the outside', line: `Ø${(2 * R0).toFixed(0)} down to Ø${g.od.toFixed(2)}, the teeth's tips.`, tool: { type: 'turn' }, rpm: n1,
         passes: passes(R0, T.r, 0.25).map((r) => ({ k: 'turn', pts: [[zo + 0.2, r], [cutZ - 1.6, r]], feed: perRev(0.06, n1) })) },
-      { title: 'Turn the back cone', line: `Compound set to ${(90 - a / D).toFixed(2)}°.`, tool: { type: 'turn', compound: Math.PI / 2 - a }, rpm: n1,
-        passes: taper(bc(T.r + 0.3), T.r + 0.3, zo + 0.02, B.r - 0.02 * Math.tan(a), (T.r - B.r) * Math.cos(a), 0.2, perRev(0.04, n1)) },
+      { title: 'Turn the back cone', line: `Compound set to ${(90 - a / D).toFixed(2)}°.`, tool: { type: 'turn', compound: Math.PI / 2 - a, back: backAlong(1, ...back) }, rpm: n1,
+        passes: taper(...back, (T.r - B.r) * Math.cos(a), 0.2, perRev(0.04, n1), -1) },
       { title: 'Center drill', line: 'So the drill starts true.', tool: { type: 'center', d: 2.5, pilot: 1 }, rpm: LATHE_MAX,
         passes: [{ k: 'drill', z0: zo + 1, z1: zo - 1.2, d: 2.5, pilot: 1, feed: perRev(0.02, LATHE_MAX) }] },
       { title: 'Drill Ø3.8', line: `Through, past where it will be parted off. Peck to clear the chips.`, tool: { type: 'drill', d: 3.8 }, rpm: nD,
@@ -69,12 +74,12 @@ function gearPlan(sh) {
     steps: [
       { title: 'Face to the teeth\'s ends', line: 'A 4 mm expanding mandrel holds it by the bore.', tool: { type: 'turn' }, rpm: n2,
         passes: passes(cutZ, Ti.z, 0.25).map((z) => ({ k: 'face', z, r0: T.r + 0.5, r1: rb - 0.2, feed: perRev(0.04, n2) })) },
-      { title: 'Turn the teeth\'s tops', line: `Compound set to ${(g.tip / D).toFixed(2)}°.`, tool: { type: 'turn', compound: g.tip }, rpm: n2,
-        passes: taper(Ti.z - 0.3 * Math.cos(g.tip), Ti.r - 0.3 * Math.sin(g.tip), T.z + 0.02 * Math.cos(g.tip), T.r + 0.02 * Math.sin(g.tip), (T.r - Ti.r) * Math.cos(g.tip) + 0.05, 0.2, perRev(0.04, n2)) },
+      { title: 'Turn the teeth\'s tops', line: `Compound set to ${(g.tip / D).toFixed(2)}°.`, tool: { type: 'turn', compound: g.tip, back: backAlong(-1, ...tops) }, rpm: n2,
+        passes: taper(...tops, (T.r - Ti.r) * Math.cos(g.tip) + 0.05, 0.2, perRev(0.04, n2)) },
       { title: 'Cut the recess', line: `${(zi - Ti.z).toFixed(2)} deep, from the outside in. Too small for a square bit.`, tool: { type: 'boring' }, rpm: n2,
         passes: recess.map((z) => ({ k: 'faceIn', z, r0: Math.min(Ti.r - 0.05, Bi.r + (zi - z) * Math.tan(Math.PI / 2 - a)) - 0.3, r1: rb - 0.1, feed: perRev(0.04, n2) })) },
-      { title: 'Turn the front cone', line: `Compound set to ${(90 - a / D).toFixed(2)}°, the other way.`, tool: { type: 'boring', compound: -(Math.PI / 2 - a) }, rpm: n2,
-        passes: [{ k: 'bore', pts: [[Ti.z - 0.02, Ti.r + 0.02], [zi, Bi.r]], feed: perRev(0.03, n2) }] },
+      { title: 'Turn the front cone', line: `Compound set to ${(90 - a / D).toFixed(2)}°, the other way.`, tool: { type: 'boring', compound: -(Math.PI / 2 - a), back: backAlong(-1, ...front) }, rpm: n2,
+        passes: [{ k: 'bore', pts: [front.slice(0, 2), front.slice(2)], feed: perRev(0.03, n2) }] },
     ],
   };
   // the teeth: a form cutter, one gap at a time. The dividing head is tilted to the root angle, so that the bottom of
@@ -171,7 +176,9 @@ const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], neg = (v) => v.map((x) => -x)
 function corePlan(sh) {
   const c = coreSpec(sh), st = stockOf('core', sh), a = st.a / 2, h = st.L / 2, cube = sh.solid === 'cube';
   const big = cube ? c.across / 2 : c.corner;           // the block's half size once its six sides are faced
-  const fly = { type: 'fly', d: 30 }, nF = mrpm(30, 90);
+  // a fly cutter about twice as wide as the block: it covers the face in one pass, and its bit is in the metal for a good
+  // part of each turn
+  const fly = { type: 'fly', d: cube ? 20 : 30 }, nF = mrpm(fly.d, 90);
   const ops = [];
   // face the six sides in the vise; each setup puts one side up (machine +Z), another toward the fixed jaw (machine +Y)
   const SIDES = [[Y, X], [neg(Y), X], [X, Y], [neg(X), Y], [Z, Y], [neg(Z), Y]];
@@ -196,7 +203,7 @@ function corePlan(sh) {
     const passes = [];
     for (const q of here) {
       const e = big * Math.SQRT2, along = norm(cross(q.n, up));
-      passes.push(...planePasses(q.n, e, q.d, 0.5, along, 20, 0.8, { tool: 'chamfer' }));
+      passes.push(...planePasses(q.n, e, q.d, 0.5, along, 20, 0.8, { tool: 'chamfer', axis: up, D: ch.d }));
     }
     cham.steps.push({ title: `Chamfer ${here.length} edges`, line: cube ? `${c.chamfer} × 45°, with a 90° chamfer mill.` : `${leg.toFixed(1)} × 45°. The faces will leave these flats ${c.chamfer} wide.`, tool: ch, rpm: nC, rot, passes });
   }

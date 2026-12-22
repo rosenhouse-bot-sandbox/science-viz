@@ -23,6 +23,16 @@
         0.8,
         1
       ]
+    },
+    {
+      "name": "calcium-played",
+      "note": "Calcium, played. Expect: each ion comes in through a channel, and synaptotagmin shows calcium only where an ion has just come to it.",
+      "hash": "mode=vivo&p=0.115",
+      "before": "document.querySelector('#play').click()",
+      "play": {
+        "frames": 8,
+        "step": 0.0333
+      }
     }
   ]
 }

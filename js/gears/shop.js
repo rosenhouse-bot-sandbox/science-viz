@@ -2,11 +2,11 @@
 // carriage, cross slide, compound, tool post, tailstock) and a knee mill (table, vise, spin indexer, tilting dividing
 // head, a head that tilts), drawn round the part being made. All sizes in millimeters; the machines are a typical
 // bench lathe's and a small knee mill's. The part's shape comes from cut.js; nothing here decides it.
-import { program } from '../gl/gl.js?v=9d9030e8';
-import { GLSL, withLit } from './look.js?v=9d9030e8';
-import { grow, lathe, box, poly, sphere, gearMesh } from './mesh.js?v=9d9030e8';
-import { bodyFaces, dot, cross, norm } from './model.js?v=9d9030e8';
-import { outline } from './cut.js?v=9d9030e8';
+import { program } from '../gl/gl.js?v=13067550';
+import { GLSL, withLit } from './look.js?v=13067550';
+import { grow, lathe, box, poly, sphere, gearMesh } from './mesh.js?v=13067550';
+import { bodyFaces, dot, cross, norm } from './model.js?v=13067550';
+import { outline, lagSections } from './cut.js?v=13067550';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aT;
@@ -15,7 +15,7 @@ void main(){ vec4 w = uM * vec4(aPos, 1.); vW = w.xyz; vN = mat3(uM) * aNor; vT 
 const FS = `#version 300 es
 precision highp float;
 in vec3 vW, vN, vT, vL; out vec4 o;
-uniform vec3 uCam, uTint, uPaint; uniform mat3 uV; uniform float uSpin, uHi;
+uniform vec3 uCam, uTint, uPaint; uniform mat3 uV; uniform float uSpin, uBlur, uHi;
 uniform int uCut; uniform vec4 uHoleC[8], uHoleN[8]; uniform int uHoles; uniform vec4 uSlot;
 ${GLSL}
 vec3 env(vec3 r){
@@ -56,7 +56,7 @@ void main(){
   else if (kind == 6) { base = uTint * 1.05; rough = 0.15; }                                                   // chips
   else if (kind == 8) { base = uTint * 0.55; rough = 0.5; }                                                    // inside a hole
   else if (kind == 9) { base = uTint * (0.35 + 0.3 * smoothstep(-0.6, 0.6, sin(vT.y * 20.944))); rough = 0.5; }  // a tapped hole
-  else if (kind == 10) { float a = atan(vL.y, vL.x); base = vec3(0.78, 0.8, 0.83) * (0.55 + 0.45 * smoothstep(-0.3, 0.3, sin(a * vT.y - vL.z * vT.z + uSpin))); rough = 0.15; } // fluted cutter: right-hand flutes, turning clockwise seen from the shank
+  else if (kind == 10) { float a = atan(vL.y, vL.x); base = vec3(0.78, 0.8, 0.83) * (0.55 + 0.45 * mix(smoothstep(-0.3, 0.3, sin(a * vT.y - vL.z * vT.z + uSpin)), 0.5, uBlur)); rough = 0.15; } // fluted cutter: right-hand flutes, turning clockwise seen from the shank
   else if (kind == 11) { base = vec3(0.05, 0.05, 0.055); rough = 0.6; }                                         // black
   else if (kind == 12) { base = uPaint * 0.35; rough = 0.8; }                                                    // a T-slot's shadow
   else if (kind == 13) { base = vec3(0.42, 0.44, 0.47); rough = 0.45; }                                       // chuck jaws, hardened and ground
@@ -208,14 +208,17 @@ export function colletMesh(rg, stop = null) {
   for (let k = 0; k < 6; k++) { m0 = mark(g); box(g, [-16, 15.6, -1.5], [-6, 17.6, 1.5], K(4)); place(g, m0, M4.rx(k * Math.PI / 3)); }
   return g;
 }
-// lathe tools, local frame: the cutting tip at the origin, shank toward +z (the operator), top face at y = 0
+// Lathe tools, local frame: the cutting tip at the origin, shank toward +z (the operator), top face at y = 0. In the picture
+// each turn takes a wide bite, and only an edge leaves a surface, so the end of a bit is ground to lie along the path it
+// cuts, for LAND behind the tip (t.back: the way back along the path, in [x, z]; along the bar if it is not given).
+const LAND = 1.2;
 export function latheTool(t) {
   const g = grow(), m0 = mark(g);
   if (t.type === 'part') { box(g, [-t.w, -9, 0], [0, 0, 28], K(3)); return g; }
   if (t.type === 'boring') {
     // a small boring bar, Ø1.8 for its first 9 mm, along the spindle axis, for a recess too small for a square bit. Below the cutting
     // edges the head steps back toward the tailstock, the clearance that lets it face a small radius and follow a cone
-    const head = [[0, 0], [2.4, 1.2], [2.4, -2.2], [0.9, -1.5]];
+    const b = t.back || [0, 1], head = [[0, 0], [b[0] * LAND / 2 + 0.02, b[1] * LAND / 2], [2.4, b[1] * LAND / 2 + 0.4], [2.4, -2.2], ...(t.back ? [[0.7, -1.7], [0.03, -0.7]] : [[0.9, -1.5]])];
     for (const [y0, y1, back] of [[-0.3, 0, 0], [-1, -0.3, 0.6], [-2, -1, 1.1]]) {
       const m = mark(g); prism(g, head.map(([x, z]) => [x + back, z]), y0, y1, 3);
       place(g, m, new Float32Array([1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1]));
@@ -225,8 +228,9 @@ export function latheTool(t) {
     box(g, [31, -7, -3.5], [45, 1.5, 12], K(1)); box(g, [31, -6, 12], [45, 0, 34], K(1));
     return g;
   }
-  // a ground high-speed-steel bit, 6 mm square: nothing of it lies past the tip on the cutting side, so it can reach a shoulder
-  const s = t.left ? -1 : 1, pts = [[0, 0], [5.6 * s, 1.4], [6 * s, 34], [0.4 * s, 34], [0.25 * s, 5]];
+  // a ground high-speed-steel bit, 6 mm square: nothing of it lies past the tip on the cutting side, so it can reach a
+  // shoulder. Behind the land its end falls away.
+  const s = t.left ? -1 : 1, b = t.back || [1, 0.025], pts = [[0, 0], [b[0] * LAND * s, b[1] * LAND], [5.6 * s, 1.3], [6 * s, 34], [0.4 * s, 34], [0.25 * s, 5]];
   const ordered = s > 0 ? pts.slice().reverse() : pts;
   const g2 = grow();
   prism(g2, ordered.map(([x, z]) => [x, z]), -6, 0, 3);
@@ -240,7 +244,7 @@ export function rotaryTool(t) {
   // a center drill, to the sizes the pass cuts with (cut.js): a 118° point, a pilot 1.2 diameters long, a 60° cone, the body
   if (t.type === 'center') { const pr = t.pilot / 2, pl = t.pilot * 1.2;
     lathe(g, [[0, 0], [pr, pr / Math.tan(59 * Math.PI / 180)], [pr, pl], [r, pl + (r - pr) / Math.tan(30 * Math.PI / 180)], [r, 22], [0, 22]], 3, 32); return g; }
-  if (t.type === 'reamer') { lathe(g, [[0, 0], [r * 0.9, 0], [r, 0.3], [r, 14], [r * 0.95, 16], [r * 0.95, 40], [0, 40]], 10, 48);
+  if (t.type === 'reamer') { lathe(g, [[0, 0], [r - 0.1, 0], [r, 0.1], [r, 14], [r * 0.95, 16], [r * 0.95, 40], [0, 40]], 10, 48);
     for (let i = 0; i < g.T.length; i += 3) { g.T[i + 1] = 6; g.T[i + 2] = 0; } return g; }
   // a twist drill: 118° point, fluted body, plain shank
   const tip = r / Math.tan(59 * Math.PI / 180), L = Math.max(12, r * 14);
@@ -297,7 +301,8 @@ function millParts() {
   };
   // a drill chuck and a collet nut, local: the nose at z = 0, body up +z
   g = grow(); lathe(g, [[0, 0], [5, 0], [7, 4], [13, 12], [14, 28], [12, 40], [8, 52], [0, 52]], 1, 64); p.jacobs = g;
-  g = grow(); lathe(g, [[0, 0], [9, 0], [12, 3], [12, 15], [16, 15], [16, 24], [0, 24]], 1, 6); p.nut = g;
+  // (round: a six-sided nut turning a few times a second would seem to stand still or turn back)
+  g = grow(); lathe(g, [[0, 0], [9, 0], [12, 3], [12, 15], [16, 15], [16, 24], [0, 24]], 1, 64); p.nut = g;
   return p;
 }
 // the spin indexer (5C): body, spindle nose, a collet nut, and a handwheel. Local: spindle axis +x at height 0, nose at x = 0.
@@ -322,8 +327,15 @@ function dividingParts() {
 export function millTool(t) {
   const g = grow();
   if (t.type === 'fly') {
-    cyl(g, 12, 6, 40, 4); box(g, [-14, -6, 6], [14, 6, 16], K(4));     // (the bit stands 1 mm out of its holder)
-    box(g, [t.d / 2 - 3.5, -2, 0], [t.d / 2, 2, 10], K(3));   // the bit: its outer corner cuts at radius d / 2
+    // a round holder with a slot across it, and one bit in the slot, 1 mm proud. The bit's flat front face is on the radius
+    // at angle 0, and leads (TURN): its outer corner is the edge, at radius d / 2. Behind the edge the bit's end and its
+    // outer side fall away, so that nothing but the edge rubs.
+    const R = t.d / 2, back = 3, out = (y) => Math.sqrt(R * R - y * y) - 0.1 * y;
+    cyl(g, R - 2, 6, 40, 4); box(g, [-R + 1, -1.5, 6], [R - 1, back + 1.5, 14], K(4));
+    const low = [[R - 3.5, 0, 0], [R, 0, 0], [out(back), back, 0.3], [R - 3.5, back, 0.3]], high = low.map(([x, y]) => [x, y, 12]);
+    const mid = low.reduce((a, q) => a.map((v, k) => v + q[k] / 4), [0, 0, 0]); mid[2] = 6;
+    const side = (P) => { const n = norm(cross([0, 1, 2].map((k) => P[1][k] - P[0][k]), [0, 1, 2].map((k) => P[2][k] - P[0][k]))), o = dot(n, [0, 1, 2].map((k) => P[0][k] - mid[k])); poly(g, P, o < 0 ? n.map((x) => -x) : n, K(3)); };
+    side(low); side(high); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; side([low[i], low[j], high[j], high[i]]); }
     return g;
   }
   if (t.type === 'end') { const r = t.d / 2; lathe(g, [[0, 0], [r, 0], [r, t.d * 2]], 10, 48); lathe(g, [[r, t.d * 2], [r, 60], [0, 60]], 3, 48);
@@ -390,47 +402,95 @@ export function turnedMesh(S, kind = 0) {
     if (inner.some((p) => p[0] > 1e-4)) lathe(g, inner, kind, 72);
     lathe(g, [[inner[inner.length - 1][0], L.z0], outer[0]], sawn(L.z0), 72);
   }
+  if (S.lag) lagRing(g, S, kind);
   return g;
+}
+// What a single edge in the lathe has not yet come round to: the bite it takes in the turn now going on, wound round the
+// part, thinnest just behind the edge (nothing) and a full bite just ahead of it. The part turns toward the operator over
+// the top, down onto the edge, which is at the front (world +z). In the part's own frame that place is at angle a0.
+function lagRing(g, S, kind) {
+  const Q = lagSections(S); if (!Q) return;
+  const dir = S.lag.op.dir, a0 = Math.PI / 2 - dir * 2 * Math.PI * S.lag.turn, N = Q.length - 1, M = Q[0].length - 1, inner = Q[N].some((q) => q.a < q.b - 1e-9);
+  const raw = (r) => S.stockR && Math.abs(r - S.stockR) < 1e-4, sawn = (z) => S.sawn !== undefined && Math.abs(z - S.sawn) < 0.02;
+  const pt = (r, c, z) => [r * c[0], r * c[1], z], ang = (k) => { const a = a0 + dir * 2 * Math.PI * k / N; return [Math.cos(a), Math.sin(a)]; };
+  const face = (P, n, k) => poly(g, P, n, K(k));
+  const s = inner ? -1 : 1, at = (k, m, key) => pt(Q[k][m][key], ang(k), Q[k][m].z);
+  // a round surface: its normals point out from the axis (or in, for a bore), tipped by its slope along it
+  const round = (k, m, key, t, sg) => {
+    const ids = [[k, m], [k + 1, m], [k + 1, m + 1], [k, m + 1]].map(([i, j]) => { const c = ang(i), a = Q[i][m], b = Q[i][m + 1], dz = b.z - a.z, sl = Math.abs(dz) > 1e-9 ? (b[key] - a[key]) / dz : 0, l = Math.hypot(1, sl) * sg; return g.v(at(i, j, key), [c[0] / l, c[1] / l, -sl / l], K(t)); });
+    g.I.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+  };
+  for (let k = 0; k < N; k++) {
+    const thick = (m) => Math.abs(Q[k + 1][m].a - Q[k + 1][m].b) + Math.abs(Q[k][m].a - Q[k][m].b);
+    for (let m = 0; m < M; m++) {
+      if (thick(m) + thick(m + 1) < 1e-7) continue;
+      const q = Q[k + 1][m], r = Q[k + 1][m + 1];
+      // the old surface, and under it the new one
+      round(k, m, 'a', raw(q.a) && raw(r.a) ? 14 : kind, s);
+      round(k, m, 'b', kind, -s);
+    }
+    for (const m of [0, M]) if (thick(m) > 1e-7) { const out = Math.sign(Q[N][m].z - Q[N][M - m].z) || 1; face([at(k, m, 'a'), at(k + 1, m, 'a'), at(k + 1, m, 'b'), at(k, m, 'b')], [0, 0, out], sawn(Q[N][m].z) ? 14 : kind); }
+  }
+  // the step the edge is cutting now
+  const c = ang(N), n = [dir * -c[1], dir * c[0], 0];
+  for (let m = 0; m < M; m++) { const q = Q[N][m], r = Q[N][m + 1]; if (Math.abs(q.a - q.b) + Math.abs(r.a - r.b) > 1e-7) face([at(N, m, 'b'), at(N, m, 'a'), at(N, m + 1, 'a'), at(N, m + 1, 'b')], n, kind); }
 }
 // a convex milled part from its planes. With a plane part-way cut: the part below the cut, whole, and on it the
 // slab the cutter has not reached yet. A face looks as the cutter that made it left it.
-const faceKind = (k) => (k === 'stock' ? 14 : k === 'fly' || k === 'end' ? 15 : k === 'chamfer' || k === 'split' ? 16 : 0);
+// The slab is cut into pieces so that its front follows the edge; the faces between two pieces are not drawn, unless the
+// front has a step there.
+const faceKind = (k) => (k === 'stock' ? 14 : k === 'fly' || k === 'end' ? 15 : k === 'chamfer' || k === 'split' || k === 'step' ? 16 : 0);
 export function milledMesh(M) {
   const g = grow(), add = (planes, ...skip) => { for (const f of bodyFaces(planes)) { if (skip.includes(f.kind)) continue; poly(g, f.poly, f.n, K(faceKind(f.kind), 0)); } };
   if (!M.cut) { add(M.planes); return g; }
-  const c = M.cut, under = { n: c.n.map((x) => -x), d: -c.d, kind: 'under' };
+  const c = M.cut, neg = (n) => n.map((x) => -x), under = { n: neg(c.n), d: -c.d, kind: 'under' };
   add([...M.planes, { n: c.n, d: c.d, kind: c.kind || 'cut' }]);
+  const slab = bodyFaces([...M.planes, under]).flatMap((f) => f.poly); if (!slab.length) return g;
+  // a piece of the slab: between w = w0 and w1 along one direction across the feed, its front a straight line from x0 to x1
+  const front = (w, w0, x0, w1, x1) => { const m = norm([0, 1, 2].map((k) => c.u[k] * (w1 - w0) - w[k] * (x1 - x0))), A = [0, 1, 2].map((k) => c.u[k] * x0 + w[k] * w0); return { n: neg(m), d: -dot(m, A), kind: 'split' }; };
+  const between = (w, w0, w1, k0 = 'band', k1 = 'band') => [{ n: w, d: w1, kind: k1 }, { n: neg(w), d: -w0, kind: k0 }];
   if (c.R) {
-    // a fly cutter or end mill: the edge of the cut is the front arc of its circle, taken as chords in bands across the feed
-    const { R, v, vc } = c, a = c.s - R, vs = bodyFaces([...M.planes, under]).flatMap((f) => f.poly.map((q) => dot(q, v)));
-    if (!vs.length) return g;
-    const v0 = Math.min(...vs) - 0.01, v1 = Math.max(...vs) + 0.01, N = 12;
-    const at = (y) => { const k = Math.min(Math.abs(y - vc), R); return a + Math.sqrt(R * R - k * k); };
+    // a fly cutter or an end mill: the front is the arc of its circle, taken as chords in bands across the feed
+    const { R, v, vc } = c, vs = slab.map((q) => dot(q, v)), v0 = Math.min(...vs) - 0.01, v1 = Math.max(...vs) + 0.01, N = 14;
+    // A fly cutter has one bit. The metal at angle a on the arc went where the bit was when it last came past a, so the
+    // front lies back by the table's travel since then. Ahead of the bit stands the last of its bite: the strip between
+    // where it cut a turn ago and where it cuts now, ending at the bit's flat front face.
+    const bit = c.bite ? -2 * Math.PI * (c.turn % 1) : 0, inFront = c.bite && Math.cos(bit) > 0;
+    const at = (y, ago = 0) => { const a = Math.asin(Math.max(-1, Math.min(1, (y - vc) / R))); let b = (a - bit) / (2 * Math.PI); b -= Math.floor(b); if (inFront && b > 0.5) b -= 1;
+      return Math.max(c.s0, c.s - (c.bite ? (b + ago) * c.bite : 0)) + R * Math.cos(a); };
+    const flip = (q) => ({ n: neg(q.n), d: -q.d, kind: 'split' }), m = v.map((x, k) => Math.cos(bit) * x - Math.sin(bit) * c.u[k]);
     for (let i = 0; i < N; i++) {
-      const y0 = v0 + (v1 - v0) * i / N, y1 = v0 + (v1 - v0) * (i + 1) / N, x0 = at(y0), x1 = at(y1);
-      // the chord's normal, pointing ahead: m · p = m · A on the chord
-      const m = norm([0, 1, 2].map((k) => c.u[k] * (y1 - y0) - v[k] * (x1 - x0))), A = [0, 1, 2].map((k) => c.u[k] * x0 + v[k] * y0);
-      const md = dot(m, A), band = [{ n: v, d: y1, kind: 'band' }, { n: v.map((x) => -x), d: -y0, kind: 'band' }];
-      add([...M.planes, under, ...band, { n: m.map((x) => -x), d: -md, kind: 'split' }], 'band', 'under');
+      const y0 = v0 + (v1 - v0) * i / N, y1 = v0 + (v1 - v0) * (i + 1) / N, now = front(v, y0, at(y0), y1, at(y1));
+      add([...M.planes, under, ...between(v, y0, y1), now], 'band', 'under');
+      if (inFront) add([...M.planes, under, ...between(v, y0, y1), flip(now), front(v, y0, at(y0, 1), y1, at(y1, 1)), { n: m, d: Math.cos(bit) * vc - Math.sin(bit) * c.s, kind: 'step' }], 'band', 'under');
     }
-  } else add([...M.planes, under, { n: c.u.map((x) => -x), d: -c.s, kind: 'split' }], 'under');   // ahead of the tool: still whole
+  } else {
+    // a chamfer mill: the front follows its cone (see planeGeometry in cut.js), in bands up from the new face and along the line
+    const { gen, g0, G0, G1, deep } = c.cone, E = 5, L = Math.max(2, Math.ceil((G1 - G0) / 0.8)), reach = (e, G) => c.s + Math.sqrt(Math.max(0, 2 * G * e));
+    for (let j = 0; j < L; j++) { const a = G0 + (G1 - G0) * j / L, b = G0 + (G1 - G0) * (j + 1) / L;
+      for (let i = 0; i < E; i++) { const e0 = deep * (i / E) ** 2, e1 = i + 1 === E ? deep + 0.01 : deep * ((i + 1) / E) ** 2;
+        add([...M.planes, ...between(gen, g0 + a - (j ? 0 : 0.01), g0 + b + (j + 1 < L ? 0 : 0.01), 'step', 'step'), ...between(c.n, c.d + e0, c.d + e1, i ? 'step' : 'under', 'step'), front(c.n, c.d + e0, reach(e0, Math.max(0, a)), c.d + e1, reach(e1, Math.max(0, a)))], 'under'); } }
+  }
   return g;
+}
+// A hole's outline, as [radius, depth], from the surface in to its bottom: at each depth, as wide as the wider of what the
+// spot drill's 90° cone and the drill (118° point) have cut. h.depth: how deep the drill's full width has reached, less
+// than nothing while only its point is in.
+export function holeOutline(h) {
+  const r = h.d / 2, t = Math.tan(59 * Math.PI / 180), drilled = r > 0 && h.depth + r / t > 0, end = Math.max(h.spot, drilled ? h.depth + r / t : 0); if (!(end > 1e-4)) return [];
+  const wide = (z) => Math.max(0, h.spot - z, drilled ? Math.min(r, (h.depth - z) * t + r) : 0);
+  // where the outline bends: the ends, the drill's shoulder, where the two cones meet the drill's side, and each other
+  const zs = [0, h.spot, ...(drilled ? [h.depth, h.spot - r, (h.depth * t + r - h.spot) / (t - 1)] : []), end].filter((z) => z >= 0 && z <= end).sort((a, b) => a - b);
+  return zs.filter((z, i) => !i || z - zs[i - 1] > 1e-6).map((z) => [wide(z), z]);
 }
 // the walls of holes: drilled (with the drill's point), spotted (a 90° cone), tapped (with the thread drawn)
 export function holeMesh(M) {
   const g = grow();
   for (const h of M.holes) {
-    const m0 = mark(g), r = h.d / 2, spot = h.spot;
-    const pts = [];
-    if (spot > 0) pts.push([spot, 0]);                       // the spot's cone, from the surface in
-    if (h.depth > 0) {
-      const cone = Math.min(spot, r);
-      pts.push([r, Math.max(cone, 0.0001)]);
-      pts.push([r, h.depth]); pts.push([0, h.depth + r / Math.tan(59 * Math.PI / 180)]);
-    } else if (spot > 0) pts.push([0, spot]);
+    const m0 = mark(g), r = h.d / 2, pts = holeOutline(h);
     if (pts.length < 2) continue;
-    lathe(g, pts.map(([rr, d]) => [rr, -d]), h.tap > 0 ? 8 : 8, 32);
-    if (h.tap > 0) { const m1 = mark(g); lathe(g, [[r * 1.04, -Math.min(spot, r)], [r * 1.04, -h.tap]], 9, 32); for (let i = m1; i < mark(g); i++) g.T[3 * i + 1] = -g.P[3 * i + 2]; }
+    lathe(g, pts.map(([rr, d]) => [rr, -d]), 8, 32);
+    if (h.tap > 0) { const m1 = mark(g); lathe(g, [[r * 1.04, -Math.max(0, h.spot - r)], [r * 1.04, -h.tap]], 9, 32); for (let i = m1; i < mark(g); i++) g.T[3 * i + 1] = -g.P[3 * i + 2]; }
     place(g, m0, M4.axis(h.n, h.c));
   }
   return g;
@@ -448,7 +508,7 @@ export function slotMesh(top, R, w, depth, from, to, lead = 0) {
   for (const s of [1, -1]) for (let k = 0; k < n; k++) { const a = ys[k], b = ys[k + 1]; if (ext(a) < xw && ext(b) < xw) continue; poly(g, [[s * xw, a, floor(a)], [s * xw, b, floor(b)], [s * xw, b, top], [s * xw, a, top]], [-s, 0, 0], K(16)); }
   for (let k = 0; k < n; k++) { const a = ys[k], b = ys[k + 1]; poly(g, [[-xw, a, floor(a)], [xw, a, floor(a)], [xw, b, floor(b)], [-xw, b, floor(b)]], [0, 0, 1], K(16)); }
   // where the arc runs out through the head's far side, the metal still under it
-  for (const y of [lo, hi]) if (floor(y) > z0 + 1e-6) poly(g, [[-xw, y, z0], [xw, y, z0], [xw, y, floor(y)], [-xw, y, floor(y)]], [0, y > 0 ? 1 : -1, 0], K(16));
+  for (const y of [lo, hi]) if (Math.abs(y) > R - 1e-6 && floor(y) > z0 + 1e-6) poly(g, [[-xw, y, z0], [xw, y, z0], [xw, y, floor(y)], [-xw, y, floor(y)]], [0, y > 0 ? 1 : -1, 0], K(16));
   return g;
 }
 
@@ -479,7 +539,7 @@ export function makeShop(gl, lit) {
       gl.uniform3fv(u.uTint, BRASS); gl.uniform3fv(u.uPaint, PAINT); gl.uniform1f(u.uHi, 0);
       const draw = (m, M) => { gl.uniformMatrix4fv(u.uM, false, M); m.draw(); };
       for (const it of f.items) {
-        gl.uniform1f(u.uSpin, it.spin || 0);      // a cutter's flutes turn only if the cutter does
+        gl.uniform1f(u.uSpin, it.spin || 0); gl.uniform1f(u.uBlur, it.blur || 0);      // a cutter's flutes turn only if the cutter does
         if (it.part) {
           // the part, with its holes and slot cut out
           gl.uniform1i(u.uCut, 1);

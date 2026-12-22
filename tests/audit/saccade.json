@@ -24,6 +24,15 @@
         1.75,
         2
       ]
+    },
+    {
+      "name": "saccade-played",
+      "note": "One overshooting saccade, played at the page's own speed. Expect: the nerves and the pulling muscle brighten just before the eye turns, the trace's newest point is where the eye now looks, and nothing moves by itself.",
+      "hash": "z=1&c=poor&s=overshoot",
+      "play": {
+        "from": 1.5,
+        "frames": 12
+      }
     }
   ]
 }
