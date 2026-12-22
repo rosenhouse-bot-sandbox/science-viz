@@ -19,6 +19,9 @@ const PAGES = {
   'shoulder': ['shoulder', 'js/shoulder', 'css/shoulder.css'],
   'saccade': ['saccade', 'js/saccade', 'css/saccade.css'],
   'gears': ['gears', 'js/gears', 'css/gears.css'],
+  // Two pages in one folder, sharing all but their first module.
+  'sky': ['sky/index.html', 'sky/data', 'js/sky', 'css/sky.css'],
+  'skybeaches': ['sky/beaches.html', 'sky/data', 'js/sky', 'css/sky.css'],
 };
 
 const log = (paths) => execFileSync('git', ['log', '--format=%cI', '--', ...paths], { encoding: 'utf8' })
