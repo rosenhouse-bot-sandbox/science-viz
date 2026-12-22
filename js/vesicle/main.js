@@ -560,7 +560,8 @@ function runInference(now, dt) {
     if (infTick % 40 === 0) pipRect = $('inf').getBoundingClientRect();
   }
   const B = belief;
-  return Object.assign({}, st, { p: B.p[2], diam: viewDiam, belief: {
+  // Until the walkers have arrived there is no belief to draw, only the vesicle where the prior leaves it.
+  return Object.assign({}, st, { p: B.p[2], diam: viewDiam, belief: !B.ready ? null : {
     tall: { p: B.p[0], R: B.R[4] }, low: { p: B.p[4], R: B.R[0] }, tall2: { p: B.p[1], R: B.R[3] }, low2: { p: B.p[3], R: B.R[1] },
     mid: { p: B.p[2], R: B.R[2] }, sp: B.sp, fused: B.fused } });
 }

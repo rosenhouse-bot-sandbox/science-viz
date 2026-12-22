@@ -17,6 +17,13 @@
 //   - the top sheet of lipid has a hole;
 //   - the camera's readout of our vesicle does not show pHluorin dark in the acid and the orange protein doubling;
 //   - the vesicle is still standing when the Merged stage says it has flattened;
+//   - an ion is made, lost, jumps, changes size, is in the cell before its channel opens or goes through a vesicle, or
+//     synaptotagmin shows calcium that no drawn ion has brought;
+//   - lipids lie in rows as in a crystal, a hole opens where they are moved, or the two membranes' lipids mix before they touch;
+//   - one kind of protein crowds into one part of the vesicle, a tether ends anywhere but at a Rab3, or SNAP-25's
+//     linker is not held in the cell membrane;
+//   - the vesicles around ours are drawn as another kind of thing, or the membrane ends in a line at the horizon;
+//   - a photon shrinks as it flies;
 //   - after a setting changes, a 90% range is shown before the sampler has walked in from where it started.
 // Where the model lacks a function a check needs, that check fails and says what is missing.
 import * as SC from '../../js/vesicle/scene.js';
@@ -25,6 +32,7 @@ import * as SH from '../../js/vesicle/shaders.js';
 import * as VT from '../../js/vesicle/vitro.js';
 import * as IR from '../../js/vesicle/irm.js';
 import * as INF from '../../js/vesicle/infer.js';
+import * as UI from '../../js/vesicle/inferui.js';
 
 const KI = await import('../../js/vesicle/kinetics.js').catch(() => null);
 const quick = process.argv.includes('--quick');
@@ -121,7 +129,7 @@ check('calcium first: nothing moves toward fusion until calcium has bound', () =
   let pBound = null;
   for (const p of range(0, PH.STALK, 88)) {
     run(p);
-    const ca = balls().filter((q) => same(q.c, SC.COLORS.calcium)).length;
+    const ca = balls().filter((q) => same(q.c, SC.COLORS.calcium) && q.y > -D).length;      // outside, in the cleft, it is where it should be
     if (p < PH.CA && ca) fail(`progress ${p.toFixed(4)}: ${ca} calcium ions in the cell before the channels open`);
     if (pBound === null && sytCa()) pBound = p;
   }
@@ -250,6 +258,125 @@ check('the camera reads pHluorin dark in the acid and the orange protein doublin
   const a = read(0.3), b = read(PH.PORE + 0.08);
   if (!(a[0] < 0.1 * b[0])) fail(`docked, the 510 nm readout is ${a[0].toFixed(1)} photons, ${(a[0] / b[0] * 100).toFixed(0)}% of its value once the pore is open`);
   if (!(b[1] / a[1] > 1.7 && b[1] / a[1] < 2.3)) fail(`the 589 nm readout goes from ${a[1].toFixed(1)} to ${b[1].toFixed(1)} photons when the pore opens; the caption says it doubles`);
+});
+
+check('every ion has one unbroken path, and synaptotagmin shows only calcium that has reached it', () => {
+  need(KI, ['calcium', 'ionAt', 'ionClock', 'T_CA_OFF'], 'the ions\' paths');
+  const N = scene.ca.length, nbind = scene.ca.filter((i) => i.bind >= 0).length, C2 = KI.C2_SITES[0] + KI.C2_SITES[1];
+  if (nbind !== SC.COPIES.synaptotagmin * C2) fail(`${nbind} calcium ions bind, for ${SC.COPIES.synaptotagmin} synaptotagmins of ${C2} sites each`);
+  if (Math.abs(N / scene.channels.length - KI.CA_OPEN / KI.CA_EVERY) > 0.5) fail('the ions let in do not match the current and the time the channels are open');
+  let prev = null, jumps = 0;
+  const hold = KI.ionTime(KI.T_CA_OFF);
+  for (let p = 0; p <= 1; p += 0.001) {
+    run(p); const t = KI.ionClock(p), q = scene.ions.ca, S = scene.S, syt = balls().filter((b) => b.cat === 6);
+    if (q.length !== N) fail(`progress ${p.toFixed(3)}: ${q.length} calcium ions, not ${N}`);
+    for (const [list, D1] of [['ca', KI.D_CA], ['na', KI.D_NA]]) scene.ions[list].forEach((a, i) => {
+      if (!a.every(Number.isFinite)) return fail(`progress ${p.toFixed(3)}: ion ${i} is nowhere`);
+      const b = prev && prev[list][i]; if (!b) return;
+      // A Gaussian step in the time between two frames, for the largest step of 3.6 standard deviations, twice over for a rebound; 12 nm through a channel.
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), most = 14 + 2 * 3.6 * Math.sqrt(3) * Math.sqrt(2 * D1 * (t - prev.t));
+      if (d > most && jumps++ < 8) fail(`progress ${p.toFixed(3)}: ${list === 'ca' ? 'calcium' : 'sodium'} ion ${i} jumps ${d.toFixed(0)} nm`);
+    });
+    scene.ca.forEach((I, i) => {
+      const a = q[i];
+      if (t < I.t && a[1] > -D) fail(`progress ${p.toFixed(3)}: calcium ion ${i} is in the cell before it has come through its channel`);
+      if (a[1] > D && Math.hypot(a[0], a[1] - S.hV, a[2]) < S.Rc + D - 0.1 && S.theta > PI / 2) fail(`progress ${p.toFixed(3)}: calcium ion ${i} is inside the vesicle`);
+      if (I.bind >= 0 && t >= I.at && t < hold && !syt.some((b) => Math.hypot(b.x - a[0], b.y - a[1], b.z - a[2]) < 2)) fail(`progress ${p.toFixed(3)}: calcium ion ${i} should be on a synaptotagmin and is not`);
+    });
+    const drawn = balls().filter((b) => same(b.c, SC.COLORS.calcium) || same(b.c, SC.COLORS.sodium));
+    if (drawn.some((b) => Math.abs(b.r - 0.34) > 1e-6)) fail(`progress ${p.toFixed(3)}: ions differ in size`);
+    if (drawn.length > N + scene.ions.na.length) fail(`progress ${p.toFixed(3)}: ${drawn.length} ions drawn, more than there are`);
+    prev = { ca: scene.ions.ca, na: scene.ions.na, t };
+    if (fails > 40) break;
+  }
+});
+
+check('the lipids are a fluid sheet: no rows, no holes, and no mixing before the membranes touch', () => {
+  need(PR, ['stir', 'FLUID'], 'the lipids\' places in a fluid sheet');
+  const q = 1, s = Math.sqrt(2 * 0.68 / q / Math.sqrt(3)), R = 18.6, ves = SC.vesicleLipids(R, q), sh = SC.sheetLipids(q).data, tmp = new Float64Array(6);
+  const sheet = (p, leaf, rmax) => {
+    const S = PR.compute(p, R), uv2 = S.Av[leaf] / PI, uv = Math.sqrt(uv2), seam = SC.seamTurn(R, leaf, q), c = Math.cos(seam), sn = Math.sin(seam), out = [];
+    const add = (x, z, seed) => { PR.surf(S, leaf, PI * (x * x + z * z), Math.atan2(z, x), tmp); if (Math.hypot(tmp[0], tmp[2]) < rmax) out.push(PR.stir([tmp[0], tmp[1], tmp[2]], [tmp[3], tmp[4], tmp[5]], seed, s)); };
+    for (let i = 0; i < ves.length; i += 7) if (ves[i + 5] === 4 * leaf) add(ves[i] * uv, ves[i + 1] * uv, ves[i + 4]);
+    for (let i = 0; i < sh.length; i += 7) if (sh[i + 5] === 1 + 4 * leaf) {
+      const x = sh[i] * c - sh[i + 1] * sn, z = sh[i] * sn + sh[i + 1] * c, r = Math.hypot(x, z); if (r > rmax + 3) continue;
+      const k = Math.sqrt(uv2 + r * r) / Math.max(r, 1e-4); add(x * k, z * k, sh[i + 4]);
+    }
+    return { S, out };
+  };
+  let a = 7; const rnd = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+  for (const [p, leaf] of [[0, 0], [0.3, 0], [0.5, 1], [0.72, 0], [1, 1]]) {
+    const { S, out } = sheet(p, leaf, 56), cell = 1.5, g = new Map(), key = (x, y, z) => Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell);
+    if (out.some((v) => !v.every(Number.isFinite))) { fail(`progress ${p}, ${leaf ? 'inner' : 'outer'} sheet: a lipid is nowhere`); continue; }
+    for (const v of out) { const k = key(...v); if (!g.has(k)) g.set(k, []); g.get(k).push(v); }
+    let worst = 0;
+    for (let i = 0; i < 40000; i++) {
+      PR.surf(S, leaf, rnd() * (S.Av[leaf] + PI * 40 * 40), rnd() * 2 * PI, tmp); if (Math.hypot(tmp[0], tmp[2]) > 48) continue;
+      let b = 9; for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) for (const v of g.get(key(tmp[0] + x * cell, tmp[1] + y * cell, tmp[2] + z * cell)) || []) b = Math.min(b, Math.hypot(v[0] - tmp[0], v[1] - tmp[1], v[2] - tmp[2]));
+      worst = Math.max(worst, b);
+    }
+    if (worst > 1.0 * s) fail(`progress ${p}, ${leaf ? 'inner' : 'outer'} sheet: a point is ${worst.toFixed(2)} nm from the nearest lipid; lipids are ${s.toFixed(2)} nm apart`);
+  }
+  // Rows would scatter light like a crystal: the tallest peak of the structure factor of a 14 nm patch, over that of a perfect lattice (1).
+  const flat = sheet(0, 0, 90).out.filter((v) => v[1] < 4);
+  for (const [x, z] of [[70, 0], [0, 60], [-40, 40]]) {
+    const P = flat.filter((v) => Math.hypot(v[0] - x, v[2] - z) < 7); let best = 0;
+    for (let k = 6.2; k < 9; k += 0.15) for (let t = 0; t < PI; t += 0.04) { let re = 0, im = 0; for (const v of P) { const f = k * (Math.cos(t) * v[0] + Math.sin(t) * v[2]); re += Math.cos(f); im += Math.sin(f); } best = Math.max(best, (re * re + im * im) / P.length / P.length); }
+    if (best > 0.3) fail(`the lipids near (${x}, ${z}) lie in rows: the peak is ${best.toFixed(2)} of a crystal's`);
+  }
+  for (const p of range(0, PH.STALK, 22)) for (const leaf of [0, 1]) if (KI.lipidSpread(p, R, leaf) !== 0) fail(`progress ${p.toFixed(3)}: lipids have spread before the membranes touch`);
+  if (!/w < 1e-3 \? float\(kind\)/.test(SH.lipidHeadVS)) fail('with no spread, a lipid is not simply its own membrane\'s');
+  for (const p of range(-ARRIVE, 1, 60)) if (!PR.compute(p, R).tab.every(Number.isFinite)) fail(`progress ${p.toFixed(3)}: the membrane's table has a number missing, so a lipid is not drawn`);
+});
+
+check('proteins are spread over the vesicle, tethers end at Rab3, and SNAP-25 is held in the cell membrane', () => {
+  const groups = { 'tagged synaptobrevin': scene.free.filter((f) => f.tagged), synaptobrevin: scene.free };
+  for (const c of scene.coat) if (c.kind !== 'pump') (groups[c.kind] ||= []).push(c);
+  for (const [name, L] of Object.entries(groups)) {
+    const x = L.reduce((t, s) => t + Math.cos(s.phi), 0) / L.length, z = L.reduce((t, s) => t + Math.sin(s.phi), 0) / L.length;
+    if (Math.hypot(x, z) > 0.35) fail(`${name}: the ${L.length} copies crowd to one side of the vesicle (${Math.hypot(x, z).toFixed(2)}; 0 is even, 1 is all in one line)`);
+  }
+  for (const diam of [30, 42, 70, 90]) {
+    run(0, diam); const rab = balls().filter((b) => b.cat === 18 && Math.abs(b.r - 1.5) < 1e-6);
+    if (rab.length !== 10) fail(`${diam} nm: ${rab.length} Rab3, not 10`);
+    scene.tetherEnds.forEach((T, k) => { const d = Math.min(...rab.map((b) => Math.hypot(b.x - T.end[0], b.y - T.end[1], b.z - T.end[2]))); if (d > 3) fail(`${diam} nm: tether ${k} ends ${d.toFixed(1)} nm from the nearest Rab3`); });
+  }
+  for (const p of [-0.1, 0, 0.2, 0.4, 0.7, 1]) {
+    const L = balls(run(p)).filter((b) => b.cat === 4), tails = L.filter((b) => Math.abs(b.r - 0.28) < 1e-6);
+    if (tails.length !== 48 || tails.some((b) => b.y > D + 5)) fail(`progress ${p}: SNAP-25's lipid tails are not in the cell membrane`);
+    const link = L.filter((b) => Math.abs(b.r - 0.3) < 1e-6), per = link.length / 6;
+    for (let i = 1; i < link.length; i++) if (i % per && Math.hypot(link[i].x - link[i - 1].x, link[i].y - link[i - 1].y, link[i].z - link[i - 1].z) > 0.65) { fail(`progress ${p}: SNAP-25's linker is broken, or longer than its 58 amino acids can reach (22 nm)`); break; }
+  }
+});
+
+check('things of one kind look alike, haze ends in the background, and photons keep their size', () => {
+  const V = SC.COLORS.vesicle;
+  if (!(scene.around && scene.around.length > 20 && scene.coatEnds.length === scene.around.length)) fail('the vesicles around ours carry no proteins');
+  else scene.coatEnds.forEach((n, i) => { const k = n - (i ? scene.coatEnds[i - 1] : 0); if (k < 250) fail(`a vesicle near ours carries only ${k} balls of protein`); });
+  if (!SH.sphereFS.includes('nearestHead')) fail('the vesicles around ours are drawn without lipids');
+  const src = String(SC.Scene.prototype.buildScenery) + String(SC.Scene.prototype.buildCell);
+  if (/ball\([^;]*\[0\.8\d?, 0\.\d+, 0\.\d+\]/.test(src) || !V) fail('a vesicle in the scenery has a color of its own');
+  const haze = SH.sheetFS.match(/vec3 haze\([\s\S]*?\n}/);
+  if (!haze || !/return mix\(col, backdrop\(/.test(haze[0]) || !/uFocus\), 1\.0\)/.test(SH.sheetFS) || !/backdrop\(viewDir\(\), 1\.0\)/.test(SH.skyFS)) fail('the far membrane does not fade into what is drawn behind it');
+  const sizes = new Set();
+  for (const t of range(0, 9, 30)) { scene.update({ p: 0.5, diam: 42, cut: 0, dist: 165, vitro: true, angle: 68 }, t); const d = scene.dynData; for (let b = 0; b < scene.dyn.n; b++) { const c = d[b * 8 + 7]; if ([12, 21].includes(Math.floor(c / 8)) && c % 8 === 1) sizes.add(d[b * 8 + 3].toFixed(3)); } }
+  if (sizes.size !== 1) fail(`photons are drawn in ${sizes.size} sizes`);
+});
+
+check('the inference charts show no range until the sampler has walked in', () => {
+  // A stand-in for the page's canvases that notes how strongly each filled shape is drawn.
+  const inks = [], ctx = () => { const c = { globalAlpha: 1, fillStyle: '', createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), fill() { inks.push([this.globalAlpha, this.fillStyle]); }, stroke() {} }; return new Proxy(c, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } }); };
+  const cv = () => { const c = ctx(); return { clientWidth: 300, clientHeight: 90, getContext: () => c }; };
+  globalThis.window ||= { devicePixelRatio: 1 };
+  const el = Object.fromEntries(['obs', 'exp', 'obs2', 'exp2', 'fan', 'pore', 'strips', 'pair'].map((k) => [k, cv()])), dash = new UI.Dashboard(el);
+  const ex = new INF.Experiment({ dt: 10, power: 1.5, angle: 68, prior: 1, irm: false, lambda: 630, focus: 0 }); ex.simulate([119, Math.log(42), Math.log(30) + 0.4, Math.log(30) - 0.3, Math.log(0.2), 40], 10);
+  const s = new INF.Sampler(ex, 7, false); s.observe(20); s.sweep();
+  const bands = () => { inks.length = 0; dash.snap = true; dash.fan(ex, s, 200, false); dash.pore(ex, s, null, 200, false); return inks.filter(([, c]) => /^rgba\((255,207,107|120,190,255)/.test(c)); };
+  if (s.ready) throw new Error('the sampler is ready at once, so there is nothing to check');
+  dash.known = 0; if ('snap' in dash) dash.draw(ex, s, 200, false, null, '');
+  const off = bands(); if (!off.length || off.some(([a]) => a > 0)) fail('the charts draw a range while the numbers say "not ready yet"');
+  s.ready = true; dash.snap = true; dash.draw(ex, s, 200, false, null, '');
+  if (!bands().every(([a]) => a === 1)) fail('the charts draw no range once the sampler is ready');
 });
 
 check('the vesicle has flattened when the Merged stage begins', () => {

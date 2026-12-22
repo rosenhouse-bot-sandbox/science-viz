@@ -149,12 +149,20 @@ presynaptic membrane, drawn lipid by lipid and to scale in nanometres.
   of the cloud.
 - The vesicle carries more than its fusion machinery: about 70 synaptobrevins, 15 synaptotagmins, 30 synaptophysins,
   10 glutamate transporters, 10 Rab3 and a proton pump, in the numbers counted on an average vesicle (Takamori et al.,
-  2006), the same in both settings. They spread into the cell membrane by their own random motion, far more slowly than
+  2006), the same in both settings. Each kind is spread evenly around the vesicle. They spread into the cell membrane by their own random motion, far more slowly than
   its lipids, but each only once it fits: around a narrow neck the cytoplasm is a wedge a few nanometers high, so the
   small proteins leave soon after the pore opens, Rab3 later, and the proton pump, whose head stands 13 nm tall, only
   when the neck has opened to the vesicle's full width. A tagged synaptobrevin waits until the pore's lumen is wide
   enough for its tag. The fit is tested against the membrane shape in code (`gates` in `scene.js`); that the pump stays
   whole is a simplification. Shapes are schematic, and they are not counted as scatterers by the reflection camera.
+- **Ions.** Each calcium channel lets in one ion a microsecond (0.3 pA) for 0.3 ms, and each open AMPA receptor passes
+  sodium, of which about one ion in forty is drawn. Every ion has one path for the whole slider: in from the cleft, through its
+  channel, and off into the cell (`ionAt` in `kinetics.js`). The first calcium ions bind synaptotagmin, five to each. From the
+  Collapse stage on, the slider covers whole milliseconds in a frame, so ions are drawn slowed to the pace of the Release stage.
+- The lipids lie as in a fluid: each is moved from an even spiral by a flow that keeps the packing, and by a step of its
+  own (`stir` in `profile.js`). They hold still so that the picture does. Real lipids trade places about ten million times a second.
+- The vesicles around ours are 38 to 48 nm across and carry the same proteins. The nearest have them drawn. Scenery in
+  the way of the cutaway or the camera fades out.
 - **Vesicle diameter** resizes the vesicle (and its glutamate load, at 150 mM).
 - **Cutaway, orbit, tilt, distance** fly the camera; drag, pinch and scroll work too.
 - Lipids keep the colour of the membrane they started in, so you can watch the two mix: the
