@@ -3,6 +3,7 @@
 //  - sweeps the Zoom, Lift, Turn and exercise sliders end to end in small steps, comparing each picture with the one
 //    before: a step that changes the picture far more than the steps either side of it is reported as a jump;
 //  - checks that no slider or button moves or changes size during a sweep;
+//  - checks that the cut at the Tendon stop runs through the tear at every lift and turn;
 //  - checks the labels on the picture: on the screen, clear of the panel and of each other;
 //  - checks that with reduced motion an exercise does not play by itself;
 //  - taps each muscle, sweeps its Contract slider, sweeps the arm's sliders with it pulling, and taps it again to let go.
@@ -11,6 +12,7 @@
 //
 //   node tests/shoulder/page.mjs            # needs Node 22 and Playwright, installed outside the repository
 //   node tests/shoulder/page.mjs --quick    # desktop only, coarser sweeps
+//   node tests/shoulder/page.mjs --phone    # the phone only (with --quick, coarser sweeps)
 //   node tests/shoulder/page.mjs --shots    # also writes a picture of each condition and exercise to tests/shoulder/out/
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +35,7 @@ const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += M
 const spread = (a) => { let lo = 765, hi = 0; for (let i = 0; i < a.length; i += 4) { const v = a[i] + a[i + 1] + a[i + 2]; lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo; };
 const SIZES = [['desktop', 1280, 800, 'no-preference'], ['phone, reduced motion', 390, 844, 'reduce']];
 
-for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
+for (const [name, width, height, motion] of process.argv.includes('--phone') ? SIZES.slice(1) : quick ? SIZES.slice(0, 1) : SIZES) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
@@ -48,6 +50,10 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
     const r = await page.evaluate(() => { const p = document.getElementById('panel').getBoundingClientRect(); return { panel: [p.left, p.top, p.right, p.bottom], tags: [...document.querySelectorAll('.tag')].filter((e) => e.style.display !== 'none' && +e.style.opacity > 0.5).map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom, e.firstChild.textContent]; }) }; });
     const over = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
     for (const t of r.tags) { if (t[0] < -1 || t[1] < -1 || t[2] > width + 1 || t[3] > height + 1) fail(`${name}: label "${t[4]}" is off the screen ${when}`); if (over(t, r.panel)) fail(`${name}: label "${t[4]}" is under the panel ${when}`); }
+    // each dot is on the part its label names, and there are no labels while the near half of the cut is fading (what is
+    // seen there is two parts at once)
+    const bad = await page.evaluate(() => { const S = window.__shoulder, out = []; for (const d of document.querySelectorAll('#leaders circle')) if (d.style.display !== 'none' && +d.style.opacity > 0.05) { const at = S.view.idAt(+d.getAttribute('cx'), +d.getAttribute('cy')), key = d.dataset.key; if (key && at !== key) out.push(`a dot for ${key} is on ${at}`); const a = S.frame.cut.amount; if (a > 0.25 && a < 0.8) out.push(`a label for ${key || 'a tear'} shows while the cut fades (${a.toFixed(2)})`); } return out; });
+    for (const b of bad) fail(`${name}: ${b} ${when}`);
     for (let i = 0; i < r.tags.length; i++) for (let j = i + 1; j < r.tags.length; j++) if (over(r.tags[i], r.tags[j])) fail(`${name}: labels "${r.tags[i][4]}" and "${r.tags[j][4]}" overlap ${when}`);
   };
   const boxes = () => page.evaluate(() => ['zoom', 'lift', 'turn', 'phase', 'play', 'flex'].map((id) => { const e = document.getElementById(id); if (e.closest('[hidden]')) return '-'; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v)).join(','); }).join(' | '));
@@ -73,16 +79,45 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
   for (const i of [0, 1, 2]) {
     await page.click(`#stops button[data-i="${i}"]`); await settle();
     for (const id of await page.$$eval('#conds button', (b) => b.map((x) => x.dataset.id))) {
-      await page.click(`#conds button[data-id="${id}"]`); await settle(); await fits(`at ${id}`); await labels(`at stop ${i}, ${id}`);
+      await page.click(`#conds button[data-id="${id}"]`); await settle(); await fits(`at ${id}`);
+      // a condition is under the acromion, so choosing one goes in to where it can be seen
+      if (id !== 'healthy' && (await page.evaluate(() => window.__shoulder.st.z)) !== 2) fail(`${name}: choosing ${id} at stop ${i} does not go to the Tendon stop`);
+      await page.click(`#stops button[data-i="${i}"]`); await settle(); await labels(`at stop ${i}, ${id}`);
       if (shots && width > 600) await page.screenshot({ path: path.join(out, `cond-${i}-${id}.png`) });
     }
   }
+  // the forearm, lifted toward the eye, does not stand in front of the shoulder (the eye was once inside it)
+  await page.click('#conds button[data-id="healthy"]'); await put('lift', 90);
+  for (const z of [0, 1]) for (const yaw of [0.7, 1, 1.4]) {
+    await put('zoom', z); const n = await page.evaluate((yaw) => { const S = window.__shoulder, f = S.free; S.st.yaw = yaw; S.redraw(); let n = 0; for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) if (/radius|ulna/.test(S.view.idAt(f.x + f.w / 2 + i * f.h / 80, f.y + f.h / 2 + j * f.h / 80) || '')) n++; return n; }, yaw);
+    if (n) fail(`${name}: the forearm is in front of the shoulder at zoom ${z}, view turned ${yaw}`);
+  }
+  await page.evaluate(() => { window.__shoulder.st.yaw = 0; window.__shoulder.redraw(); }); await put('lift', 0);
+  // the labels all the way in
+  for (let z = 0; z <= 2; z += 0.125) for (const lift of [0, 90]) { await put('zoom', z); await put('lift', lift); await settle(); await labels(`at zoom ${z}, lift ${lift}`); }
+  await put('lift', 0);
+  // the cut at the Tendon stop runs along the torn part of the tendon however the arm is held, so a tear is always seen
+  await put('zoom', 2);
+  for (const id of ['partial', 'full']) {
+    await page.click(`#conds button[data-id="${id}"]`);
+    for (const lift of [0, 50, 100, 150]) for (const turn of [-60, 0, 60]) {
+      await put('lift', lift); await put('turn', turn); await settle(); await labels(`(${id}, lift ${lift}, turn ${turn})`);
+      const out = await page.evaluate(() => {
+        const S = window.__shoulder, su = S.frame.soft.find((x) => x.key === 'supra'), b = su.b, c = S.frame.cut0, far = (q) => [0, 1, 2].reduce((a, k) => a + c.n[k] * (su.whole[3 * q + k] - c.p[k]), 0), out = []; let n = 0;
+        for (let i = 0; i < b.S; i++) if (b.t[i * 32] > 0.84 && b.t[i * 32] < 0.98) for (const from of [0, 16]) {
+          n++; let at = null; for (let j = 0; j < 15; j++) { const p = i * 32 + from + j, u = far(p), v = far(p + 1); if (u * v <= 0) { const q = b.at[p].s + (b.at[p + 1].s - b.at[p].s) * u / (u - v); if (at === null || Math.abs(q - 0.5) < Math.abs(at - 0.5)) at = q; } }   // (a curled slice can be met twice)
+          if (at === null || at < S.tear.s0 || at > S.tear.s1) out.push(at === null ? 'not at all' : at.toFixed(2)); }
+        return out.length > n / 4 ? out : []; });            // (lifted all the way, the tendon curls and one slice may be met further out)
+      if (out.length) fail(`${name}: the cut leaves the torn part of the tendon's width (${out.join(', ')}) (${id}, lift ${lift}, turn ${turn})`);
+    }
+  }
+  await put('lift', 0); await put('turn', 0);
   // the sliders, in the conditions mode
   await page.click('#conds button[data-id="impingement"]');
   for (const z of [0, 1, 2]) { await put('zoom', z); await sweep('lift', 0, 150, n, `at zoom ${z}`); await labels(`at zoom ${z}, arm lifted`); }
   await put('lift', 45); for (const z of [0, 2]) { await put('zoom', z); await sweep('turn', -60, 60, n, `at zoom ${z}`); }
   await put('lift', 0); await put('turn', 0);
-  for (const c of ['healthy', 'full']) { await page.click(`#conds button[data-id="${c}"]`); await sweep('zoom', 0, 2, n * 2, `(${c})`); }
+  for (const c of ['healthy', 'full']) { await page.click(`#conds button[data-id="${c}"]`); await settle(); await sweep('zoom', 0, 2, n * 2, `(${c})`); }
 
   // each muscle pulling on its own: a tap pulls it, the Contract slider sweeps the pull, a second tap lets go; and
   // with a muscle pulling, the arm's sliders move where the pull starts from, smoothly
@@ -111,7 +146,7 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
         wantLift: `${Math.round(P.elev)}°`, wantTurn: t === 0 ? '0°' : `${Math.abs(t)}° ${t > 0 ? 'out' : 'in'}`, flex: document.getElementById('flexV').textContent, list: document.querySelector(`#muscleList li[data-id="${id}"] b`).textContent }; }, id);
       if (rd.lift !== rd.wantLift || rd.turn !== rd.wantTurn) fail(`${name}: with ${id} pulled the readouts say ${rd.lift} and ${rd.turn}, and the arm is drawn at ${rd.wantLift} and ${rd.wantTurn}`);
       if (parseInt(rd.flex, 10) !== Math.abs(parseInt(rd.list.replace('−', '-'), 10))) fail(`${name}: with ${id} pulled the Contract slider says "${rd.flex}" and the list says "${rd.list}"`);
-      await page.click('#conds button[data-id="full"]'); await settle(); }
+      await page.click('#conds button[data-id="full"]'); await put('zoom', 0); await settle(); }
     if (id === 'deltM' || id === 'infra') { await sweep('lift', 0, 150, n, `with ${id} pulling`); await sweep('turn', -60, 60, n, `with ${id} pulling`); await put('lift', 0); await put('turn', 0); }
     await page.click(`#muscleList li[data-id="${id}"] button`); await settle();
     if (await page.evaluate(() => window.__shoulder.st.flex)) fail(`${name}: a second tap on ${id} did not let go`);

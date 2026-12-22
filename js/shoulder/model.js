@@ -8,8 +8,9 @@
 //   rot    turning the arm about its own length: + turns out (the forearm swings out), - turns in
 //   elbow  elbow bend, in degrees (0 straight, 90 the forearm level)
 //   up     how far the ball of the arm bone has moved up toward the acromion, in mm (a large cuff tear)
-import { V, K, bandMesh, binU } from './geom.js?v=b2a1f60e';
-import { solid } from './solid.js?v=b2a1f60e';
+import { V, K, bandMesh, binU } from './geom.js?v=1d8ad641';
+import { solid } from './solid.js?v=1d8ad641';
+import { makeSheet } from './sheet.js?v=1d8ad641';
 
 // ---- reading the packed meshes -------------------------------------------------------------------
 export function unpack(json, buf) {
@@ -73,20 +74,14 @@ export const MUSCLES = [
   { id: 'deltM', name: 'Deltoid, middle part', cuff: false, from: 'scapula' },
   { id: 'deltP', name: 'Deltoid, back part', cuff: false, from: 'scapula' },
 ];
-export const BONES = ['scapula', 'clavicle', 'humerus', 'radius', 'ulna', 'rib1', 'rib2', 'rib3', 'rib4', 'rib5', 'rib6', 'rib7', 'manubrium', 'sternum'];
 // which body each bone moves with
 const BODY = { scapula: 'scapula', clavicle: 'clavicle', humerus: 'humerus', radius: 'forearm', ulna: 'forearm' };
 
 // the bursa: from how far along the supraspinatus it starts (0 origin, 1 insertion), and how much wider than the tendon
 export const BURSA = { from: 0.7, wide: 1.15 };
-// With the arm above shoulder height the deltoid's three lines run nearly side by side to the arm bone, and moving a
-// part aside or squeezing it there draws it as a tube with a lobe beside it, which no deltoid looks like. So the ties
-// act fully up to TIE_FADE[0] degrees of lift and not at all from TIE_FADE[1], where the parts overlap as the lines have them. Lifting
-// the deltoid off the cuff (overCuff) fades with them: alone it would stand the back part off the middle one.
-export const TIE_FADE = [90, 120];
-// A part drawn narrower is drawn thicker by as much, but with what shortening adds (frames, k) never more than THICK
+// A muscle drawn narrower is drawn thicker by as much, but with what shortening adds (frames, k) never more than THICK
 // times its thickness at rest: more than that stands up as a lobe. (Past that it is drawn with less than its volume.)
-export const THICK = 1.3;
+const THICK = 1.3;
 const BEND = 18 * Math.PI / 180;   // the sharpest bend of a muscle's middle line from one slice to the next (see frames)
 export const CLEAR = 2;       // mm kept between the arm bone and the acromion as the arm lifts (see glide)
 export const ROOM = 0.8;      // mm kept between the acromion and the top of the tendon's end with its healthy bursa on it (see room)
@@ -112,21 +107,25 @@ export function makeModel(bones, musclesJson, table = null) {
   const humTop = []; { const p = bones.humerus.pos; for (let i = 0; i < p.length; i += 3) if (p[i + 1] > HC[1] - 30 && Math.hypot(p[i] - HC[0], p[i + 1] - HC[1], p[i + 2] - HC[2]) < headR + 16) humTop.push([p[i], p[i + 1], p[i + 2]]); }
 
   // ---- the pose: where each bone is ----
-  // The arm is lifted two parts at the joint for each part the shoulder blade turns up (the 2:1 rhythm, Inman
-  // 1944), the shoulder blade turning in its own plane about its joint with the collarbone. The shoulder blade
-  // also turns about the upright through that joint by the least amount that keeps it off the ribs (fitPlane,
-  // below); the collarbone stays still. The ball turns about its middle, found by fitting a sphere to the scan.
+  // The arm is lifted two parts at the joint for each part the shoulder blade turns up (the 2:1 rhythm, Inman 1944).
+  // The collarbone turns about its joint with the breastbone and carries the shoulder blade: over the whole lift it
+  // swings back, rises and rolls back by GIRDLE's degrees, and the blade tips back, as measured on average in living
+  // shoulders (Ludewig 2009: 16, 6, 31 and 21). The rise is 7 here, because at 6 this body's collarbone meets its
+  // second rib. The shoulder blade also turns about the upright through its joint with the collarbone by the least
+  // amount that keeps it off the ribs (fitBlade, below). The ball turns about its middle, found by fitting a sphere to
+  // the scan.
   // In this scan the acromion sits low over the ball, and turning alone would bring the bones together, so the
   // ball also slides down in its socket by the least amount that keeps CLEAR mm between them (glide, below).
-  const SCJ = mk.SCJ, UPAX = [0, 1, 0];
-  function blade(e, back, ir) {
-    const C = about(SCJ, UPAX, -rad(back));
-    const own = compose(about(AC, UPAX, rad(ir)), about(AC, NS, -e / 3));
-    return { clav: C, scap: compose(C, own) };
+  const SCJ = mk.SCJ, UPAX = [0, 1, 0], GIRDLE = { back: 16, rise: 7, roll: 31, tilt: 21 }, GIRDLE_KEY = Object.values(GIRDLE).join();
+  const FWD = V.norm(V.cross(V.sub(AC, SCJ), UPAX)), CLAV = V.norm(V.sub(AC, SCJ)), SPINE = V.norm(V.sub(AC, mk.ROOT));
+  function blade(e, ir) {
+    const s = e / rad(150), C = compose(about(SCJ, UPAX, -rad(GIRDLE.back) * s), compose(about(SCJ, FWD, rad(GIRDLE.rise) * s), about(SCJ, CLAV, rad(GIRDLE.roll) * s)));
+    const R = mm(axisR(UPAX, rad(ir)), mm(axisR(NS, -e / 3), axisR(SPINE, rad(GIRDLE.tilt) * s)));
+    return { clav: C, scap: { R, t: V.sub(apply(C, AC), mv(R, AC)) } };
   }
   function pose(P) {
     const e = rad(clamp(P.elev ?? 0, 0, 150)), pl = rad(P.plane ?? 30), up = P.up ?? 0;
-    const fit = P.fit || stored(P.elev ?? 0, P.plane ?? 30), { clav, scap } = blade(e, fit.back, fit.ir);
+    const fit = P.fit || stored(P.elev ?? 0, P.plane ?? 30), { clav, scap } = blade(e, fit.ir);
     // the arm bone's final direction: down, turned toward the chosen direction by the whole lift
     const H = V.norm([-Math.cos(pl), 0, Math.sin(pl)]), ax = V.norm(V.cross(DOWN, H)), full = axisR(ax, e);
     const rot = P.rot ?? 0;
@@ -220,25 +219,29 @@ export function makeModel(bones, musclesJson, table = null) {
     for (const [list, Tb] of [[BLADE, T.scapula], [RIBS.clav, T.clavicle]]) for (const p of list) { const q = apply(Tb, p); for (const r of RIBS) if (r.depth(q) > 0.5) { n++; break; } }
     return n;
   }
-  // At each step of lift the shoulder blade's turn is searched near the step before (so that the motion is
-  // smooth) for the smallest that keeps it off the ribs. Then, for each of the arm's turns in ROTS, the ball is let
-  // slide down until it is CLEAR mm from the acromion.
+  // At each step of lift the shoulder blade is turned in toward the front (about the upright) by the least amount that
+  // keeps it off the ribs, and that turn is evened out over the lift so that the blade glides (fitBlade). Then, for each
+  // of the arm's turns in ROTS, the ball is let slide down until it is CLEAR mm from the acromion.
+  const STEP = 5, TURN_IN = 0.2;
+  function fitBlade() {
+    const n = 150 / STEP + 1, hits = (i, ir) => { const b = blade(rad(i * STEP), ir); return ribPen({ scapula: b.scap, clavicle: b.clav }); };
+    let ir = Array.from({ length: n }, (_, i) => { const free = hits(i, 20); let a = 0; while (hits(i, a) > free) a += 0.25; return a && a + 0.6; });
+    // (0.6° to spare between the steps, no more than TURN_IN degrees for a degree of lift, and no corner in it)
+    for (const dir of [1, -1]) for (let k = 1; k < n; k++) { const i = dir > 0 ? k : n - 1 - k; ir[i] = Math.max(ir[i], ir[i - dir] - TURN_IN * STEP); }
+    for (let pass = 0; pass < 2; pass++) ir = ir.map((x, i) => (i === 0 || i === n - 1 ? x : Math.max(x, (ir[i - 1] + 2 * x + ir[i + 1]) / 4)));
+    return ir.map((x, i) => ({ ir: x, ribs: hits(i, x) }));
+  }
   function fitPlane(plane) {
-    const out = []; let back = 0, ir = 0;
+    const out = [], turn = fitBlade();
     for (let i = 0; i <= 150 / STEP; i++) {
-      const elev = i * STEP; let best = null;
-      for (let db = -6; db <= 6; db += 1.5) for (let di = -6; di <= 6; di += 1.5) {
-        const b = Math.max(0, back + db), r = ir + di, bl = blade(rad(elev), b, r), n = ribPen({ scapula: bl.scap, clavicle: bl.clav }), cost = n * 1000 + b * b + r * r;
-        if (!best || cost < best.cost) best = { cost, back: b, ir: r, n };
-      }
-      back = best.back; ir = best.ir;
-      const at = { back, ir, glide: ROTS.map(() => 0) }, slid = ROTS.map((rot) => {
+      const elev = i * STEP, { ir, ribs } = turn[i];
+      const at = { ir, glide: ROTS.map(() => 0) }, slid = ROTS.map((rot) => {
         const ok = (d) => { const T = pose({ elev, plane, rot, auto: false, up: -d, fit: at }); return gap(T).mm >= CLEAR && room(T) >= ROOM; };
         if (ok(0)) return 0;
         let lo = 0, hi = 1; while (!ok(hi) && hi < 20) { lo = hi; hi += 1; } for (let n = 0; n < 6; n++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; }
         return +hi.toFixed(2);
       });
-      out.push({ back: +back.toFixed(2), ir: +ir.toFixed(2), glide: slid, ribs: best.n });
+      out.push({ ir: +ir.toFixed(2), glide: slid, ribs });
     }
     // The ball does not lurch. The least slide that keeps the room can come on all at once: the top of the tendon
     // meets the edge of the acromion at one lift and clears it only some millimeters lower. More slide than the
@@ -252,11 +255,11 @@ export function makeModel(bones, musclesJson, table = null) {
     return out;
   }
   // kept in shoulder/data/pose.json (tests/shoulder/build-pose.mjs), so that the page need not work it out
-  const STEP = 5, PLANES = [0, 30, 90], memo = {}, EASE = 0.12, EASE_TURN = 0.1;
-  const rows = (plane) => (table && table.clear === CLEAR && table.room === ROOM && table.ease === EASE && table.step === STEP && String(table.rots) === String(ROTS) && table.planes[plane]) || (memo[plane] ||= fitPlane(plane));
+  const PLANES = [0, 30, 90], memo = {}, EASE = 0.12, EASE_TURN = 0.1;
+  const rows = (plane) => (table && table.girdle === GIRDLE_KEY && table.clear === CLEAR && table.room === ROOM && table.ease === EASE && table.step === STEP && String(table.rots) === String(ROTS) && table.planes[plane]) || (memo[plane] ||= fitPlane(plane));
   function storedIn(elev, plane) {
     const R = rows(plane), e = clamp(elev, 0, 150) / STEP, i = Math.min(R.length - 2, Math.floor(e)), f = e - i, a = R[i], b = R[i + 1];
-    return { back: a.back + (b.back - a.back) * f, ir: a.ir + (b.ir - a.ir) * f, glide: a.glide.map((g, k) => g + (b.glide[k] - g) * f) };
+    return { ir: a.ir + (b.ir - a.ir) * f, glide: a.glide.map((g, k) => g + (b.glide[k] - g) * f) };
   }
   // between the planes worked out, the two either side are blended (beyond the last, the last is used; pose() still
   // slides the ball down further if the blend leaves less than CLEAR under the acromion)
@@ -266,14 +269,14 @@ export function makeModel(bones, musclesJson, table = null) {
     if (j < 0) return storedIn(elev, PLANES.at(-1));
     if (j === 0) return storedIn(elev, PLANES[0]);
     const p0 = PLANES[j - 1], p1 = PLANES[j], f = (plane - p0) / (p1 - p0), a = storedIn(elev, p0), b = storedIn(elev, p1);
-    return { back: a.back + (b.back - a.back) * f, ir: a.ir + (b.ir - a.ir) * f, glide: a.glide.map((g, k) => g + (b.glide[k] - g) * f) };
+    return { ir: a.ir + (b.ir - a.ir) * f, glide: a.glide.map((g, k) => g + (b.glide[k] - g) * f) };
   }
   // how far the ball slides down at this lift for a turn of the arm (between the turns worked out)
   function glideAt(fit, rot) {
     const r = clamp(rot, ROTS[0], ROTS[ROTS.length - 1]), k = Math.min(ROTS.length - 2, Math.floor((r - ROTS[0]) / (ROTS[1] - ROTS[0]))), f = (r - ROTS[k]) / (ROTS[k + 1] - ROTS[k]);
     return fit.glide[k] + (fit.glide[k + 1] - fit.glide[k]) * f;
   }
-  const makeTable = () => ({ clear: CLEAR, room: ROOM, ease: EASE, step: STEP, rots: ROTS, planes: Object.fromEntries(PLANES.map((pl) => [pl, fitPlane(pl)])) });
+  const makeTable = (planes = PLANES) => ({ girdle: GIRDLE_KEY, clear: CLEAR, room: ROOM, ease: EASE, step: STEP, rots: ROTS, planes: Object.fromEntries(planes.map((pl) => [pl, fitPlane(pl)])) });
 
   // ---- the muscles at a pose ----
   // The bones a moving muscle can be pushed into, as solids (solid.js): the top of the arm bone, the shoulder
@@ -284,6 +287,13 @@ export function makeModel(bones, musclesJson, table = null) {
     clavicle: solid(bones.clavicle, 1.5),
   };
   const invT = (T) => { const R = tr(T.R); return { R, t: V.mul(mv(R, T.t), -1) }; };
+  // The last point outside a bone on the straight way from a to b (both in the bone's own frame), or null if the way is
+  // clear: nowhere deeper in the bone than deep.
+  const meets = (f, a, b, deep) => {
+    const n = Math.max(1, Math.ceil(V.len(V.sub(b, a)))), at = (u) => V.add(a, V.mul(V.sub(b, a), u));
+    for (let i = 1; i <= n; i++) if (f.depth(at(i / n)) > deep) { let lo = (i - 1) / n, hi = i / n; for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (f.depth(at(m)) > deep) hi = m; else lo = m; } return at(lo); }
+    return null;
+  };
   // Each corner of a built mesh, in its slice's own terms: which slice, how far across (u), the middle of the
   // outline there and its half thickness, and whether it is on the top face; so that a condition can thicken or
   // thin the outline before the muscle is moved.
@@ -304,9 +314,11 @@ export function makeModel(bones, musclesJson, table = null) {
     // The scans overlap the bones where a muscle attaches, and a little elsewhere. A point already inside a bone
     // at rest may be as deep in that bone as it is at rest (restDeep), and no deeper; any other point is never let
     // into a bone.
-    const restDeep = Object.fromEntries(Object.entries(SOL).map(([k, f]) => [k, rest.map((p) => Math.max(0, f.depth(p)))]));
+    const corners0 = corners(sl, mesh), restDeep = Object.fromEntries(Object.entries(SOL).map(([k, f]) => [k, rest.map((p) => Math.max(0, f.depth(p)))]));
+    // behind: the corners with a bone between them and the middle of their slice at rest
+    const behind = Object.fromEntries(Object.entries(SOL).map(([k, f]) => [k, rest.map((p, i) => { const c = corners0[i], m = sl[c.cap !== undefined ? c.cap : c.i].c; return f.depth(m) > 0 || !!meets(f, m, p, 1); })]));
     const restIn = Object.fromEntries(Object.entries(restDeep).map(([k, d]) => [k, d.map((x) => x > 0)]));
-    return { ...m, sl, mesh, rest, t, at: corners(sl, mesh), L0, S, wrap: Math.min(headR + 1.2, near), restIn, restDeep };
+    return { ...m, sl, mesh, rest, t, at: corners0, L0, S, wrap: Math.min(headR + 1.2, near), restIn, restDeep, behind };
   }
   // Each slice's W axis is turned, if need be, to point away from the ball, so that a muscle's "top" face is the
   // one away from the joint (for the supraspinatus, the side the bursa lies on). Turning U and W together by half
@@ -378,18 +390,39 @@ export function makeModel(bones, musclesJson, table = null) {
     const inBone = (q) => bones.some(([f, , Ik]) => f.depth(apply(Ik, q)) > 0);
     // (the evened face only where that keeps the floor out of bone: under the acromion the tendon's own face is the floor)
     const F = G.map((row, r) => row.map((g, k) => { const up = V.add(g, V.mul(Ns[r][k], Math.max(0, V.dot(V.sub(Gs[r][k], g), Ns[r][k])))); return inBone(up) ? g : up; }));
+    // Past the tendon's edges there is no tendon under the sac to keep it out of bone. Each edge of the sac reaches out
+    // only as far as there is room for it (0: to the tendon's edge, 1: its full width), and the reach changes evenly
+    // from slice to slice, so that the edge is not notched.
+    const across = (c) => { const s = supra.sl[i0 + c.i]; return ((c.u - s.lo) / (s.hi - s.lo) - 0.01) / 0.98 * (K - 1); };
+    const onFloor = (r, x) => { const k = Math.min(K - 2, Math.max(0, Math.floor(x))); return V.add(F[r][k], V.mul(V.sub(F[r][k + 1], F[r][k]), x - k)); };
+    const reach = [0, 1].map((side) => {
+      const e = Array.from({ length: N }, (_, r) => {
+        const x1 = across(bu.at[r * M + (side ? K - 1 : 0)]), edge = side ? K - 1 : 0, nrm = Ns[r][edge]; if (side ? x1 <= edge : x1 >= edge) return 1;
+        for (let n = 1; n <= 8; n++) { const q = onFloor(r, edge + (x1 - edge) * n / 8); if (inBone(V.add(q, V.mul(nrm, 0.15))) || inBone(V.add(q, V.mul(nrm, 0.6)))) return (n - 1) / 8; }
+        return 1;
+      });
+      for (const dir of [1, -1]) for (let n = 1; n < N; n++) { const r = dir > 0 ? n : N - 1 - n; e[r] = Math.min(e[r], e[r - dir] + 0.2); }
+      return e;
+    });
     const out = new Float32Array(bu.rest.length * 3), ends = [[], []], caps = [];
+    // how far each corner of the top face stands off the floor: the sac's thickness, or the room there is under the bone,
+    // and no step between one corner and the next
+    const place = bu.at.map((c) => {
+      if (c.cap !== undefined) return null;
+      const r = c.i, bs = bu.sl[r]; let x = across(c); if (x < 0) x *= reach[0][r]; else if (x > K - 1) x = K - 1 + (x - K + 1) * reach[1][r];
+      const floor = onFloor(r, x), nrm = Ns[r][clamp(Math.round(x), 0, K - 1)], jj = clamp(Math.round((c.s - 0.01) / 0.98 * (K - 1)), 0, K - 1);
+      let off = 0.15 + (c.top ? bs.top[jj] - bs.bot[jj] : 0);
+      if (c.top && inBone(V.add(floor, V.mul(nrm, off)))) { let lo = 0.2, hi = off; for (let it = 0; it < 6; it++) { const m = (lo + hi) / 2; if (inBone(V.add(floor, V.mul(nrm, m)))) hi = m; else lo = m; } off = lo; }
+      return { floor, nrm, off };
+    });
+    for (const dir of [1, -1]) for (let n = 0; n < bu.S * M; n++) {
+      const i = dir > 0 ? n : bu.S * M - 1 - n, j = i % M; if (j >= K) continue;
+      if (place[i - dir * M]) place[i].off = Math.min(place[i].off, place[i - dir * M].off + 0.5);
+      if (j - dir >= 0 && j - dir < K) place[i].off = Math.min(place[i].off, place[i - dir].off + 0.5);
+    }
     bu.at.forEach((c, n) => {
       if (c.cap !== undefined) { caps.push(n); return; }
-      const r = c.i, s = supra.sl[i0 + r], bs = bu.sl[r];
-      const x = ((c.u - s.lo) / (s.hi - s.lo) - 0.01) / 0.98 * (K - 1), k = Math.min(K - 2, Math.max(0, Math.floor(x)));
-      const floor = V.add(F[r][k], V.mul(V.sub(F[r][k + 1], F[r][k]), x - k));          // on the floor, or past its edge
-      const nrm = Ns[r][clamp(Math.round(x), 0, K - 1)];
-      const jj = clamp(Math.round((c.s - 0.01) / 0.98 * (K - 1)), 0, K - 1), hT = bs.top[jj] - bs.bot[jj], h = c.top ? hT : 0;
-      let off = 0.15 + h, q = V.add(floor, V.mul(nrm, off));
-      if (c.top && inBone(q)) { let lo = 0.2, hi = off; for (let it = 0; it < 6; it++) { const m = (lo + hi) / 2; if (inBone(V.add(floor, V.mul(nrm, m)))) hi = m; else lo = m; } off = lo; q = V.add(floor, V.mul(nrm, off)); }
-      // (past the tendon's edge there is no tendon under the sac to keep it out of bone: there it draws back to the edge)
-      if ((x < 0 || x > K - 1) && (inBone(q) || inBone(V.add(floor, V.mul(nrm, 0.15 + hT))))) q = V.add(F[r][x < 0 ? 0 : K - 1], V.mul(nrm, c.top ? 0.2 : 0.15));
+      const { floor, nrm, off } = place[n], q = V.add(floor, V.mul(nrm, off));
       out.set(q, 3 * n);
       if (c.i === 0) ends[0].push(q); else if (c.i === bu.S - 1) ends[1].push(q);
     });
@@ -544,23 +577,6 @@ export function makeModel(bones, musclesJson, table = null) {
   function lineOf(b, T, n = 40) { const ln = lineAt(b, T), out = []; for (let i = 0; i <= n; i++) { const u = i / n, S = spinAt(ln, u); let p = ln.W.at(u).p; if (S) p = V.add(ln.C, mv(S, V.sub(p, ln.C))); out.push(apply(ln.O, p)); } return out; }
   // where each slice's middle and frame go at a pose (muscle() places the outline round them), and how much its
   // outline grows or shrinks (k)
-  // The layers keep their order: the deltoid lies over the cuff muscles, never in them. Its line is drawn taut over a
-  // ball, which stands for the joint but not for the cuff muscles on the shoulder blade, so with the arm forward or
-  // across the body the back of the deltoid's line runs through them. Where the under side of a slice of the deltoid
-  // would be inside a cuff muscle, the slice is lifted outward until it lies on that muscle (the line, and so the
-  // length and the leverage, are not changed).
-  function depthIn(q, y, fy) {
-    let j0 = 0, d0 = 1e9; for (let j = 0; j < y.S; j++) { const d = V.len(V.sub(q, fy[j].c)); if (d < d0) { d0 = d; j0 = j; } }
-    let deep = 0;
-    for (let j = Math.max(0, j0 - 1); j <= Math.min(y.S - 1, j0 + 1); j++) {
-      const sl = y.sl[j], f = fy[j], loc = V.mul(mv(tr(f.R), V.sub(q, f.c)), 1 / f.k), a = V.dot(loc, sl.U), v = V.dot(loc, sl.W), n = V.dot(loc, V.cross(sl.U, sl.W));
-      if (Math.abs(n) > 6 || a < sl.lo || a > sl.hi) continue;
-      const x = clamp((a - sl.lo) / (sl.hi - sl.lo)) * (K - 1), k = Math.min(K - 2, Math.floor(x)), g = x - k, top = sl.top[k] + (sl.top[k + 1] - sl.top[k]) * g, bot = sl.bot[k] + (sl.bot[k + 1] - sl.bot[k]) * g;
-      if (top - bot < 1.5 || v < bot || v > top) continue;
-      deep = Math.max(deep, (top - v) * f.k);
-    }
-    return deep;
-  }
   // slices that have been moved off the line lie along a longer or shorter way than before (c0: where they were): each
   // is drawn thinner or thicker by as much, so that the part keeps its volume
   function thinned(fr, c0) {
@@ -571,23 +587,8 @@ export function makeModel(bones, musclesJson, table = null) {
   // slices at each end stay where the bone has them
   function settle(b, fr) { const g = fr.map((f) => f.c); unbend(g, b.path.bend0, 2, b.S - 3); fr.forEach((f, i) => { f.c = g[i]; }); }
   const CUFF = built.filter((y) => y.cuff);
-  // (the scans overlap a little where one muscle lies on another: only what is deeper than at rest is lifted out)
-  const OVER = [1, 4, 8, 11, 14], REST = (y) => (y.fr0 ||= y.sl.map((q) => ({ c: q.c, R: I3R, k: 1 })));
-  function overCuff(b, T, out) {
-    const S = b.S, fys = CUFF.map((y) => [y, frames(y, T)]), lift = new Array(S).fill(0);
-    const under = (i, f, j) => { const sl = b.sl[i], u = sl.lo + binU(j) * (sl.hi - sl.lo); return V.add(f.c, mv(f.R, V.mul(V.add(V.mul(sl.U, u), V.mul(sl.W, sl.bot[j])), f.k))); };
-    b.over0 ||= b.sl.map((_, i) => OVER.map((j) => CUFF.map((y) => depthIn(under(i, REST(b)[i], j), y, REST(y)))));
-    for (let i = 0; i < S; i++) {
-      const e = sstep(0.06, 0.2, i / (S - 1)) * (1 - sstep(0.9, 0.98, i / (S - 1))); if (e <= 0) continue;
-      OVER.forEach((j, n) => { const q = under(i, out[i], j); fys.forEach(([y, fy], m) => { lift[i] = Math.max(lift[i], e * (depthIn(q, y, fy) - b.over0[i][n][m])); }); });
-    }
-    if (!lift.some((x) => x > 0.05)) return;
-    // no slice is lifted much more than the next: the rise is spread along the part
-    for (const dir of [1, -1]) for (let n = 1; n < S; n++) { const i = dir > 0 ? n : S - 1 - n, j = i - dir; lift[i] = Math.max(lift[i], lift[j] - 0.3 * V.len(V.sub(out[i].c, out[j].c))); }
-    for (let pass = 0; pass < 2; pass++) { const h = lift.slice(); for (let i = 1; i < S - 1; i++) lift[i] = Math.max(h[i], (h[i - 1] + 2 * h[i] + h[i + 1]) / 4); }
-    const fade = 1 - sstep(TIE_FADE[0], TIE_FADE[1], T.elev ?? 0);
-    for (let i = 0; i < S; i++) if (lift[i] > 0) out[i].c = V.add(out[i].c, V.mul(mv(out[i].R, b.sl[i].W), fade * (lift[i] + 0.3 * sstep(0.05, 0.5, lift[i]))));
-  }
+  // (the scans overlap a little where a muscle lies on a bone: only what is deeper than at rest is lifted out)
+  const BESIDE = 12, EVEN = 8, OVER = [1, 4, 8, 11, 14], REST = (y) => (y.fr0 ||= y.sl.map((q) => ({ c: q.c, R: I3R, k: 1 })));
   // A cuff muscle lies on the bone under it. Its line is drawn over a ball about the joint's middle, and when the ball
   // slides down in its socket the line goes down with it, onto the rim of the socket. Where the under side of a slice
   // would be inside a bone (deeper than the scan has it at rest), the slice is lifted whole until it lies on the bone:
@@ -596,6 +597,22 @@ export function makeModel(bones, musclesJson, table = null) {
     const S = b.S, into = Object.values(SOL).map((f, n) => [f, invT(T[Object.keys(SOL)[n]])]), lift = new Array(S).fill(0);
     const under = (i, f, j) => { const sl = b.sl[i], u = sl.lo + binU(j) * (sl.hi - sl.lo); return V.add(f.c, mv(f.R, V.mul(V.add(V.mul(sl.U, u), V.mul(sl.W, sl.bot[j])), f.k))); };
     const deep = (q, fs) => Math.max(...fs.map(([f, Ik]) => f.depth(Ik ? apply(Ik, q) : q)));
+    // Where a bone stands beside the muscle instead of under it, the slice moves aside whole, across itself, into the
+    // widest gap that is there (the supraspinatus passes between the coracoid and the spine of the shoulder blade).
+    // How far it goes is held to a few times the depth it would have, so that it comes on evenly.
+    const aside = (i, f, fs) => {
+      const sl = b.sl[i], bu = [], w = sl.hi - sl.lo, n = Math.ceil((w + 2 * BESIDE) / 1.5), at = (m) => sl.lo - BESIDE + (w + 2 * BESIDE) * m / n, v = OVER.reduce((a, j) => a + sl.top[j] + sl.bot[j], 0) / (2 * OVER.length);
+      let most = 0; for (let m = 0; m <= n; m++) { const u = at(m), d = deep(V.add(f.c, mv(f.R, V.mul(V.add(V.mul(sl.U, u), V.mul(sl.W, v)), f.k))), fs); bu.push(d); if (u >= sl.lo && u <= sl.hi) most = Math.max(most, d); }
+      if (most <= 0) return 0;
+      let best = null; for (let m = 0; m <= n; m++) if (bu[m] <= 0) { let e = m; while (e < n && bu[e + 1] <= 0) e++; const a = at(m), z = at(e), go = z - a >= w ? clamp(0, a - sl.lo, z - sl.hi) : (a + z - sl.lo - sl.hi) / 2, cost = Math.max(0, w - (z - a)) + 0.5 * Math.abs(go); if (!best || cost < best.cost) best = { go, cost }; m = e; }
+      return best ? clamp(best.go, -3 * most, 3 * most) : 0;
+    };
+    if (b.id === 'supra') b.aside0 ||= b.sl.map((_, i) => aside(i, REST(b)[i], Object.values(SOL).map((f) => [f, null])));
+    let slide = b.id !== 'supra' ? [] : out.map((f, i) => { const e = sstep(0.1, 0.3, i / (S - 1)) * (1 - sstep(0.85, 0.95, i / (S - 1))); return e > 0 ? e * (aside(i, f, into) - b.aside0[i]) : 0; });
+    if (slide.some((x) => Math.abs(x) > 0.05)) {
+      for (let pass = 0; pass < 6; pass++) slide = slide.map((x, i) => (slide[Math.max(0, i - 1)] + 2 * x + slide[Math.min(S - 1, i + 1)]) / 4);
+      for (let i = 0; i < S; i++) out[i].c = V.add(out[i].c, V.mul(mv(out[i].R, b.sl[i].U), slide[i]));
+    }
     b.bone0 ||= b.sl.map((_, i) => OVER.map((j) => deep(under(i, REST(b)[i], j), Object.values(SOL).map((f) => [f, null]))));
     for (let i = 0; i < S; i++) {
       const e = sstep(0.1, 0.3, i / (S - 1)) * (1 - sstep(0.9, 0.98, i / (S - 1))); if (e <= 0) continue;
@@ -668,25 +685,20 @@ export function makeModel(bones, musclesJson, table = null) {
     // turned, by the least turn, so that the line passes through it the way it does at rest. Without this a slice near
     // a bend leans over, the muscle is drawn sheared, and it loses volume.
     for (let i = 0; i < S; i++) { out[i].c = apply(O, cL[i]); out[i].R = mm(O.R, RL[i]); }
-    { const c0 = out.map((o) => o.c); if (b.cuff === false) overCuff(b, T, out); else onBone(b, T, out); settle(b, out); thinned(out, c0); }
-    const tq = tangents(out.map((o) => o.c), b.cuff === false);
-    // (for the deltoid this fades out above shoulder height with the ties, TIE_FADE: turned square there, its wide flat
-    // parts swing their edges away from each other)
-    const sq = b.cuff === false ? 1 - sstep(TIE_FADE[0], TIE_FADE[1], T.elev ?? 0) : 1;
-    for (let i = 0; i < S; i++) out[i].R = mm(sq < 1 ? rotMix(I3R, between(mv(out[i].R, P.tau[i]), tq[i]), sq) : between(mv(out[i].R, P.tau[i]), tq[i]), out[i].R);
+    { const c0 = out.map((o) => o.c); onBone(b, T, out); settle(b, out); thinned(out, c0); }
+    const tq = tangents(out.map((o) => o.c));
+    for (let i = 0; i < S; i++) out[i].R = mm(between(mv(out[i].R, P.tau[i]), tq[i]), out[i].R);
     return out;
   }
   // ---- parts that lie edge to edge ----
-  // The deltoid is one sheet of muscle with one attachment on the arm bone, built here as three parts side by side.
-  // The infraspinatus and the teres minor lie side by side in the same way. Each part is carried by its own line,
-  // and nothing in the lines keeps one part's edge on its neighbor's: the lines are drawn over one ball, not over the
-  // arm bone and the muscles a real part wraps round, so as the arm lifts they close on each other, and with each
-  // part at its full width the parts would run through each other. So where two parts lie edge to edge at rest
-  // (TIES), their facing edges are kept together. Of the distance one edge has gone from the other, the first part of
-  // a tie takes the share given: a part marked `shift` moves aside whole, as a muscle pushed by its neighbor does; the
-  // other is drawn narrower or wider between its edges and thicker or thinner by as much, so that its cross-section
-  // keeps its area. The lines, and so the lengths and the leverage, are as they were.
-  const TIES = [['deltA', 'deltM', 0.7, 'shift', 'squeeze'], ['deltP', 'deltM', 0.7, 'shift', 'squeeze'], ['tminor', 'infra', 0.7, 'shift', 'squeeze']], TIE_NEAR = 14, TIE_FAR = 24;
+  // The infraspinatus and the teres minor lie side by side. Each is carried by its own line, and nothing in the lines
+  // keeps one's edge on the other's: as the arm lifts they close on each other, and at their full width they would run
+  // through each other. So where the two lie edge to edge at rest (TIES), their facing edges are kept together. Of the
+  // distance one edge has gone from the other, the first takes the share given and moves aside whole, as a muscle pushed
+  // by its neighbor does; the other is drawn narrower or wider between its edges and thicker or thinner by as much, so
+  // that its cross-section keeps its area. The lines, and so the lengths and the leverage, are as they were. (The three
+  // parts of the deltoid are one sheet, below.)
+  const TIES = [['tminor', 'infra', 0.7, 'shift', 'squeeze']], TIE_NEAR = 14, TIE_FAR = 24;
   const edge0 = (b, side) => b.sl.map((q) => { const j = side ? K - 1 : 0, u = side ? q.hi : q.lo, v = (q.top[j] + q.bot[j]) / 2; return { u, v, p: V.add(q.c, V.add(V.mul(q.U, u), V.mul(q.W, v))) }; });
   const nearOn = (p, poly) => { let d = 1e9, at = 0; for (let i = 0; i + 1 < poly.length; i++) { const a = poly[i], e = V.sub(poly[i + 1], a), l2 = V.dot(e, e), f = l2 > 1e-9 ? clamp(V.dot(V.sub(p, a), e) / l2) : 0, dd = V.len(V.sub(p, V.add(a, V.mul(e, f)))); if (dd < d) { d = dd; at = i + f; } } return { d, at }; };
   const onPoly = (poly, at) => { const i = Math.min(poly.length - 2, Math.floor(at)), f = at - i; return V.add(poly[i], V.mul(V.sub(poly[i + 1], poly[i]), f)); };
@@ -712,7 +724,7 @@ export function makeModel(bones, musclesJson, table = null) {
     const ts = tiesOf.get(b.id); if (!ts || !ts.length) return null;
     let m = tiedOf.get(T); if (!m) tiedOf.set(T, m = new Map());
     if (m.has(b)) return m.get(b);
-    const f0 = frames(b, T), S = b.S, Z0 = [0, 0, 0], tq = tangents(f0.map((f) => f.c), b.cuff === false), sq = f0.map(() => ({ lo: Z0, hi: Z0, lam: 1 })), sh = f0.map(() => Z0);
+    const f0 = frames(b, T), S = b.S, Z0 = [0, 0, 0], tq = tangents(f0.map((f) => f.c)), sq = f0.map(() => ({ lo: Z0, hi: Z0, lam: 1 })), sh = f0.map(() => Z0);
     for (const t of ts) {
       const mine = edgeAt(b, f0, t.side), theirs = edgeAt(t.other, frames(t.other, T), t.oside);
       t.rows.forEach((r, i) => {
@@ -738,9 +750,8 @@ export function makeModel(bones, musclesJson, table = null) {
     let fr = f0;
     if (moved) {
       fr = f0.map((f, i) => ({ c: V.add(f.c, sh[i]), R: f.R, k: f.k }));
-      if (b.cuff === false) overCuff(b, T, fr);                      // moved aside, it still lies on the cuff
       settle(b, fr); thinned(fr, f0.map((f) => f.c));
-      const tn = tangents(fr.map((f) => f.c), b.cuff === false); fr.forEach((f, i) => { f.R = mm(between(tq[i], tn[i]), f.R); });
+      const tn = tangents(fr.map((f) => f.c)); fr.forEach((f, i) => { f.R = mm(between(tq[i], tn[i]), f.R); });
     }
     const lo = edgeAt(b, fr, 0), hi = edgeAt(b, fr, 1);
     sq.forEach((o, i) => { const w0 = V.len(V.sub(hi[i], lo[i])), w1 = V.len(V.sub(V.add(hi[i], o.hi), V.add(lo[i], o.lo))); o.lam = w0 > 0.5 ? clamp(w0 / Math.max(w1, 1e-3), 0.7, 1.6) : 1; });
@@ -749,131 +760,154 @@ export function makeModel(bones, musclesJson, table = null) {
     const out = { fr, sq }; m.set(b, out); return out;
   }
 
-  // The deltoid is one sheet, and a sheet has one edge where two of its parts meet. Moving a part aside and drawing its neighbor wider (tied) does
-  // not bring the two edges all the way together: a part that is moved is then kept on the cuff under it and free of
-  // sharp bends. So what is left between the two edges is closed from both sides: each edge goes half way to the other,
-  // and the part's surface follows, most at that edge and not at all from its middle on. For each slice, how far its
-  // lo and hi edges go.
-  const seamOf = new WeakMap(), SEAM = 8;
-  function seam(b, T) {
-    const ts = tiesOf.get(b.id); if (!ts || !ts.length || b.cuff !== false) return null;
-    let m = seamOf.get(T); if (!m) seamOf.set(T, m = new Map());
-    if (m.has(b)) return m.get(b);
-    const me = tied(b, T), Z0 = [0, 0, 0], out = me.fr.map(() => ({ lo: Z0, hi: Z0, lam: 1 })), tq = tangents(me.fr.map((f) => f.c), b.cuff === false);
-    const final = (x, tx, side) => edgeAt(x, tx.fr, side).map((p, i) => V.add(p, side ? tx.sq[i].hi : tx.sq[i].lo));
-    for (const t of ts) {
-      const mine = final(b, me, t.side), theirs = final(t.other, tied(t.other, T), t.oside), d = t.rows.map((r, i) => {
-        if (r.w1 <= 0) return Z0;
-        const e = V.mul(V.sub(V.sub(onPoly(theirs, r.at), mine[i]), mv(me.fr[i].R, r.d0)), 0.5 * r.w1); return V.sub(e, V.mul(tq[i], V.dot(e, tq[i])));
-      });
-      for (let pass = 0; pass < 2; pass++) { const h = d.slice(); for (let i = 1; i < b.S - 1; i++) d[i] = V.mul(V.add(V.add(h[i - 1], h[i + 1]), V.mul(h[i], 2)), 0.25); }
-      // (no edge goes more than SEAM mm: further than that the part would be drawn out of shape)
-      d.forEach((e, i) => { const l = V.len(e), k = l > 1e-6 ? SEAM * Math.tanh(l / SEAM) / l : 1; if (t.side) out[i].hi = V.mul(e, k); else out[i].lo = V.mul(e, k); });
-    }
-    // (drawn thicker where it is then narrower, and thinner where wider, so that its cross-section keeps its area)
-    const L = final(b, me, 0), H = final(b, me, 1), lam = out.map((o, i) => { const w0 = V.len(V.sub(H[i], L[i])), w1 = V.len(V.sub(V.add(H[i], o.hi), V.add(L[i], o.lo))); return w0 > 0.5 ? clamp(w0 / Math.max(w1, 1e-3), 0.75, 1.4) : 1; });
-    out.forEach((o, i) => { o.lam = (lam[Math.max(0, i - 1)] + 2 * lam[i] + lam[Math.min(b.S - 1, i + 1)]) / 4; });
-    m.set(b, out); return out;
-  }
-
   // A muscle's length at a pose, as a share of its length at rest: the parts of its line that lie on a bone, the taut
   // line between them, and what is wound on. (The mesh's own middle line is a little longer: it keeps the scan's bends.)
   const length = (b, T) => { const { P, W, extra, fixed } = lineAt(b, T); return (fixed + W.len + extra) / (P.fixed + P.W0.len); };
   // the same in mm of the line (for checking leverage against measurements)
   const lineMm = (b, T) => { const { W, extra, fixed } = lineAt(b, T); return fixed + W.len + extra; };
-  // A built mesh at a pose. opts.shape(t, s, top) may return { thick, lift }: the outline's half thickness is
-  // multiplied by thick, and lift (a share of the full thickness) raises the bottom face (a tear from below).
+  // A built mesh at a pose. opts.shape(t, s) may return { thick }: the outline's half thickness is multiplied by it.
+  // opts.tear(t, s) may return the share { from, to } of the thickness that is left, counted from the under side. The
+  // tendon is laid over the bones whole and the tear is then taken out of it, so that what is left stays where it was
+  // and a tear stays open however the arm is held. `whole` is the tendon before that.
   function draw(b, T, opts = {}) {
     const H = T.humerus, ball = apply(H, HC), into = Object.keys(SOL).map((k) => [k, SOL[k], T[k], invT(T[k])]);
-    // (the ties fade out as the arm goes up past TIE_FADE: see there)
-    const tw = b.id === 'bursa' ? 0 : b.cuff ? 1 : 1 - sstep(TIE_FADE[0], TIE_FADE[1], T.elev ?? 0), t1 = tw > 0 ? tied(b, T) : null, tie = t1 && tw > 0 ? t1 : null;
-    const f0 = frames(b, T), fr = !tie ? f0 : tw >= 1 ? tie.fr : tie.fr.map((f, i) => ({ c: V.add(f0[i].c, V.mul(V.sub(f.c, f0[i].c), tw)), R: rotMix(f0[i].R, f.R, tw), k: f0[i].k + (f.k - f0[i].k) * tw }));
-    const sm = tie ? seam(b, T) : null;
+    const tie = b.id === 'bursa' ? null : tied(b, T), fr = tie ? tie.fr : frames(b, T), N = b.rest.length, M = 2 * K, S = b.S;
     const L = (b.id === 'bursa' ? 1 : length(b, T)) * b.L0;
-    const out = new Float32Array(b.rest.length * 3), pressed = new Float32Array(b.rest.length);
-    b.rest.forEach((p0, i) => {
-      const c = b.at[i], t = b.t[i];
-      let p = p0;
+    const out = new Float32Array(N * 3), pressed = new Float32Array(N), sliceOf = (c) => (c.cap !== undefined ? c.cap : c.i);
+    // the middle of each slice in each bone's own frame, and how far it is from that bone (below 0: inside it)
+    const mids = into.map(([, f, , Ik]) => fr.map((s) => { const m = apply(Ik, s.c); return { m, d: -f.signed(...m) }; }));
+    // where the slices carry a corner, before any bone is in its way
+    const carried = b.rest.map((p0, i) => {
+      const c = b.at[i], t = b.t[i]; let p = p0;
       if (c.cap === undefined) {
-        const s = b.sl[c.i], sh = opts.shape ? opts.shape(t, c.s, c.top) : null;
-        let v = c.mid + (c.top ? c.h : -c.h) * (sh?.thick ?? 1);
-        if (sh?.lift && !c.top) v = Math.min(c.mid + c.h - 0.3, v + sh.lift * 2 * c.h);
-        p = V.add(s.c, V.add(V.mul(s.U, c.u), V.mul(s.W, v)));
+        const s = b.sl[c.i], sh = opts.shape ? opts.shape(t, c.s) : null;
+        p = V.add(s.c, V.add(V.mul(s.U, c.u), V.mul(s.W, c.mid + (c.top ? c.h : -c.h) * (sh?.thick ?? 1))));
       }
-      const si = c.cap !== undefined ? c.cap : c.i, s = b.sl[si], f = fr[si];
-      const mid = f.c;
+      const si = sliceOf(c), s = b.sl[si], f = fr[si];
       let q = V.add(f.c, mv(f.R, V.mul(V.sub(p, s.c), f.k)));
       if (tie) {                                                   // its edges go with its neighbors' (see TIES)
         const e = tie.sq[si], a = c.cap !== undefined ? 0.5 : clamp((c.s - 0.01) / 0.98);
-        q = V.add(q, V.mul(V.add(V.mul(e.lo, 1 - a), V.mul(e.hi, a)), tw));
+        q = V.add(q, V.add(V.mul(e.lo, 1 - a), V.mul(e.hi, a)));
         // thicker or thinner from its under side, which stays on what it lies on
-        if (c.cap === undefined && c.top) q = V.add(q, mv(f.R, V.mul(s.W, (Math.min(e.lam * (sm ? sm[si].lam : 1), THICK / f.k) - 1) * tw * f.k * 2 * c.h)));
-        // its edges meet its neighbors' (see seam)
-        if (sm && c.cap === undefined) q = V.add(q, V.mul(V.add(V.mul(sm[si].lo, 1 - sstep(0, 0.5, a)), V.mul(sm[si].hi, sstep(0.5, 1, a))), tw));
+        if (c.cap === undefined && c.top) q = V.add(q, mv(f.R, V.mul(s.W, (Math.min(e.lam, THICK / f.k) - 1) * f.k * 2 * c.h)));
       }
+      return q;
+    });
+    // a corner kept out of the ball and the bones
+    const clearOf = (q, i, press) => {
+      const si = sliceOf(b.at[i]);
       // wrapped over the ball: never closer to its middle than at rest
       const d = V.sub(q, ball), l = V.len(d); if (l < b.wrap) q = V.add(ball, V.mul(d, b.wrap / l));
       // (more than once: one push can lead into another bone, and from deep in a bone one push may not reach its surface)
-      for (let pass = 0, moved = true; pass < (b.cuff === false ? 2 : 4) && moved; pass++) { moved = false; for (const [kk, f, Tk, Ik] of into) {
-        // (the deltoid, which starts on the bone it is in at rest, is left where the scan has it there)
-        const base = b.restDeep[kk][i]; if (base > 0 && b.cuff === false) continue;
-        const loc = apply(Ik, q), dp = f.depth(loc) - (base > 0 ? base + 0.5 : 0); if (dp <= 0) continue;
-        // (out by the side it came in, which is the side its slice's middle is on, unless that is in the bone too: the nearest way out of a thin bone can be through it)
-        const o = f.out(loc); if (o) { const ow = mv(Tk.R, o), back = V.sub(mid, q); q = V.add(q, V.mul(b.cuff === false || V.dot(ow, back) >= 0 || f.depth(apply(Ik, mid)) > 0 ? ow : V.norm(back), dp + 0.4)); moved = true; }
-        if (kk === 'scapula' && loc[1] > ROOF && pass < 2) pressed[i] = Math.max(pressed[i], dp);   // how far the acromion had to push this corner
+      for (let pass = 0, moved = true; pass < 4 && moved; pass++) { moved = false; for (let n = 0; n < into.length; n++) {
+        const [kk, f, Tk, Ik] = into[n], base = b.restDeep[kk][i], loc = apply(Ik, q), dp = f.depth(loc) - (base > 0 ? base + 0.5 : 0), { m, d: far } = mids[n][si];
+        // (never on the far side of a bone: the bone must not come between a corner and the middle of its slice, unless
+        // it does at rest. Such a corner stops where the way from the middle first meets the bone)
+        const clear = !b.behind[kk][i] && far >= 0, past = (x) => 0.85 * far < V.len(V.sub(x, m)) && meets(f, m, x, 1);
+        const met = clear && past(loc) ? meets(f, m, loc, 0) : null;
+        if (met) { q = apply(Tk, met); moved = true; }
+        if (dp <= 0) continue;
+        if (!met) { const o = f.out(loc); if (o) { const by = V.add(loc, V.mul(o, dp + 0.4)); q = apply(Tk, clear && past(by) ? meets(f, m, by, 0) : by); moved = true; } }
+        if (press && kk === 'scapula' && loc[1] > ROOF && pass < 2) pressed[i] = Math.max(pressed[i], dp);   // how far the acromion had to push this corner
       } }
-      out[3 * i] = q[0]; out[3 * i + 1] = q[1]; out[3 * i + 2] = q[2];
-    });
-    return { pos: out, length: L, rest: b.L0, pressed };
-  }
-  // The deltoid is one sheet: nothing lies between its parts. What the steps above still leave between two of them,
-  // once each is drawn, is closed at the end: where an edge stands further from the part beside it than it does at
-  // rest, it goes half the extra way to that part (and that part's edge comes the other half), and the part's surface
-  // follows, most at that edge and not at all from its middle on. (No edge goes more than CLOSE mm.)
-  const drawnOf = new WeakMap(), gap0Of = new Map(), CLOSE = 12, Z3 = [0, 0, 0];
-  const drawn = (b, T) => { let m = drawnOf.get(T); if (!m) drawnOf.set(T, m = new Map()); if (!m.has(b)) m.set(b, draw(b, T)); return m.get(b); };
-  // the middle of a slice's edge: its top and bottom corners there
-  const edgeLine = (b, at, side) => Array.from({ length: b.S }, (_, i) => { const j = i * 2 * K, a = at(j + (side ? K - 1 : 0)), c = at(j + (side ? K : 2 * K - 1)); return V.mul(V.add(a, c), 0.5); });
-  const fromPos = (pos) => (k) => [pos[3 * k], pos[3 * k + 1], pos[3 * k + 2]];
-  // the nearest corner of a mesh to a point
-  const nearest = (p, pos) => { let d = 1e18, k = 0; for (let n = 0; n < pos.length; n += 3) { const x = pos[n] - p[0], y = pos[n + 1] - p[1], z = pos[n + 2] - p[2], dd = x * x + y * y + z * z; if (dd < d) { d = dd; k = n; } } return { d: Math.sqrt(d), q: [pos[k], pos[k + 1], pos[k + 2]] }; };
-  // (a corner moved into a bone it was not in at rest is put back out of it, as in draw)
-  function outOfBone(b, T, k, q) {
-    for (let pass = 0, moved = true; pass < 2 && moved; pass++) { moved = false; for (const kk of Object.keys(SOL)) {
-      if (b.restDeep[kk][k] > 0) continue;
-      const f = SOL[kk], Tk = T[kk], loc = apply(invT(Tk), q), dp = f.depth(loc); if (dp <= 0) continue;
-      const o = f.out(loc); if (o) { q = V.add(q, V.mul(mv(Tk.R, o), dp + 0.4)); moved = true; }
-    } }
-    return q;
-  }
-  // (twice: the second time from where the first left both parts)
-  const closedOf = new WeakMap(), ROUNDS = 2;
-  function closed(b, T, round = ROUNDS) {
-    if (round === 0) return drawn(b, T);
-    let m = closedOf.get(T); if (!m) closedOf.set(T, m = new Map());
-    const id = `${b.id} ${round}`; if (m.has(id)) return m.get(id);
-    const r = closed(b, T, round - 1), ts = tiesOf.get(b.id), pos = r.pos.slice(), S = b.S;
-    for (const t of ts) {
-      const key = `${b.id} ${t.side}`;
-      if (!gap0Of.has(key)) { const p0 = new Float32Array(t.other.rest.flat()); gap0Of.set(key, edgeLine(b, (k) => b.rest[k], t.side).map((p) => nearest(p, p0).d)); }
-      const g0 = gap0Of.get(key), mine = edgeLine(b, fromPos(r.pos), t.side), theirs = closed(t.other, T, round - 1).pos;
-      // (only out from the edge: where the nearest of the other part is over or under this one, the two overlap there, and
-      // that is not a gap)
-      const mids = Array.from({ length: S }, (_, i) => { let c = [0, 0, 0]; for (let j = 0; j < 2 * K; j++) c = V.add(c, fromPos(r.pos)(i * 2 * K + j)); return V.mul(c, 1 / (2 * K)); });
-      const d = mine.map((p, i) => { const w = t.rows[i].w1; if (w <= 0) return Z3; const n = nearest(p, theirs), e = n.d - g0[i], go = V.sub(n.q, p), out = V.norm(V.sub(p, mids[i]));
-        return e > 0 && n.d > 1e-6 && V.dot(go, out) > -0.5 * n.d ? V.mul(go, 0.5 * w * e / n.d) : Z3; });
-      // (spread to the slices beside, so that the edge has no step, but each slice goes at least its own way)
-      const d1 = d.slice(); for (let pass = 0; pass < 2; pass++) { const h = d.slice(); for (let i = 1; i < S - 1; i++) d[i] = V.mul(V.add(V.add(h[i - 1], h[i + 1]), V.mul(h[i], 2)), 0.25); }
-      d.forEach((e, i) => { if (V.len(d1[i]) > V.len(e)) d[i] = d1[i]; });
-      d.forEach((e, i) => { const l = V.len(e); if (l > 1e-6) d[i] = V.mul(e, CLOSE * Math.tanh(l / CLOSE) / l); });
-      b.at.forEach((c, k) => { if (c.cap !== undefined) return; const a = clamp((c.s - 0.01) / 0.98), w = t.side ? sstep(0.5, 1, a) : 1 - sstep(0, 0.5, a), e = d[c.i];
-        if (w > 0 && V.len(e) > 0.05) { const q = outOfBone(b, T, k, V.add(fromPos(pos)(k), V.mul(e, w))); for (let x = 0; x < 3; x++) pos[3 * k + x] = q[x]; } });
+      return q;
+    };
+    // How far each corner has to move. The under side comes first: where a bone holds it up, the top face over it goes
+    // up by as much, so that a tendon lying over the ball is not drawn thin.
+    const move = new Array(N); let most = 0;
+    for (const top of [false, true]) for (let i = 0; i < N; i++) {
+      const c = b.at[i]; if (!!c.top !== top) continue;
+      const up = top ? move[i - (i % M) + M - 1 - (i % M)] : null;
+      move[i] = V.sub(clearOf(up ? V.add(carried[i], up) : carried[i], i, true), carried[i]); most = Math.max(most, V.len(move[i]));
     }
-    const out = { ...r, pos }; m.set(id, out); return out;
+    // A tendon is one piece: the corners round one that has moved go some of the way with it, and then none of them may
+    // be in a bone.
+    let mv1 = move;
+    if (most > 0.05) for (let pass = 0; pass < EVEN; pass++) {
+      const h = mv1; mv1 = h.map((v, i) => {
+        if (i >= S * M) return v;
+        const r = Math.floor(i / M), j = i % M, at = (a, k) => h[clamp(r + a, 0, S - 1) * M + ((j + k + M) % M)];
+        return [0, 1, 2].map((x) => (4 * v[x] + 2 * at(-1, 0)[x] + 2 * at(1, 0)[x] + at(0, -1)[x] + at(0, 1)[x]) / 10);
+      });
+    }
+    for (let i = 0; i < N; i++) { let q = V.add(carried[i], mv1[i]); if (most > 0.05) q = clearOf(q, i, false); out[3 * i] = q[0]; out[3 * i + 1] = q[1]; out[3 * i + 2] = q[2]; }
+    const whole = out; let pos = out;
+    if (opts.tear) {
+      pos = out.slice();
+      for (let i = 0; i < N; i++) {
+        const c = b.at[i]; if (c.cap !== undefined) continue;
+        const r = opts.tear(b.t[i], c.s); if (!r) continue;
+        const o = i - (i % M) + M - 1 - (i % M), lo = c.top ? o : i, hi = c.top ? i : o, f = c.top ? r.to : r.from;   // (the corners under and over this place)
+        for (let x = 0; x < 3; x++) pos[3 * i + x] = whole[3 * lo + x] + f * (whole[3 * hi + x] - whole[3 * lo + x]);
+      }
+    }
+    return { pos, whole, length: L, rest: b.L0, pressed };
+  }
+  // ---- the deltoid: one sheet of muscle (sheet.js) ----
+  const DELT = ['deltP', 'deltM', 'deltA'].map((id) => built.find((b) => b.id === id)); let SHEET = null;
+  // the arm bone's turn from the shoulder blade (or the collarbone, by the share c), taken up by the share w: a swing of
+  // the bone's length, then a turn about it
+  function shares(T) {
+    const from = (O) => { const rel = mm(tr(O.R), T.humerus.R), k = mv(rel, DOWN), x = V.cross(DOWN, k), sax = V.len(x) > 1e-9 ? V.norm(x) : [1, 0, 0], th = Math.acos(clamp(V.dot(DOWN, k), -1, 1)), Tw = mm(tr(axisR(sax, th)), rel), ph = 2 * Math.atan2(V.dot(DOWN, [Tw[2][1] - Tw[1][2], Tw[0][2] - Tw[2][0], Tw[1][0] - Tw[0][1]]), 1 + Tw[0][0] + Tw[1][1] + Tw[2][2]); return (w) => mm(O.R, mm(axisR(sax, w * th), axisR(DOWN, w * ph))); };
+    const a = from(T.scapula), b = from(T.clavicle);
+    return (w, c) => (c <= 0 ? a(w) : c >= 1 ? b(w) : rotMix(a(w), b(w), c));
+  }
+  const boneOf = (T) => ({ ...Object.fromEntries(SHEET_ON.map((k) => [k, (p) => apply(T[k], p)])), share: shares(T) });
+  // How far the under side of the sheet, h below x against the way out n, has to move out to lie on a bone: the way
+  // down from x is followed until it meets the bone. Where the bone is met only at its side, the sheet rides up on it
+  // no steeper than STEEP, so that it goes over an edge smoothly.
+  const STEEP = 2;
+  function onto(s, Ik, x, n, h) {
+    const p = Ik ? apply(Ik, x) : x, d = Ik ? mv(Ik.R, n) : n; let q = 0, v = s.signed(p[0], p[1], p[2]), hit = v > 0 ? -v : null, deep = Math.max(0, v), last = v, q0 = 0;
+    while (q < h) { q0 = q; last = v; q = Math.min(h, q + (hit === null ? Math.max(0.8, -0.85 * v) : 1.5)); v = s.signed(p[0] - d[0] * q, p[1] - d[1] * q, p[2] - d[2] * q); if (hit === null && v > 0) hit = q0 + (q - q0) * last / (last - v); if (v > deep) deep = v; if (hit !== null && STEEP * deep > h - hit) break; }
+    return hit === null ? 0 : Math.min(h - hit, STEEP * deep);
+  }
+  // the same for a cuff muscle, for a point q of the under side
+  function over(q, y, fy) {
+    let j0 = 0, d0 = 1e18; for (let j = 0; j < y.S; j++) { const c = fy[j].c, a = q[0] - c[0], b = q[1] - c[1], d = q[2] - c[2], e = a * a + b * b + d * d; if (e < d0) { d0 = e; j0 = j; } }
+    const reach = (y.reach ||= y.sl.map((sl) => Math.hypot(Math.max(Math.abs(sl.lo), Math.abs(sl.hi)), Math.max(...sl.top.map(Math.abs), ...sl.bot.map(Math.abs)) + LOW, 6))); let deep = 0;
+    for (let j = Math.max(0, j0 - 1); j <= Math.min(y.S - 1, j0 + 1); j++) {
+      if (d0 > (reach[j] * Math.max(1, fy[j].k)) ** 2) continue;
+      const sl = y.sl[j], f = fy[j], loc = V.mul(mv(tr(f.R), V.sub(q, f.c)), 1 / f.k), a = V.dot(loc, sl.U), v = V.dot(loc, sl.W), n = Math.abs(V.dot(loc, V.cross(sl.U, sl.W))), side = Math.min(a - sl.lo, sl.hi - a);
+      if (n > 6 || side <= 0) continue;
+      const x = clamp((a - sl.lo) / (sl.hi - sl.lo)) * (K - 1), k = Math.min(K - 2, Math.floor(x)), g = x - k, top = sl.top[k] + (sl.top[k + 1] - sl.top[k]) * g, bot = sl.bot[k] + (sl.bot[k + 1] - sl.bot[k]) * g;
+      deep = Math.max(deep, f.k * Math.min(top - v, STEEP * side, STEEP * (v - bot + LOW), STEEP * (top - bot)) * clamp((6 - n) / 3));
+    }
+    return deep;
+  }
+  const LOW = 8;          // (a point this far under a cuff muscle is no longer lifted over it)
+  const ROOT = 8;         // the slices of a deltoid part that lie on the bone it starts from
+  const sheetOf = new WeakMap(), SHEET_ON = ['humerus', 'scapula', 'clavicle'];
+  function sheet(T) {
+    if (sheetOf.has(T)) return sheetOf.get(T);
+    SHEET ||= makeSheet({ P: DELT[0], M: DELT[1], A: DELT[2], HC });
+    const bone = boneOf(T), into = SHEET_ON.map((k) => [SOL[k], T[k], invT(T[k])]), cuff = CUFF.map((y) => [y, frames(y, T)]);
+    // What is under a point of the sheet: how far it has to move out for its under side to lie on the bones and the
+    // cuff muscles. (What the scan already has inside a bone, or in a cuff muscle, may stay so.)
+    const N = SHEET.NA * SHEET.NT, own = (SHEET.own ||= Array.from({ length: N }, () => null));
+    const lift = (x, n, h, bones, cu) => { let e = 0; for (const [s, , Ik] of bones) e = Math.max(e, onto(s, Ik, x, n, h)); const q = [x[0] - n[0] * h, x[1] - n[1] * h, x[2] - n[2] * h]; for (const [y, fy] of cu) e = Math.max(e, over(q, y, fy)); return e; };
+    const touch = (x, n, h, k) => {
+      const F = SHEET.F0, d0 = own[k] ??= lift(SHEET.at(SHEET.X0, k), [F[9 * k + 3], F[9 * k + 4], F[9 * k + 5]], SHEET.under[k] + SHEET.SOFT, SHEET_ON.map((m) => [SOL[m]]), CUFF.map((y) => [y, REST(y)]));
+      return lift(x, n, h, into, cuff) - d0;
+    };
+    const { g, pos } = SHEET.draw(bone, touch);
+    // no corner is left in a bone it is not in at rest: it stops where the way to it from the middle of the sheet meets the bone
+    // (twice: near an edge of the bone one step goes only part of the way)
+    for (const b of DELT) { const P3 = pos.get(b.id).pos, M3 = pos.get(b.id).mid; for (let k = 0; k < b.rest.length; k++) for (let m = 0; m < 2 * into.length; m++) {
+      const o = m % into.length; if (b.restDeep[SHEET_ON[o]][k] > 0) continue;
+      const [s, , Ik] = into[o], p = apply(Ik, [P3[3 * k], P3[3 * k + 1], P3[3 * k + 2]]), dp = s.depth(p); if (dp <= 0) continue;
+      const c = apply(Ik, [M3[3 * k], M3[3 * k + 1], M3[3 * k + 2]]);
+      // (at the sheet's root its middle lies on the bone or in it: there the corner goes out by the nearest way)
+      if ((b.at[k].i ?? 0) <= ROOT) { const o = s.out(p); if (o) { const q = apply(into[m % into.length][1], V.add(p, V.mul(o, dp))); P3[3 * k] = q[0]; P3[3 * k + 1] = q[1]; P3[3 * k + 2] = q[2]; } continue; }
+      let lo = 0, hi = 1; for (let n = 1; n < 12; n++) if (s.depth(V.add(c, V.mul(V.sub(p, c), n / 12))) > 0) { hi = n / 12; lo = hi - 1 / 12; break; }
+      for (let n = 0; n < 5; n++) { const f = (lo + hi) / 2; if (s.depth(V.add(c, V.mul(V.sub(p, c), f))) > 0) hi = f; else lo = f; }
+      const w = V.sub(c, p), l = V.len(w) || 1, q = apply(into[o][1], V.add(p, V.mul(w, Math.min(1 - lo, 3 * dp / l)))); P3[3 * k] = q[0]; P3[3 * k + 1] = q[1]; P3[3 * k + 2] = q[2];
+    } }
+    const out = { g, pos }; sheetOf.set(T, out); return out;
   }
   function muscle(b, T, opts = {}) {
-    if (b.cuff !== false || opts.shape || !tiesOf.get(b.id)?.length) return draw(b, T, opts);
-    return closed(b, T);
+    if (b.cuff === false && b.id !== 'bursa') return { pos: sheet(T).pos.get(b.id).pos, length: length(b, T) * b.L0, rest: b.L0, pressed: new Float32Array(b.rest.length) };
+    return draw(b, T, opts);
   }
 
   // ---- one muscle pulling alone ----
@@ -900,7 +934,7 @@ export function makeModel(bones, musclesJson, table = null) {
   // (it hangs against the side).
   const zMax = (m) => { let z = -1e9; for (let i = 2; i < m.pos.length; i += 3) z = Math.max(z, m.pos[i]); return z; };
   const zMin = (m) => { let z = 1e9; for (let i = 2; i < m.pos.length; i += 3) z = Math.min(z, m.pos[i]); return z; };
-  const SIDE = { x: apply(pose({ elev: 0, plane: 30, rot: 0, quick: true }).humerus, EL)[0], back: zMin(bones.scapula), front: zMax(bones.sternum), top: HC[1] - 30 };
+  const SIDE = { x: apply(pose({ elev: 0, plane: 30, rot: 0, quick: true, fit: { ir: 0, glide: ROTS.map(() => 0) } }).humerus, EL)[0], back: zMin(bones.scapula), front: zMax(bones.sternum), top: HC[1] - 30 };
   const besideBody = (e) => e[1] < SIDE.top && e[2] > SIDE.back && e[2] < SIDE.front;
   // The limits of a pull: lifted up to 150°, turned up to 60° in and 90° out (the reach of the page's sliders and
   // exercises), or further only where the pull starts.
@@ -949,7 +983,7 @@ export function makeModel(bones, musclesJson, table = null) {
     return out;
   }
 
-  return { marks: mk, headR, NS, DOWN, pose, length, contract, orient, poseOf, LIMIT, bodyOf, gap, bodyOf, gap, stored, glideAt, makeTable, PLANES, built, muscle, bursa, bursaOn, bones, SOL, invT, ribPen, lineOf, lineMm, frames, tied, seam, room };
+  return { marks: mk, headR, NS, DOWN, pose, length, contract, orient, poseOf, LIMIT, bodyOf, gap, stored, glideAt, makeTable, PLANES, built, muscle, bursa, bursaOn, bones, SOL, invT, lineOf, lineMm, blade, ribPen, frames, room, sheet, boneOf, GIRDLE, get SHEET() { return SHEET; } };
 }
 
 export function arc(cs) { let L = 0; for (let i = 1; i < cs.length; i++) L += V.len(V.sub(cs[i], cs[i - 1])); return L; }

@@ -17,11 +17,14 @@ const root = path.resolve(import.meta.dirname, '../..');
 const src = process.argv[2];
 if (!src) { console.error('usage: node tests/shoulder/build-data.mjs <folder with the BodyParts3D FJ*.obj files>'); process.exit(1); }
 
-// BodyParts3D element files (FMA concept in brackets). Right side.
+// BodyParts3D element files (FMA concept in brackets). Right side; the breastbone and the spine are whole.
 export const BONES = {
   scapula: 3384, clavicle: 3362, humerus: 3368, radius: 3349, ulna: 3391,          // FMA13395, 13322, 23130, 23464, 23467
   rib1: 3334, rib2: 3336, rib3: 3338, rib4: 3340, rib5: 3342, rib6: 3344, rib7: 3346, // FMA7857 ... 8229
   manubrium: 3290, sternum: 3178,                                                     // FMA7486, 7487
+  t1: 3158, t2: 3160, t3: 3163, t4: 3166, t5: 3169, t6: 3171, t7: 3173,             // the spine the ribs hang from: FMA9165, 9187, 9209, 9248 ...
+  disk1: 3222, disk2: 3223, disk3: 3224, disk4: 3203, disk5: 3204, disk6: 3205,     // the disks between them, each under its vertebra: FMA10458, 13495, 13500 to 13503
+  cart1: 3333, cart2: 3335, cart3: 3337, cart4: 3339, cart5: 3341, cart6: 3343, cart7: 3345, // the cartilage from each rib to the breastbone: FMA7603 ... 7849
 };
 export const MUSCLES = {
   supra: 1506, infra: 1500, tminor: 1508, subscap: 1504,                              // FMA32544, 32547, 32553, 13414

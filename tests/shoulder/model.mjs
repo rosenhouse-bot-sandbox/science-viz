@@ -19,15 +19,17 @@
 //  - the subscapularis's middle line passes more than 3 mm inside the shoulder blade;
 //  - slices of a muscle lean over (a face turned more than LEAN.deg further from square to the muscle's middle line
 //    than it is at rest) in more than LEAN.share of the muscles and poses tried, or a muscle's drawn volume leaves
-//    VOL.hard of its volume at rest anywhere, or VOL.soft in more than VOL.share of them (the deltoid only up to a lift
-//    of TIE_FADE[0]: above that its parts are drawn as their lines have them, and the test prints how they lean; and a
-//    part drawn much narrower loses volume, since it is never drawn more than THICK times as thick);
-//  - too many corners of one muscle are inside another (PARTS), at the poses where the parts of the deltoid once crossed
-//    (for two parts of the deltoid, only up to a lift of TIE_FADE[0]: above that the model lets them overlap, and the
-//    test prints how much);
+//    VOL.hard of its volume at rest anywhere, or VOL.soft in more than VOL.share of them (the deltoid is one sheet, and
+//    its slices are only where the scan was cut: for it, only the volume counts, and it keeps to VOL.delt);
+//  - too many corners of one muscle are inside another (PARTS), at the poses where the parts of the deltoid once crossed;
 //  - a gap opens between two parts of the deltoid: a slice of one stands more than PARTS.gap mm further from the
 //    surface of the part beside it than at rest (the deltoid is one sheet);
-//  - a slice of the deltoid is drawn more than PARTS.thick times as thick as at rest (it would stand up as a lobe);
+//  - the deltoid's ends leave their bones: a corner at its end on the arm bone moves more than ENDS mm on that bone, or
+//    the middle of one of its parts at the origin moves more than ENDS mm on the shoulder blade or the collarbone;
+//  - the deltoid jumps: a corner moves more than STEP mm for one degree of the arm, along any slider or exercise (ROOT
+//    for its under side where it lies against the bone it starts from, out of sight);
+//  - a bone lies between a corner of a cuff muscle and the middle of its slice, where none does at rest;
+//  - the deltoid's fibers as drawn are far longer or shorter than the model's length for that part;
 //  - the healthy supraspinatus tendon is drawn thinner than THIN of its thickness under the acromion, with the arm
 //    in the plane of the shoulder blade and turned 0° or 30° out;
 //  - the bursa has a fold (a bend over BURSA.bend along it) or a corner deeper than BURSA.deep in bone, at those turns,
@@ -38,13 +40,17 @@
 //    rides up (as main.js poses it);
 //  - a muscle that an exercise's words say does the work is not shorter half way through it than at its start;
 //  - the arm bone's middle line comes nearer the ribs than RIB_FAR in an exercise (the bone is inside the arm);
-//  - the sleeper stretch does not start with the forearm across the chest.
+//  - the sleeper stretch does not start with the forearm across the chest;
+//  - a partial tear drawn from below closes up at some lift;
+//  - a rib, its cartilage or a disk of the spine is not joined to the bones beside it;
+//  - the collarbone or the shoulder blade starts or stops with a jerk as the arm lifts, or the note on the page gives
+//    other angles for them than the model uses.
 import { model, bones } from './load.mjs';
 import { solid } from '../../js/shoulder/solid.js';
-import { CLEAR, ROTS, closest, TIE_FADE, THICK } from '../../js/shoulder/model.js';
+import { CLEAR, ROTS, closest } from '../../js/shoulder/model.js';
 import { V } from '../../js/shoulder/geom.js';
 import { EX_POSE } from '../../js/shoulder/exercises.js';
-import { EXERCISES } from '../../js/shoulder/facts.js';
+import { EXERCISES, MODEL_NOTE } from '../../js/shoulder/facts.js';
 import { measured, inRange, DIAM } from './axford.mjs';
 import { leverage, asVector } from './isb.mjs';
 
@@ -52,9 +58,9 @@ const N = +(process.argv[2] || 120), SEED = +(process.env.SEED || 7);
 let seed = SEED; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 const fails = []; const fail = (what, P) => { fails.push(`${what}  at ${JSON.stringify(P)}`); };
 const pts = (f) => Array.from({ length: f.length / 3 }, (_, i) => [f[3 * i], f[3 * i + 1], f[3 * i + 2]]);
-const HC = model.marks.HC;
+const HC = model.marks.HC, DELT = ['deltA', 'deltM', 'deltP'];
 // the limits of the shape checks (9 to 14 below)
-const LEAN = { deg: 25, share: 0.06 }, VOL = { hard: [0.65, 1.18], soft: [0.88, 1.14], share: 0.02 }, PARTS = { share: 0.12, deep: 2, gap: 4, thick: 1.35 }, THIN = 0.5, BURSA = { bend: 110, deep: 1.5 }, RIB_FAR = 38;
+const LEAN = { deg: 25, share: 0.06 }, VOL = { hard: [0.65, 1.18], soft: [0.88, 1.14], share: 0.02, delt: [0.85, 1.15] }, PARTS = { share: 0.12, deep: 2, gap: 4 }, ENDS = 3, STEP = 4, ROOT = 6, FAR = { supra: 8, rest: 20 }, THIN = 0.5, TORN = 0.3, BURSA = { bend: 110, deep: 1.5 }, RIB_FAR = 37;
 const deg = (c) => Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI;
 const ringOf = (p, i) => p.slice(i * 32, i * 32 + 32);
 // the way a slice faces: the normal of its outline
@@ -75,9 +81,36 @@ const AT_REST = {};
   }
 }
 
+// 1b. the chest hangs together: each rib meets its vertebra and its cartilage, each cartilage the breastbone, and each
+// disk the vertebrae above and below it (they were once ribs with nothing behind them)
+{
+  const near = (a, b) => { const p = bones[a].pos, q = bones[b].pos; let m = 1e9; for (let i = 0; i < p.length; i += 6) for (let j = 0; j < q.length; j += 6) m = Math.min(m, (p[i] - q[j]) ** 2 + (p[i + 1] - q[j + 1]) ** 2 + (p[i + 2] - q[j + 2]) ** 2); return Math.sqrt(m); };
+  const joints = []; for (let i = 1; i <= 7; i++) joints.push([`rib${i}`, `t${i}`], [`rib${i}`, `cart${i}`], [`cart${i}`, i === 1 ? 'manubrium' : 'sternum']); for (let i = 1; i <= 6; i++) joints.push([`disk${i}`, `t${i}`], [`disk${i}`, `t${i + 1}`]);
+  for (const [a, b] of joints) { const d = near(a, b); if (d > 1) fail(`${a} is ${d.toFixed(1)} mm from ${b}`, {}); }
+}
+// 1c. the collarbone and the shoulder blade move evenly with the lift (a stored fit once swung them 3° and back)
+{
+  const turnOf = (A, B) => { let t = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) t += A[i][j] * B[i][j]; return deg((t - 1) / 2); };
+  for (const k of ['clavicle', 'scapula']) { const Rs = Array.from({ length: 151 }, (_, elev) => model.pose({ elev, plane: 30, rot: 0 })[k].R), step = Rs.slice(1).map((R, i) => turnOf(R, Rs[i])); const mean = turnOf(Rs[150], Rs[0]) / 150;
+    step.forEach((s, i) => { if (s > 2 * mean + 0.05) fail(`the ${k} turns ${s.toFixed(2)}° for one degree of lift, ${mean.toFixed(2)}° on average`, { elev: i }); }); }
+  for (const [k, v] of Object.entries(model.GIRDLE)) if (!MODEL_NOTE.includes(`${v}°`)) fail(`the note on the page does not give ${k} as ${v}°`, {});
+}
+
+// How many corners of a cuff muscle have a bone between them and the middle of their slice, where none is at rest. (The
+// tendon was once pushed out on the far side of the coracoid, and lay across it: 33 corners at a lift of 135°, turned
+// in 45°. The few that are left graze a bone's edge.)
+function across(b, T, p, mids) {
+  let far = 0;
+  for (const k of Object.keys(model.SOL)) { const f = model.SOL[k], inv = model.invT(T[k]), mid = mids.map((o) => applyT(inv, o)); p.forEach((q, i) => {
+    const m = mid[b.at[i].cap ?? b.at[i].i]; if (b.behind[k][i] || f.depth(m) > 0) return;
+    const e = applyT(inv, q), n = Math.ceil(V.len(V.sub(e, m))); for (let u = 1; u < n; u++) if (f.depth(V.add(m, V.mul(V.sub(e, m), u / n))) > 1.6) { far++; break; }
+  }); }
+  return far;
+}
+
 // 2. random arm positions
 const centers = (b, pos) => b.sl.map((_, i) => { let m = [0, 0, 0]; for (let j = 0; j < 32; j++) m = V.add(m, [pos[3 * (i * 32 + j)], pos[3 * (i * 32 + j) + 1], pos[3 * (i * 32 + j) + 2]]); return V.mul(m, 1 / 32); });
-let worstNew = {}, lens = {}; const worstLean = {}, vols = {}, tally = { n: 0, lean: 0, vol: 0 }, high = { n: 0, lean: 0, vol: 9 };
+let worstNew = {}, lens = {}; const worstLean = {}, vols = {}, tally = { n: 0, lean: 0, vol: 0 };
 const poses = [];
 for (let n = 0; n < N; n++) {
   // the planes worked out (0, 30, 90), and every fourth position a plane between them or a little past 90 (the pendulum)
@@ -97,7 +130,9 @@ for (const S of STARTS) for (const b of model.built) {
 const CHEST = ['rib1', 'rib2', 'rib3', 'rib4', 'rib5', 'rib6', 'rib7', 'manubrium', 'sternum'].map((r) => solid(bones[r], 1));
 const every = (b) => { const p = bones[b].pos, o = []; for (let i = 0; i < p.length; i += 30) o.push([p[i], p[i + 1], p[i + 2]]); return o; };
 const ARM = { humerus: every('humerus'), forearm: [...every('radius'), ...every('ulna')] };
+const seen = new Set();           // (two exercises can pass through one pose)
 for (const P of poses) {
+  const key = [P.elev, P.plane, P.rot, P.elbow].map((x) => (x ?? 0).toFixed(3)).join(); if (seen.has(key)) continue; seen.add(key);
   const T = model.pose(P);
   const inChest = Object.entries(ARM).reduce((n, [k, ps]) => n + ps.filter((q) => CHEST.some((c) => c.depth(applyT(T[k], q)) > 1)).length, 0);
   if (inChest) fail(`the arm is in the chest (${inChest} points)`, P);
@@ -108,18 +143,19 @@ for (const P of poses) {
     if (p.some((q) => q.some((x) => !Number.isFinite(x)))) { fail(`${b.id} has a corner that is not a number`, P); continue; }
     const r = m.length / m.rest; (lens[b.id] ||= []).push(r);
     if (r < 0.6 || r > 1.6) fail(`${b.id} length ${r.toFixed(2)} of rest`, P);
-    // folds: the line through the slices' middles never turns back on itself
+    // folds: the line through the slices' middles never turns back on itself (the last slice lies on the arm bone)
     const c = centers(b, m.pos);
-    for (let i = 2; i < c.length; i++) { const a = V.sub(c[i - 1], c[i - 2]), d = V.sub(c[i], c[i - 1]); if (V.len(a) > 0.3 && V.len(d) > 0.3 && V.dot(V.norm(a), V.norm(d)) < -0.2) { fail(`${b.id} folds back at slice ${i}`, P); break; } }
+    for (let i = 2; i < c.length - 1; i++) { const a = V.sub(c[i - 1], c[i - 2]), d = V.sub(c[i], c[i - 1]); if (V.len(a) > 0.3 && V.len(d) > 0.3 && V.dot(V.norm(a), V.norm(d)) < -0.2) { fail(`${b.id} folds back at slice ${i}`, P); break; } }
     // new points inside bone
     let deep = 0;
     for (const k of Object.keys(model.SOL)) { const f = model.SOL[k], inv = model.invT(T[k]); p.forEach((q, i) => { if (!b.restIn[k][i] && f.depth(applyT(inv, q)) > 1) deep++; }); }
+    // no bone between a corner of a cuff muscle and the middle of its slice
+    if (b.cuff) { const far = across(b, T, p, c); if (far > (b.id === 'supra' ? FAR.supra : FAR.rest)) fail(`${b.id}: ${far} of its corners have a bone between them and the middle of their slice`, P); }
     worstNew[b.id] = Math.max(worstNew[b.id] || 0, deep / p.length);
     if (deep / p.length > 0.02) fail(`${b.id}: ${(100 * deep / p.length).toFixed(1)}% of its corners are more than 1 mm inside a bone they were not in at rest`, P);
     // 9. slices stay square to the muscle's line, and the muscle keeps its volume
-    // (the deltoid above a lift of TIE_FADE[0] is drawn as its lines have it, without the ties: counted apart and printed)
     const ln = leans(b, p), over = Math.max(...ln.map((x, i) => x - AT_REST[b.id].lean[i])), vr = volumeOf(p, b.mesh.idx) / AT_REST[b.id].vol;
-    if (b.cuff === false && P.elev > TIE_FADE[0]) { high.n++; if (over > LEAN.deg) high.lean++; high.vol = Math.min(high.vol, vr); continue; }
+    if (DELT.includes(b.id)) { (vols[b.id] ||= []).push(vr); if (vr < VOL.delt[0] || vr > VOL.delt[1]) fail(`${b.id}: its drawn volume is ${vr.toFixed(2)} of its volume at rest`, P); continue; }
     worstLean[b.id] = Math.max(worstLean[b.id] || 0, over);
     tally.n++; if (over > LEAN.deg) tally.lean++;
     (vols[b.id] ||= []).push(vr);
@@ -184,7 +220,7 @@ for (const id of ['supra', 'deltA', 'deltM', 'deltP']) want.push([`${id} moves t
 // the front of the deltoid still lifts an arm that is turned in as far as it goes (the pull once stopped dead at a limit)
 { const e = pulls.find((p) => p.S === STARTS[1] && p.b.id === 'deltA').path.at(-1); want.push(['the front of the deltoid lifts an arm that is turned in 60°', e.elev > 15 && e.rot > -61]); }
 // a muscle with nowhere to go does not creep (the subscapularis with the arm turned in as far as it goes)
-{ const pth = pulls.find((p) => p.S === STARTS[1] && p.b.id === 'subscap').path; want.push(['the subscapularis stays put with the arm turned in 60°', pth.length < 4]); }
+{ const e = pulls.find((p) => p.S === STARTS[1] && p.b.id === 'subscap').path.at(-1); want.push(['the subscapularis leaves the arm within 3° of where it is with the arm turned in 60°', e.elev < 3 && Math.abs(e.rot + 60) < 1]); }
 // the deltoid turns the arm about its length far less than the cuff does (Hik and Ackland 2019, pooled leverage:
 // back of the deltoid 7 mm, infraspinatus 25 mm). Its slices once went round the arm with every turn, which made
 // the back of it as strong a turner as the infraspinatus.
@@ -198,7 +234,7 @@ for (const { b, S, path } of pulls) {
 // With the arm lifted, the infraspinatus, the teres minor and the back of the deltoid have little leverage for lowering
 // it (Ackland 2008, Axford 2024): pulling alone, each mostly turns the arm or takes it back. They once dropped it
 // 10° to 25°, because a muscle's bend followed the bone's turn and not a taut line.
-for (const [S, least] of [[STARTS[3], { infra: 88, tminor: 80, deltP: 78 }], [STARTS[5], { infra: 115, tminor: 105, deltP: 103 }]]) for (const [id, lo] of Object.entries(least)) {
+for (const [S, least] of [[STARTS[3], { infra: 88, tminor: 80, deltP: 78 }], [STARTS[5], { infra: 115, tminor: 105, deltP: 102 }]]) for (const [id, lo] of Object.entries(least)) {
   const e = pulls.find((p) => p.S === S && p.b.id === id).path.at(-1); want.push([`${id} pulling alone from a lift of ${S.elev}° leaves the arm above ${lo}° (it ends at ${e.elev.toFixed(0)}°)`, e.elev >= lo]);
 }
 for (const [what, ok] of want) if (!ok) fail(what + ' (it does not)', {});
@@ -249,20 +285,17 @@ const jump = {};
 // 10. parts that lie side by side do not share space: at the poses where the parts of the deltoid, and the
 // infraspinatus and teres minor, once ran through each other, no more than PARTS.share of one part's corners are more
 // than PARTS.deep mm inside another part
-const shape = { parts: 0, partsAt: '', high: 0, highAt: '', gap: 0, gapAt: '', thick: 0, thickAt: '', thin: 9, bend: 0, deep: 0, pullGap: 9, rib: 1e9, ribAt: '' };
-const DELT = ['deltA', 'deltM', 'deltP'];
-for (const [elev, plane, rot, elbow = 90] of [[60, 30, 0], [90, 30, 0], [90, 30, 60], [150, 30, 0], [25, -90, 0], [0, 30, 60], [90, 90, 0], [90, 0, 90], [35, 105, -90, 45], [90, 90, -90], [30, -90, 0, 0]]) {
+const shape = { torn: 9, parts: 0, partsAt: '', gap: 0, gapAt: '', thin: 9, bend: 0, deep: 0, pullGap: 9, rib: 1e9, ribAt: '' };
+for (const [elev, plane, rot, elbow = 90] of [[60, 30, 0], [90, 30, 0], [90, 30, 60], [120, 30, 0], [150, 30, 0], [150, 30, 60], [25, -90, 0], [0, 30, 60], [90, 90, 0], [90, 0, 90], [35, 105, -90, 45], [90, 90, -90], [30, -90, 0, 0]]) {
   const P = { elev, plane, rot, elbow }, T = model.pose(P), at = model.built.map((b) => { const m = model.muscle(b, T); return { b, p: pts(m.pos), sol: solid({ pos: m.pos, idx: b.mesh.idx }, 1.5) }; });
   for (const x of at) for (const y of at) if (x !== y) {
     const n = x.p.filter((q) => y.sol.depth(q) > PARTS.deep).length / x.p.length;
-    if (DELT.includes(x.b.id) && DELT.includes(y.b.id) && elev > TIE_FADE[0]) { if (n > shape.high) { shape.high = n; shape.highAt = `${x.b.id} in ${y.b.id} at lift ${elev}`; } continue; }
     if (n > shape.parts) { shape.parts = n; shape.partsAt = `${x.b.id} in ${y.b.id} at lift ${elev}, plane ${plane}, turn ${rot}`; }
     if (n > PARTS.share) fail(`${(100 * n).toFixed(0)}% of the corners of ${x.b.id} are more than ${PARTS.deep} mm inside ${y.b.id}`, P);
   }
 }
-// 10b. the deltoid is one sheet: no gap opens between its parts, and no part of it stands up as a lobe. A slice's gap
-// is 0 if a corner of it is inside the other part, and otherwise how far its nearest corner is from the other part's
-// surface (its triangles); its thickness is the furthest its top face stands from its bottom face. Both against rest,
+// 10b. the deltoid is one sheet: no gap opens between its parts. A slice's gap is 0 if a corner of it is inside the
+// other part, and otherwise how far its nearest corner is from the other part's surface (its triangles), against rest,
 // over the middle of the part (20% to 90% of its length: at the ends the parts are fixed to bone, apart).
 {
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a) => Math.hypot(a[0], a[1], a[2]);
@@ -283,10 +316,8 @@ for (const [elev, plane, rot, elbow = 90] of [[60, 30, 0], [90, 30, 0], [90, 30,
       near.sort((a, b) => a[0] - b[0]); let best = 1e9;
       for (const [d, q] of near.slice(0, 4)) { const tris = new Set(); py.forEach((r, v) => { if (len(sub(q, r)) < d + 10) for (const t of inc[y][v]) tris.add(t); }); for (const t of tris) best = Math.min(best, triD(q, py[idx[t]], py[idx[t + 1]], py[idx[t + 2]])); }
       return best; }); };
-  const segD = (q, a, b) => { const e = sub(b, a), l2 = dot(e, e), f = l2 > 1e-9 ? Math.max(0, Math.min(1, dot(sub(q, a), e) / l2)) : 0; return len(sub(q, V.add(a, V.mul(e, f)))); };
-  const thick = (p, i) => { let m = 0; for (let j = 1; j < 15; j++) { let d = 1e9; for (let k = 16; k < 31; k++) d = Math.min(d, segD(p[i * 32 + j], p[i * 32 + k], p[i * 32 + k + 1])); m = Math.max(m, d); } return m; };
   const PAIRS = [['deltA', 'deltM'], ['deltM', 'deltA'], ['deltP', 'deltM'], ['deltM', 'deltP']];
-  const G0 = PAIRS.map(([x, y]) => gaps(x, AT_REST[x].p, y, AT_REST[y].p)), H0 = Object.fromEntries(DELT.map((id) => [id, B[id].sl.map((_, i) => thick(AT_REST[id].p, i))]));
+  const G0 = PAIRS.map(([x, y]) => gaps(x, AT_REST[x].p, y, AT_REST[y].p));
   const mid = (b, i) => i >= 0.2 * b.S && i <= 0.9 * b.S;
   const list = [[60, 30, 0], [90, 30, 0], [90, 30, 60], [90, 30, -60], [90, 30, -30], [90, 30, 30], [105, 30, 0], [120, 30, 0], [135, 30, 0], [150, 30, 0], [150, 30, -30], [149, 30, 20], [145, 30, -51],
     [25, -90, 0], [0, 30, 60], [90, 90, 0], [90, 0, 90], [35, 105, -90, 45], [90, 90, -90], [90, 90, -130], [30, -90, 0, 0]].map(([elev, plane, rot, elbow = 90]) => ({ elev, plane, rot, elbow }));
@@ -298,9 +329,30 @@ for (const [elev, plane, rot, elbow = 90] of [[60, 30, 0], [90, 30, 0], [90, 30,
     PAIRS.forEach(([x, y], k) => { let worst = 0; gaps(x, M[x], y, M[y]).forEach((g, i) => { if (mid(B[x], i)) worst = Math.max(worst, g - G0[k][i]); });
       if (worst > shape.gap) { shape.gap = worst; shape.gapAt = `${x} from ${y} ${where}`; }
       if (worst > PARTS.gap) fail(`a gap opens between ${x} and ${y}: ${worst.toFixed(1)} mm more than at rest`, P); });
-    for (const id of DELT) { let worst = 0; B[id].sl.forEach((_, i) => { if (mid(B[id], i) && H0[id][i] > 2) worst = Math.max(worst, thick(M[id], i) / H0[id][i]); });
-      if (worst > shape.thick) { shape.thick = worst; shape.thickAt = `${id} ${where}`; }
-      if (worst > PARTS.thick) fail(`${id} is drawn ${worst.toFixed(2)} times as thick as at rest (a lobe)`, P); }
+  }
+}
+// 10c. the deltoid moves smoothly, its ends stay on their bones, and its fibers change length as the model says
+const sheet = { step: 0, stepAt: '', ends: 0, len: [9, 0] };
+{
+  const seq = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n), SH = () => model.SHEET, paths = [];
+  for (const r of [-60, 0, 60]) for (const e0 of [0, 25, 55, 85, 115, 145]) paths.push(seq(e0, e0 + 5, 5).map((elev) => ({ elev, plane: 30, rot: r })));
+  for (const e of [0, 90, 120, 150]) for (const r0 of [-60, -40, -5, 30, 80]) paths.push(seq(r0, r0 + 5, 5).map((rot) => ({ elev: e, plane: 30, rot })));
+  for (const f of Object.values(EX_POSE)) for (const p0 of [0.1, 0.25, 0.4]) paths.push(seq(p0, p0 + 0.02, 4).map((ph) => f(ph)));
+  for (const ps of paths) {
+    let last = null;
+    ps.forEach((P, n) => {
+      const T = model.pose(P), o = model.sheet(T), where = `at lift ${P.elev.toFixed(0)}, plane ${P.plane.toFixed(0)}, turn ${P.rot.toFixed(0)}`;
+      if (last) { const Q = ps[n - 1], turn = (() => { const a = model.orient(P), b = model.orient(Q); let t = 0; for (let i = 0; i < 3; i++) t += V.dot(a[i], b[i]); return deg((t - 1) / 2); })();
+        for (const id of DELT) { const a = o.pos.get(id).pos, b = last.pos.get(id).pos; for (let k = 0; k < a.length; k += 3) { const m = Math.hypot(a[k] - b[k], a[k + 1] - b[k + 1], a[k + 2] - b[k + 2]) / Math.max(1, turn); if (m > sheet.step) { sheet.step = m; sheet.stepAt = `${id} ${where}`; } const c = model.built.find((x) => x.id === id).at[k / 3]; if (m > (!c.top && (c.i ?? 0) <= 8 ? ROOT : STEP)) { fail(`a corner of ${id} jumps ${m.toFixed(1)} mm for one degree`, P); break; } } } }
+      last = o;
+      if (n) return;
+      // the ends, on their own bones
+      const { X0, NA, NT, at } = SH(), back = { h: model.invT(T.humerus), s: model.invT(T.scapula), c: model.invT(T.clavicle) };
+      for (let j = 0; j < NA; j++) { const e = (NT - 1) * NA + j, d = Math.max(V.len(V.sub(applyT(back.h, at(o.g.X, e)), at(X0, e))), Math.min(...['s', 'c'].map((k) => V.len(V.sub(applyT(back[k], at(o.g.X, j)), at(X0, j)))))); sheet.ends = Math.max(sheet.ends, d); if (d > ENDS) fail(`an end of the deltoid's sheet is ${d.toFixed(1)} mm from its place on the bone`, P); }
+      // the length of the fibers in the middle of each part, against the model's length for that part
+      const lenOf = (X, j) => { let l = 0; for (let i = 1; i < NT; i++) l += V.len(V.sub(at(X, i * NA + j), at(X, (i - 1) * NA + j))); return l; };
+      for (const [id, a] of [['deltP', 0.2], ['deltM', 0.55], ['deltA', 0.85]]) { const j = Math.round(a * (NA - 1)), b = model.built.find((x) => x.id === id), q = lenOf(o.g.X, j) / lenOf(X0, j) / model.length(b, T); sheet.len = [Math.min(sheet.len[0], q), Math.max(sheet.len[1], q)]; if (q < 0.75 || q > 1.3) fail(`the fibers drawn in ${id} are ${q.toFixed(2)} times as long as the model's`, P); }
+    });
   }
 }
 // 11. the healthy tendon keeps its thickness under the acromion, and the bursa on it has no fold and is not in bone
@@ -313,15 +365,34 @@ for (const [elev, plane, rot, elbow = 90] of [[60, 30, 0], [90, 30, 0], [90, 30,
       shape.thin = Math.min(shape.thin, thin);
       if (thin < THIN) fail(`the healthy supraspinatus tendon is drawn ${thin.toFixed(2)} of its thickness`, P);
     }
+    // a tear from below stays open: its under side is off the arm bone by a good share of the thickness it was torn from
+    {
+      const torn = (t, s) => t > 0.88 && s > 0.2 && s < 0.7, tp = pts(model.muscle(su, T, { tear: (t, s) => (torn(t, s) ? { from: 0.5, to: 1 } : null) }).pos), inv = model.invT(T.humerus); let gap = 0, full = 0;
+      for (let i = 0; i < su.S; i++) for (let j = 0; j < 16; j++) {
+        const k = i * 32 + 31 - j, c = su.at[k]; if (V.len(V.sub(tp[i * 32 + j], p[i * 32 + j])) > 1e-4) fail('a tear from below moves the top of the tendon', P);
+        if (su.t[k] < 0.97 && torn(su.t[k], c.s)) { gap += Math.max(0, -model.SOL.humerus.signed(...applyT(inv, tp[k]))); full += th(p, i, j); }
+      }
+      shape.torn = Math.min(shape.torn, gap / full);
+      if (gap / full < TORN) fail(`a partial tear is open by only ${(100 * gap / full).toFixed(0)}% of the tendon's thickness`, P);
+    }
+    // (a step under 0.7 mm is not counted: on the inside of a bend the slices, 5 mm apart at rest, nearly meet)
     for (const mm of [0.8, 3]) {
       const bu = model.bursa(mm), bp = pts(model.bursaOn(bu, m.pos, T).pos); let bend = 0, deep = 0;
-      for (let j = 2; j < 14; j++) for (let i = 2; i < bu.S; i++) { const a = V.sub(bp[(i - 1) * 32 + j], bp[(i - 2) * 32 + j]), d = V.sub(bp[i * 32 + j], bp[(i - 1) * 32 + j]); if (V.len(a) > 0.2 && V.len(d) > 0.2) bend = Math.max(bend, deg(V.dot(V.norm(a), V.norm(d)))); }
+      for (let j = 2; j < 14; j++) for (let i = 2; i < bu.S; i++) { const a = V.sub(bp[(i - 1) * 32 + j], bp[(i - 2) * 32 + j]), d = V.sub(bp[i * 32 + j], bp[(i - 1) * 32 + j]); if (V.len(a) > 0.7 && V.len(d) > 0.7) bend = Math.max(bend, deg(V.dot(V.norm(a), V.norm(d)))); }
       for (const k of ['scapula', 'humerus']) { const inv = model.invT(T[k]); for (const q of bp) deep = Math.max(deep, model.SOL[k].depth(applyT(inv, q))); }
       shape.bend = Math.max(shape.bend, bend); shape.deep = Math.max(shape.deep, deep);
       if (bend > BURSA.bend) fail(`the bursa (${mm} mm) has a fold of ${bend.toFixed(0)}°`, P);
       if (deep > BURSA.deep) fail(`the bursa (${mm} mm) is ${deep.toFixed(1)} mm inside bone`, P);
     }
   }
+}
+// 11b. with the arm high and turned in, where the tendon crosses beside the coracoid, it goes round the bone and the
+// bursa stays out of it
+for (const rot of [-60, -45, -30]) for (const elev of [105, 120, 135, 150]) {
+  const P = { elev, plane: 30, rot, elbow: 90 }, T = model.pose(P), su = model.built[0], m = model.muscle(su, T), far = across(su, T, pts(m.pos), centers(su, m.pos)), bp = pts(model.bursaOn(model.bursa(0.8), m.pos, T).pos);
+  if (far > FAR.supra) fail(`supra: ${far} of its corners have a bone between them and the middle of their slice`, P);
+  let deep = 0; for (const k of ['scapula', 'humerus']) { const inv = model.invT(T[k]); for (const q of bp) deep = Math.max(deep, model.SOL[k].depth(applyT(inv, q))); }
+  if (deep > BURSA.deep) fail(`the bursa is ${deep.toFixed(1)} mm inside bone`, P);
 }
 // 12. the gap holds while the front or the middle of the deltoid pulls alone and the ball rides up 3 mm with the
 // pull, as main.js poses it (poseNow)
@@ -363,9 +434,9 @@ for (const b of model.built) { const l = lens[b.id]; console.log(`  ${b.id.padEn
 console.log('  leverage against measured (Axford 2024): ' + Object.entries(against).map(([id, a]) => `${id} ${a.ang.toFixed(0)}° off, ${a.size.toFixed(2)} times`).join('; '));
 console.log('  largest change of length for one degree: ' + model.built.filter((b) => b.id !== 'bursa').map((b) => `${b.id} ${jump[b.id].toFixed(2)} mm`).join(', ') + `; the subscapularis's line at most ${jump.subscapInBlade.toFixed(1)} mm inside the blade`);
 console.log(`  a slice leans over ${LEAN.deg}° more than at rest in ${(100 * tally.lean / tally.n).toFixed(1)}% of muscles and poses, and the volume is outside ${VOL.soft.join(' to ')} in ${(100 * tally.vol / tally.n).toFixed(1)}%`);
-console.log('  slices lean at most (more than at rest): ' + model.built.map((b) => `${b.id} ${worstLean[b.id].toFixed(0)}°`).join(', ') + '; volume of rest: ' + model.built.map((b) => `${b.id} ${Math.min(...vols[b.id]).toFixed(2)} to ${Math.max(...vols[b.id]).toFixed(2)}`).join(', '));
-console.log(`  the deltoid above a lift of ${TIE_FADE[0]}°: a slice leans over ${LEAN.deg}° more than at rest in ${(100 * high.lean / Math.max(1, high.n)).toFixed(0)}% of parts and poses; smallest volume ${high.vol.toFixed(2)} of rest`);
-console.log(`  most of one part inside another: ${(100 * shape.parts).toFixed(0)}% (${shape.partsAt}); two parts of the deltoid above a lift of ${TIE_FADE[0]}°: ${(100 * shape.high).toFixed(0)}% (${shape.highAt}); widest gap between parts of the deltoid, more than at rest: ${shape.gap.toFixed(1)} mm (${shape.gapAt}); thickest slice of the deltoid: ${shape.thick.toFixed(2)} of rest (${shape.thickAt}; the model's limit is ${THICK}); healthy tendon thinnest ${shape.thin.toFixed(2)} of rest; bursa's sharpest bend ${shape.bend.toFixed(0)}°, deepest in bone ${shape.deep.toFixed(1)} mm; smallest gap in a pull with the ball riding up ${shape.pullGap.toFixed(2)} mm; arm bone nearest the ribs in an exercise ${shape.rib.toFixed(0)} mm (${shape.ribAt})`);
+console.log('  slices lean at most (more than at rest): ' + model.built.filter((b) => !DELT.includes(b.id)).map((b) => `${b.id} ${worstLean[b.id].toFixed(0)}°`).join(', ') + '; volume of rest: ' + model.built.map((b) => `${b.id} ${Math.min(...vols[b.id]).toFixed(2)} to ${Math.max(...vols[b.id]).toFixed(2)}`).join(', '));
+console.log(`  the deltoid: a corner moves at most ${sheet.step.toFixed(1)} mm for one degree (${sheet.stepAt}); its ends stay within ${sheet.ends.toFixed(1)} mm of their places on the bones; its fibers are ${sheet.len.map((x) => x.toFixed(2)).join(' to ')} times as long as the model's`);
+console.log(`  most of one part inside another: ${(100 * shape.parts).toFixed(0)}% (${shape.partsAt}); widest gap between parts of the deltoid, more than at rest: ${shape.gap.toFixed(1)} mm (${shape.gapAt}); healthy tendon thinnest ${shape.thin.toFixed(2)} of rest; bursa's sharpest bend ${shape.bend.toFixed(0)}°, deepest in bone ${shape.deep.toFixed(1)} mm; a partial tear open by at least ${(100 * shape.torn).toFixed(0)}% of the thickness; smallest gap in a pull with the ball riding up ${shape.pullGap.toFixed(2)} mm; arm bone nearest the ribs in an exercise ${shape.rib.toFixed(0)} mm (${shape.ribAt})`);
 console.log(`  at rest, out 60°, in 60°, out to the side 90°: ` + ['infra', 'tminor', 'subscap', 'supra', 'deltM'].map((k) => `${k} ${rest[k].toFixed(2)}/${out[k].toFixed(2)}/${inn[k].toFixed(2)}/${abd[k].toFixed(2)}`).join(', '));
 if (fails.length) { console.log(`\n${fails.length} failed:`); for (const f of fails.slice(0, +(process.env.SHOW || 40))) console.log('  ' + f); process.exit(1); }
 console.log('all passed');

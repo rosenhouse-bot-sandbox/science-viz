@@ -1,16 +1,16 @@
 // Shoulder: the controller. The state is the zoom (0 Shoulder, 1 Joint, 2 Tendon), a condition or an exercise,
 // and the arm's lift and turn. Everything drawn and every number shown comes from model.js.
-import { unpack, makeModel, MUSCLES, clamp, smooth, apply, turn as turnDir } from './model.js?v=b2a1f60e';
-import { V } from './geom.js?v=b2a1f60e';
-import { makeView, COL } from './view.js?v=b2a1f60e';
-import { SRC, DOES, ALONE, CONDITIONS, EXERCISES, MODEL_NOTE, MODEL_SRC } from './facts.js?v=b2a1f60e';
-import { EX_POSE, EX_STILL, EX_SECONDS } from './exercises.js?v=b2a1f60e';
-import { gamepad } from '../gamepad/gamepad.js?v=b2a1f60e';
-import { touchSliders } from '../touch/slider.js?v=b2a1f60e';
+import { unpack, makeModel, MUSCLES, clamp, smooth, apply, turn as turnDir } from './model.js?v=1d8ad641';
+import { V } from './geom.js?v=1d8ad641';
+import { makeView, COL } from './view.js?v=1d8ad641';
+import { SRC, DOES, ALONE, CONDITIONS, EXERCISES, MODEL_NOTE, MODEL_SRC } from './facts.js?v=1d8ad641';
+import { EX_POSE, EX_STILL, EX_SECONDS } from './exercises.js?v=1d8ad641';
+import { gamepad } from '../gamepad/gamepad.js?v=1d8ad641';
+import { touchSliders } from '../touch/slider.js?v=1d8ad641';
 
 const PINCH = 0.9;   // scales of zoom for each e-fold of finger spread: one full spread is about one scale, as on Maple and Engine
 
-const STAMP = 'b2a1f60e';                                        // written by tests/stamp.mjs: the data files' version
+const STAMP = '1d8ad641';                                        // written by tests/stamp.mjs: the data files' version
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv = $('view'), gl = cv.getContext('webgl2', { antialias: true, alpha: false, stencil: true, powerPreference: 'high-performance' });
@@ -40,13 +40,15 @@ let dirty = true, raf = 0, last = 0, fly = null, pull = null;   // pull: the fle
 const drawn = { n: 0 };
 
 // ---- what each condition does to the model (drawn sizes are said on screen in facts.js) ----
-const TEAR = { from: 0.84, half: 0.2, s0: 0.3, s1: 0.7 }; // where the supraspinatus is torn: the last part of its length, 0.4 of its width (s0, s1 set at start)
+const TEAR = { from: 0.84, s0: 0.3, s1: 0.7 };           // where the supraspinatus is torn: the last part of its length, the middle 0.4 of its width (the cut runs along the middle of it)
 const SHAPE = {
   tendinopathy: (t) => (t > 0.72 ? { thick: 1 + 0.5 * smooth((t - 0.72) / 0.1) } : null),
+};
+const TORN = {
   // a full tear: the hole is cut out of the surface (hole, in compute), and the tendon there is also flattened to
   // nothing over a little more than the hole, so that its edges are closed walls and the cut through it shows a gap
-  full: (t, s) => (t > TEAR.from - 0.03 && s > TEAR.s0 - 0.07 && s < TEAR.s1 + 0.07 ? { thick: 0.02 } : null),
-  partial: (t, s) => (t > TEAR.from && s > TEAR.s0 && s < TEAR.s1 ? { lift: 0.5 * smooth((t - TEAR.from) / 0.04) } : null),
+  full: (t, s) => (t > TEAR.from - 0.03 && s > TEAR.s0 - 0.07 && s < TEAR.s1 + 0.07 ? { from: 0.49, to: 0.51 } : null),
+  partial: (t, s) => (t > TEAR.from && s > TEAR.s0 && s < TEAR.s1 ? { from: 0.5 * smooth((t - TEAR.from) / 0.04), to: 1 } : null),
 };
 const BURSA_MM = { healthy: 0.8, bursitis: 3 };
 const RIDE_UP = 3;                                       // mm the ball rides up with a large full-thickness tear (drawn)
@@ -107,7 +109,7 @@ function compute() {
   const stays = (id) => smooth(look[id]) * (1 - smooth((st.z - 1.15) / 0.6));           // but the part that pulls stays, as far in as the Joint
   for (const b of model.built) {
     if (hidden.has(b.id)) continue;
-    const shape = b.id === 'supra' ? SHAPE[cond] : null, m = model.muscle(b, T, shape ? { shape } : {});
+    const m = model.muscle(b, T, b.id === 'supra' ? { shape: SHAPE[cond], tear: TORN[cond] } : {});
     len[b.id] = m.length / m.rest;
     // lit: the muscles the exercise's words say to watch (working, holding or being stretched), not ones it says are relaxed
     const delt = !b.cuff, exNow = st.mode === 'exercise' ? EXERCISES.find((x) => x.id === st.ex) : null, works = !!exNow && exNow.role !== 'relaxed' && exNow.works.includes(b.id);
@@ -116,22 +118,25 @@ function compute() {
     const alpha = delt ? Math.max(deltFade, stays(b.id)) : 1;
     if (alpha < 0.01) continue;
     const col = delt ? COL.deltoid : COL[b.id];
-    soft.push({ key: b.id, b, pos: m.pos, col, col2: COL.tendon, blend: delt ? [0.93, 1.0] : [0.74, 0.88], glow,
+    soft.push({ key: b.id, b, pos: m.pos, whole: m.whole, col, col2: COL.tendon, blend: delt ? [0.93, 1.0] : [0.74, 0.88], glow,
       hole: b.id === 'supra' && cond === 'full' ? [TEAR.from, 1.01, TEAR.s0, TEAR.s1] : null, capCol: col.map((x) => x * 0.85), capCol2: COL.tendonCut, alpha,
       warm: b.id === 'supra' ? warmFor(b, m, cond) : null });
   }
   // the supraspinatus's cut turns from muscle to tendon along it, as its surface does: each point of the cut takes the
   // color of the nearest point of the muscle's middle line, so that it follows the muscle however it bends
   const su = soft.find((x) => x.key === 'supra');
-  if (su) { const ctr = (t) => { const i = Math.round(t * (su.b.S - 1)); let m = [0, 0, 0]; for (let j = 0; j < 32; j++) m = V.add(m, [su.pos[3 * (i * 32 + j)], su.pos[3 * (i * 32 + j) + 1], su.pos[3 * (i * 32 + j) + 2]]); return V.mul(m, 1 / 32); }; const pts = []; for (let i = 0; i < 17; i++) pts.push(...ctr(0.6 + 0.4 * i / 16)); su.capG = { pts: new Float32Array(pts), t: [0.6, 1, 0.74, 0.88] }; }
-  // the cut goes through the tendon where it is now: through the middle of its slice at 0.86 of its length, square
-  // to the tendon's width, so that whatever the pose it shows the tendon along its length
+  if (su) { const ctr = (t) => { const i = Math.round(t * (su.b.S - 1)); let m = [0, 0, 0]; for (let j = 0; j < 32; j++) m = V.add(m, [su.whole[3 * (i * 32 + j)], su.whole[3 * (i * 32 + j) + 1], su.whole[3 * (i * 32 + j) + 2]]); return V.mul(m, 1 / 32); }; const pts = []; for (let i = 0; i < 17; i++) pts.push(...ctr(0.6 + 0.4 * i / 16)); su.capG = { pts: new Float32Array(pts), t: [0.6, 1, 0.74, 0.88] }; su.capTo = cond === 'full' ? TEAR.from - 0.02 : 2; }   // (a full tear's hole has no cut face)
+  // the cut goes through the tendon where it is now: along the middle of its last part, where the tears are, and square
+  // to its width there, so that whatever the pose it shows that part along its length
   let cut0 = CUT0 && { p: apply(T.scapula, CUT0.p), n: V.norm(turnDir(T.scapula, CUT0.n)) }, view0 = null;
   if (su && CUT0) {
-    const i = Math.round(0.86 * (su.b.S - 1)), P3 = (j) => [su.pos[3 * (i * 32 + j)], su.pos[3 * (i * 32 + j) + 1], su.pos[3 * (i * 32 + j) + 2]];
-    let n = V.norm(V.sub(P3(15), P3(0))); if (V.dot(n, cut0.n) < 0) n = V.mul(n, -1);
-    const ctr = (t) => { const k = Math.round(t * (su.b.S - 1)); let m = [0, 0, 0]; for (let j = 0; j < 32; j++) m = V.add(m, [su.pos[3 * (k * 32 + j)], su.pos[3 * (k * 32 + j) + 1], su.pos[3 * (k * 32 + j) + 2]]); return V.mul(m, 1 / 32); };
-    cut0 = { p: ctr(0.86), n }; view0 = V.mul(V.add(ctr(0.8), ctr(0.98)), 0.5);   // the view: the tendon's last part, where tears are
+    const at = (k, j) => { const q = 3 * (k * 32 + j); return [su.whole[q], su.whole[q + 1], su.whole[q + 2]]; };
+    const ctr = (t) => { const k = Math.round(t * (su.b.S - 1)); let m = [0, 0, 0]; for (let j = 0; j < 32; j++) m = V.add(m, at(k, j)); return V.mul(m, 1 / 32); };
+    // As the arm turns, the end of the tendon twists against the shoulder blade, by up to 150°. The cut always runs along
+    // the tendon and turns with this twist, but less and less past a quarter turn, or it would be seen from the far side.
+    const i = Math.round(0.91 * (su.b.S - 1)), t = V.norm(V.sub(ctr(0.97), ctr(0.84))), flat = (v) => V.norm(V.sub(v, V.mul(t, V.dot(v, t))));
+    const r = flat(cut0.n), w = flat(V.sub(at(i, 0), at(i, 15))), x = V.cross(r, w), a = Math.atan2(V.dot(x, t), V.dot(r, w)), b = 2 * Math.tanh(a / 2);
+    cut0 = { p: V.mul(V.add(V.add(ctr(0.97), ctr(0.84)), V.mul(ctr(0.91), 2)), 0.25), n: V.add(V.mul(r, Math.cos(b)), V.mul(V.cross(t, r), Math.sin(b))) }; view0 = V.mul(V.add(ctr(0.8), ctr(0.98)), 0.5);   // the view: the tendon's last part, where tears are
   }
   // impingement: the lit corners near the cut light the cut face too
   if (su && su.warm && cut0) {
@@ -140,13 +145,11 @@ function compute() {
     su.capWarm = new Float32Array(pts);
   }
   // the bursa lies on the tendon as it is drawn at this pose (without the tendon, in a test, it moves by itself)
-  // where the hole is: the middle of the tendon there as it would be untorn
-  const whole = cond === 'full' && su ? model.muscle(su.b, T).pos : null;
-  const bu = model.bursa(BURSA_MM[cond] ?? BURSA_MM.healthy), bm = su ? model.bursaOn(bu, whole || su.pos, T) : model.muscle(bu, T);   // over a tear: on the tendon as it would be untorn
+  const bu = model.bursa(BURSA_MM[cond] ?? BURSA_MM.healthy), bm = su ? model.bursaOn(bu, su.whole, T) : model.muscle(bu, T);   // over a tear: on the tendon as it would be untorn
   soft.push({ key: 'bursa' + (BURSA_MM[cond] ?? 0.8), b: bu, pos: bm.pos, col: COL.bursa, capCol: COL.bursaCut, glow: st.pick === 'bursa' ? 0.35 : 0,
     alpha: 0.55 + 0.45 * smooth((st.z - 1.2) / 0.5) });   // see-through until the cut, so that the tendon under it shows
   const g = model.gap(T);
-  frame = { P, T, soft, len, gap: g.mm, gapAt: g, slide: T.glide, cond, cut0, view0, whole };
+  frame = { P, T, soft, len, gap: g.mm, gapAt: g, slide: T.glide, cond, cut0, view0 };
 }
 // impingement: the corners of the tendon that the acromion presses on at this pose, that is, the corners the model
 // has to push out of the shoulder blade (none are pushed with the arm at rest)
@@ -161,11 +164,13 @@ function warmFor(b, m, cond) {
 function aimAt(z) {
   const M = model.marks, T = frame.T, ball = apply(T.humerus, M.HC), up = turnDir(T.scapula, [0, 1, 0]);
   const blade = apply(T.scapula, [-115, 1265, 40]);
+  // as the arm goes up, the view goes up with the end of the deltoid (END, on the arm bone), so that the muscle stays in it
+  const END = [-205, 1205, 73], rise = V.mul([0, V.sub(apply(T.humerus, END), ball)[1] - (END[1] - M.HC[1]), 0], 0.4);
   const views = [
     // in the exercises the view stands back far enough to show the elbow, wherever the arm is, so that the arm's
     // movement can be seen; it does not follow the arm
     st.mode === 'exercise' ? { at: V.mul(V.add(V.add(ball, blade), [0, -40, 0]), 0.5), size: 520, dir: V.norm([-1, 0.45, -0.4]) }
-      : { at: V.mul(V.add(V.add(ball, blade), [0, -40, 0]), 0.5), size: Math.exp(Math.log(300) + (Math.log(520) - Math.log(300)) * smooth(look.wide)), dir: V.norm([-1, 0.45, -0.4]) },
+      : { at: V.add(V.mul(V.add(V.add(ball, blade), [0, -40, 0]), 0.5), rise), size: Math.exp(Math.log(300) + (Math.log(520) - Math.log(300)) * smooth(look.wide)), dir: V.norm([-1, 0.45, -0.4]) },
     { at: V.add(V.mul(V.add(ball, blade), 0.5), [0, 10, 0]), size: 170, dir: V.norm([-1, 0.6, -0.45]) },
     { at: frame.view0 || V.add(ball, V.mul(up, 22)), size: 60, dir: cutN() },
   ];
@@ -196,10 +201,23 @@ function cutPlane(c) {
   return { plane: [...n, d], amount, c0: V.add(p, V.add(V.mul(a, -R), V.mul(b, -R))), c1: V.add(p, V.add(V.mul(a, R), V.mul(b, -R))), c2: V.add(p, V.add(V.mul(a, R), V.mul(b, R))), c3: V.add(p, V.add(V.mul(a, -R), V.mul(b, R))) };
 }
 
+// The forearm, lifted toward the eye, would stand right in front of the shoulder, or the eye would be inside it. It
+// fades as it comes between the two: f is how far its edge is from the middle of the picture, in half heights of it.
+function foreAlpha(c) {
+  if (st.mode === 'exercise') return 1;
+  let f = 9;                                               // (25 mm: the two bones and the space between them)
+  for (let i = 0; i <= 12; i++) {
+    const v = V.sub(c.eye, apply(frame.T.forearm, V.add(model.marks.EL, V.mul(V.sub(model.marks.WRIST, model.marks.EL), i / 12)))), depth = V.dot(v, c.dir);
+    if (depth > 0.8 * c.dist) continue;                    // not nearer the eye than the shoulder
+    f = Math.min(f, (V.len(V.sub(v, V.mul(c.dir, depth))) - 25) / Math.max(depth, 0.1 * c.dist) * c.dist / (c.size / 2));
+  }
+  return smooth((f - 0.1) / 0.5);
+}
 function draw() {
   drawn.n++;
   const c = aimAt(st.z), cut = cutPlane(c);
-  view.draw({ T: frame.T, soft: frame.soft, cut }, c);
+  const fore = foreAlpha(c);
+  view.draw({ T: frame.T, soft: frame.soft, cut, faint: { radius: fore, ulna: fore } }, c);
   frame.cam = c; frame.cut = cut;
 }
 
@@ -208,12 +226,21 @@ const sliceAt = (key, t) => { const s = frame.soft.find((x) => x.key === key), b
 const bone = (b, p) => apply(frame.T[model.bodyOf(b)], p);
 // a point in the tear, on the cut: in the slice at 0.92 of the tendon's length, f of the way up from its underside
 function tearAt(f) {
-  const s0 = frame.soft.find((x) => x.key === 'supra'), s = frame.whole ? { b: s0.b, pos: frame.whole } : s0, i = Math.round(0.92 * (s.b.S - 1)), n = frame.cut0.n, d = -V.dot(n, frame.cut0.p);
+  const s0 = frame.soft.find((x) => x.key === 'supra'), s = { b: s0.b, pos: s0.whole }, i = Math.round(0.92 * (s.b.S - 1)), n = frame.cut0.n, d = -V.dot(n, frame.cut0.p);
   const ring = Array.from({ length: 32 }, (_, j) => [s.pos[3 * (i * 32 + j)], s.pos[3 * (i * 32 + j) + 1], s.pos[3 * (i * 32 + j) + 2]]);
   // the middle of the slice, and its top and bottom faces at the corners nearest the cut
   const near = (a) => a.reduce((b, q) => (Math.abs(V.dot(n, q) + d) < Math.abs(V.dot(n, b) + d) ? q : b));
   const top = near(ring.slice(0, 16)), bot = near(ring.slice(16)), mid = (q) => V.sub(q, V.mul(n, V.dot(n, q) + d));
   return V.add(V.mul(mid(bot), 1 - f), V.mul(mid(top), f));
+}
+// the middle of the acromion where the cut goes through it (or the part of it nearest the cut)
+let roof = null;
+const isRoof = (p) => { const A = model.marks.AC; return p[0] < A[0] + 8 && p[1] > A[1] - 20 && p[2] < A[2] + 12; };   // (in the shoulder blade's own terms)
+function acromionAt() {
+  if (!roof) { const p = model.bones.scapula.pos; roof = []; for (let i = 0; i < p.length; i += 3) { const q = [p[i], p[i + 1], p[i + 2]]; if (isRoof(q)) roof.push(q); } }
+  const n = frame.cut0.n, d = -V.dot(n, frame.cut0.p), q = roof.map((p) => { const w = apply(frame.T.scapula, p), a = V.dot(n, w) + d; return { w: V.sub(w, V.mul(n, a)), a: Math.abs(a) }; });
+  const by = Math.max(3, Math.min(...q.map((x) => x.a)) + 2); let m = [0, 0, 0], k = 0; for (const x of q) if (x.a < by) { m = V.add(m, x.w); k++; }
+  return V.mul(m, 1 / k);
 }
 // each label names a part (key) and a point on it; its dot goes to the nearest place the part is really seen, and the
 // label is left out when the part is not seen near that point
@@ -222,18 +249,19 @@ const LABELS = [
   { z: [-1, 0.6], key: 'clavicle', text: 'Collarbone', sub: 'clavicle', at: () => bone('clavicle', [-70, 1335, 105]), d: [0.06, -0.14] },
   { z: [-1, 0.6], key: 'humerus', text: 'Arm bone', sub: 'humerus', at: () => bone('humerus', [-195, 1150, 70]), d: [-0.16, 0.06], side: 'r' },
   { z: [-1, 0.6], key: 'deltM', text: 'Deltoid', sub: 'lifts the arm', at: () => sliceAt('deltM', 0.45), d: [-0.14, -0.12], side: 'r' },
-  { z: [0.6, 1.6], key: 'scapula', text: 'Acromion', sub: 'the bony roof of the shoulder', at: () => bone('scapula', V.add(model.marks.AC, [-14, 2, -6])), d: [-0.1, -0.16], side: 'r' },
-  { z: [0.6, 1.6], key: 'supra', text: 'Supraspinatus', at: () => sliceAt('supra', 0.3), d: [0.12, -0.14] },
-  { z: [0.6, 1.6], key: 'infra', text: 'Infraspinatus', at: () => sliceAt('infra', 0.4), d: [0.14, 0.04] },
-  { z: [0.6, 1.6], key: 'tminor', text: 'Teres minor', at: () => sliceAt('tminor', 0.55), d: [0.12, 0.12] },
-  { z: [0.6, 1.6], key: 'subscap', text: 'Subscapularis', sub: 'on the front of the shoulder blade', at: () => sliceAt('subscap', 0.7), d: [0.1, 0.18] },
-  { z: [1.6, 9], key: 'scapula', reach: 90, text: 'Acromion', at: () => V.add(frame.gapAt.to, V.mul(turnDir(frame.T.scapula, [0, 1, 0]), 5)), d: [-0.1, -0.14], side: 'r' },
-  { z: [1.6, 9], key: () => 'bursa' + (BURSA_MM[frame.cond] ?? 0.8), text: 'Bursa', sub: 'a thin sac that lets the tendon slide', at: () => sliceAt('bursa' + (BURSA_MM[frame.cond] ?? 0.8), 0.7), d: [0.14, -0.14] },
-  { z: [1.6, 9], key: 'supra', text: 'Supraspinatus tendon', at: () => sliceAt('supra', 0.94), d: [-0.16, 0.12], side: 'r' },
+  { z: [0.6, 1.35], key: 'scapula', text: 'Acromion', sub: 'the bony roof of the shoulder', at: () => bone('scapula', V.add(model.marks.AC, [-14, 2, -6])), d: [-0.1, -0.16], side: 'r' },
+  { z: [0.6, 1.35], key: 'supra', text: 'Supraspinatus', at: () => sliceAt('supra', 0.3), d: [0.12, -0.14] },
+  { z: [0.6, 1.35], key: 'infra', text: 'Infraspinatus', at: () => sliceAt('infra', 0.4), d: [0.14, 0.04] },
+  { z: [0.6, 1.35], key: 'tminor', text: 'Teres minor', at: () => sliceAt('tminor', 0.55), d: [0.12, 0.12] },
+  { z: [0.6, 1.35], key: 'subscap', text: 'Subscapularis', sub: 'on the front of the shoulder blade', at: () => sliceAt('subscap', 0.7), d: [0.1, 0.18] },
+  { z: [1.7, 9], key: 'scapula', reach: 90, ok: (w) => isRoof(apply(model.invT(frame.T.scapula), w)), text: 'Acromion', at: acromionAt, d: [-0.1, -0.14], side: 'r' },
+  { z: [1.7, 9], key: () => 'bursa' + (BURSA_MM[frame.cond] ?? 0.8), text: 'Bursa', sub: 'a thin sac that lets the tendon slide', at: () => sliceAt('bursa' + (BURSA_MM[frame.cond] ?? 0.8), 0.7), d: [0.14, -0.14] },
+  // (a torn tendon is pointed at where it is left: above a partial tear, or short of a full one)
+  { z: [1.7, 9], key: 'supra', text: 'Supraspinatus tendon', at: () => (frame.cond === 'partial' ? tearAt(0.75) : sliceAt('supra', frame.cond === 'full' ? 0.78 : 0.94)), d: [-0.16, 0.12], side: 'r' },
   // the tears: pointed at where the tendon is torn, on the cut (no check that a part is seen there: a hole is not a part)
-  { z: [1.6, 9], key: null, when: () => frame.cond === 'full', text: 'Hole through the tendon', at: () => tearAt(0.5), d: [0.1, -0.2] },
-  { z: [1.6, 9], key: null, when: () => frame.cond === 'partial', text: 'Torn from below', sub: 'the joint side', at: () => tearAt(0.15), d: [0.1, 0.2] },
-  { z: [1.6, 9], key: 'humerus', text: 'Ball', sub: 'head of the arm bone', at: () => V.add(frame.gapAt.from, V.mul(V.norm(V.sub(apply(frame.T.humerus, model.marks.HC), frame.gapAt.from)), 10)), d: [0.12, 0.16] },
+  { z: [1.7, 9], key: null, when: () => frame.cond === 'full', text: 'Hole through the tendon', at: () => tearAt(0.5), d: [0.1, -0.2] },
+  { z: [1.7, 9], key: null, when: () => frame.cond === 'partial', text: 'Torn from below', sub: 'the joint side', at: () => tearAt(0.15), d: [0.1, 0.2] },
+  { z: [1.7, 9], key: 'humerus', text: 'Ball', sub: 'head of the arm bone', at: () => V.add(frame.gapAt.from, V.mul(V.norm(V.sub(apply(frame.T.humerus, model.marks.HC), frame.gapAt.from)), 10)), d: [0.12, 0.16] },
 ];
 const NS = 'http://www.w3.org/2000/svg';
 function makeLabels() {
@@ -249,11 +277,12 @@ function labels() {
   placed = [];
   for (const L of LABELS) {
     const op = smooth((st.z - L.z[0]) / 0.12) * (1 - smooth((st.z - L.z[1] + 0.12) / 0.12));
-    const p0 = op > 0.02 && (!L.when || L.when()) ? view.project(L.at(), cam.W, cam.H) : null;
-    const pt = p0 && (L.key === null ? p0 : view.nearest(typeof L.key === 'function' ? L.key() : L.key, p0[0], p0[1], L.reach || 48));
+    const at = op > 0.02 && (!L.when || L.when()) ? L.at() : null, p0 = at && view.project(at, cam.W, cam.H);
+    const pt = p0 && (L.key === null ? p0 : view.nearest(typeof L.key === 'function' ? L.key() : L.key, p0[0], p0[1], L.reach || 48, L.ok));
     const on = !!pt && pt[0] > free.x + 8 && pt[0] < free.x + free.w - 8 && pt[1] > free.y + 8 && pt[1] < free.y + free.h - 8, disp = on ? '' : 'none';
     if (L.el.style.display !== disp) { L.el.style.display = disp; L.line.style.display = L.dot.style.display = disp; }
     if (!on) continue;
+    L.dot.dataset.key = (typeof L.key === 'function' ? L.key() : L.key) || '';       // the part it names (for the tests)
     if (!L.w) { L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; }
     const f = free.h, tx = clamp(pt[0] + L.d[0] * f, free.x + (L.side === 'r' ? L.w + 6 : 6), free.x + free.w - (L.side === 'r' ? 6 : L.w + 6));
     let ty = clamp(pt[1] + L.d[1] * f, free.y + L.h / 2 + 6, free.y + free.h - L.h / 2 - 6);
@@ -416,7 +445,8 @@ function controls() {
   STOPS.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.name; b.dataset.i = i; b.style.left = (i / LAST * 100) + '%'; b.addEventListener('click', () => zoomTo(i)); $('stops').append(b); });
   STOPS.forEach((s, i) => { const t = document.createElement('i'); t.style.left = (i / LAST * 100) + '%'; $('zticks').append(t); });
   const chip = (list, box, pick) => list.forEach((c) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.name; b.dataset.id = c.id; b.addEventListener('click', () => pick(c.id)); $(box).append(b); });
-  chip(CONDITIONS, 'conds', (id) => { st.cond = id; touch(); });
+  // (what a condition changes is under the acromion, so choosing one goes in to the Tendon stop, where it can be seen)
+  chip(CONDITIONS, 'conds', (id) => { st.cond = id; if (id !== 'healthy' && (fly ? fly.to : st.z) < 1.5) zoomTo(LAST); else touch(); });
   chip(EXERCISES, 'exs', (id) => { st.ex = id; st.phase = 0; st.play = !reduced && !EX_STILL.has(id); st.flex = null; pull = null; touch(); });
   for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => { st.mode = b.dataset.mode; st.flex = null; pull = null; st.play = st.mode === 'exercise' && !reduced && !EX_STILL.has(st.ex); if (st.mode === 'explore') st.phase = 0; touch(); });
   $('zoom').addEventListener('input', (e) => { fly = null; st.z = clamp(+e.target.value, 0, LAST); touch(); });
@@ -478,17 +508,13 @@ async function start() {
   const s = model.built[0].sl[Math.round(0.86 * (model.built[0].S - 1))];
   let n = V.norm([s.U[0], 0, s.U[2]]); if (n[2] > 0) n = V.mul(n, -1);   // seen from behind, the back half fades
   CUT0 = { p: s.c, n };
-  // the tears are drawn across the part of the tendon's width that the cut goes through, so that the cut shows them
-  const sup = model.built[0], near = sup.rest.map((p, i) => [p, i]).filter(([p, i]) => sup.t[i] > TEAR.from && sup.at[i].s !== undefined && Math.abs(V.dot(V.sub(p, s.c), n)) < 3);
-  const sc = near.reduce((a, [, i]) => a + sup.at[i].s, 0) / Math.max(1, near.length);
-  TEAR.s0 = clamp(sc - TEAR.half, 0.02, 0.98); TEAR.s1 = clamp(sc + TEAR.half, 0.02, 0.98);
   const maxSlide = Math.max(...Object.values(pj.planes).flat().flatMap((r) => r.glide));
   modelNote = MODEL_NOTE.replace('slide down in its socket.', `slide down in its socket (up to ${maxSlide.toFixed(1)} mm).`);
   $('loading').hidden = true;
 }
 controls(); makeLabels(); readHash(); measure();
 start().then(() => { measure(); }).catch(oops);
-window.__shoulder = { st, hidden, drawn, free, stops: STOPS, get model() { return model; }, get frame() { return frame; }, get busy() { return !!(fly || st.play || pull); },
+window.__shoulder = { st, hidden, drawn, free, stops: STOPS, tear: TEAR, get model() { return model; }, get frame() { return frame; }, get view() { return view; }, get busy() { return !!(fly || st.play || pull); },
   settle() { if (fly) { st.z = fly.to; fly = null; } while (pull) { const p = pull; pull = null; st.flex.c = p.c1; if (p.then) p.then(); }
     Object.assign(look, looks()); st.play = false; touch(); }, tapMuscle, res(k) { res = k; measure(); },
   redraw() { compute(); draw(); labels(); sync(); gl.finish(); } };
