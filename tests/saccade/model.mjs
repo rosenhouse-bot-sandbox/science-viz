@@ -227,7 +227,7 @@ for (let h = -25; h <= 25; h += 5) for (let v = -15; v <= 15; v += 5) for (const
       for (const [o, i] of [['sr', 'so'], ['io', 'ir']]) if (shared(old[o], r[i]) < 0.2 && shared(old[i], r[o]) < 0.2) fail(`the check for shared space does not see ${o} and ${i} cross through each other when neither is lifted`); }
     // The target swings 12° either side of center, and a dragged target can be 13° up or down: over that range the
     // check is strict. Out to the sides of the screen (22°), where only a dragged or tapped target takes the eyes,
-    // two bodies may still touch at the corners, by far less than they shared before: that is bounded here.
+    // two bodies may still touch, by a tenth of a millimeter at most.
     let worstAll = 0, worstFar = 0;
     for (const h of [-22, -12, -8, -4, 0, 4, 8, 12, 22]) for (const v of [-13, 0, 13]) for (const side of [1, -1]) {
       const far = Math.abs(h) > 12;
@@ -235,14 +235,14 @@ for (let h = -25; h <= 25; h += 5) for (let v = -15; v <= 15; v += 5) for (const
       for (const a of MUSCLES) for (const b of MUSCLES) {
         if (a === b) continue;
         const d = shared(bodies[a.id], r[b.id]); if (far) worstFar = Math.max(worstFar, d); else worstAll = Math.max(worstAll, d);
-        if (d > (far ? 1.2 : 0.05)) fail(`${a.name} is ${d.toFixed(2)} mm inside ${b.name} at ${h}°, ${v}° (${side > 0 ? 'right' : 'left'} eye)`);
+        if (d > (far ? 0.12 : 0.05)) fail(`${a.name} is ${d.toFixed(2)} mm inside ${b.name} at ${h}°, ${v}° (${side > 0 ? 'right' : 'left'} eye)`);
       }
       for (const [o, list] of Object.entries(RIDES)) for (const i of list) {
         // the right order: no point straight beneath the inner muscle's skin (toward the eye's center) is inside the outer one
         let under = 0;
         // (of a muscle that runs through the loop, only the stretch from the loop to the eye crosses another)
         for (let q = bodies[i].first || 0; q < ns; q++) for (let j = 0; j < na; j++) { const Y = P(bodies[i], q, j), rho = Math.hypot(...Y); if (rho > 20) continue; for (let d = 0.25; rho - d > EYE_R - 1; d += 0.25) under = Math.max(under, depthIn(Y.map((x) => x * (rho - d) / rho), r[o])); }
-        if (under > (far ? 1.2 : 0.05)) fail(`${o} passes under ${i} at ${h}°, ${v}°: it should ride over it`);
+        if (under > (far ? 0.12 : 0.05)) fail(`${o} passes under ${i} at ${h}°, ${v}°: it should ride over it`);
       }
       for (const m of MUSCLES) {
         const b = bodies[m.id], end = b.rings[ns - 1].C, p = musclePath(m, R, side, WRAP_R);
@@ -292,8 +292,8 @@ for (let h = -25; h <= 25; h += 5) for (let v = -15; v <= 15; v += 5) for (const
 // ---- nerve signals
 {
   if (!near(rate('lr', 1, [0, 0, 0], [0, 0, 0]), NEURON.r0, 1e-9)) fail('the signal at rest is not the resting rate');
-  const sp = [0, -peakSpeed(10), 0], at = [0, -5, 0];          // halfway through a 10° saccade to the right
-  const ag = rate('lr', 1, at, sp), an = rate('mr', 1, at, sp);
+  const at = [0, -5, 0], now = { v: [peakSpeed(10), 0], u: [1, 0] };          // halfway through a 10° saccade to the right
+  const ag = rate('lr', 1, at, [0, 0, 0], now), an = rate('mr', 1, at, [0, 0, 0], now);
   if (ag < 400) fail(`the lateral rectus gets only ${ag.toFixed(0)} spikes/s during a saccade its way`);
   if (an > 0) fail(`the medial rectus is not silenced during a saccade the other way (${an.toFixed(0)} spikes/s)`);
   // Hering's law: the right eye's lateral rectus and the left eye's medial rectus get the same signal
@@ -302,6 +302,37 @@ for (let h = -25; h <= 25; h += 5) for (let v = -15; v <= 15; v += 5) for (const
     const a = rate('lr', 1, tr, [0, 0, 0]), b = rate('mr', -1, tl, [0, 0, 0]);
     if (Math.abs(a - b) > 30) fail(`looking ${h}° to the side, the right eye's lateral rectus gets ${a.toFixed(0)} and the left eye's medial rectus ${b.toFixed(0)} spikes/s`);
   }
+}
+
+// ---- the nerve signal through real saccades of the model, step by step: it comes before the movement, the opposing muscle's falls silent
+// however small the saccade is, and the muscles that turn the eye the other way, up and down for a sideways saccade, are left alone
+{
+  const rates = (m) => { const s = m.s, P = onScreen(s.E[0], s.E[1]), turn = turnOf(eyeGaze(1, P)), b = m.burst(); return Object.fromEntries(MUSCLES.map((x) => [x.id, rate(x.id, 1, turn, [s.Vp[1], -s.Vp[0], 0], b)])); };
+  const follow = (m, seconds, name, one, other, aside) => {      // `one` pull to the right or up, `other` the other way
+    let for_ = one, against = other, n = 0, small = Infinity, before = rates(m), rest = null, lead = 0, was = null, silent = 0, loud = 0, moved = 0;
+    for (let i = 0; i < seconds * 1000; i++) {
+      m.advance(0.001); const r = rates(m), q = m.s.sac, b = m.burst();
+      if (b && !was) { [for_, against] = b.u[0] + b.u[1] > 0 ? [one, other] : [other, one]; rest = before; lead = 0; silent = 0; loud = 0; moved = 0; }
+      if (b) { loud = Math.max(loud, ...for_.map((id) => r[id] - rest[id])); silent = Math.max(silent, ...against.map((id) => r[id])); moved = Math.max(moved, ...aside.map((id) => Math.abs(r[id] - rest[id]))); }
+      if (b && !q) lead++;
+      if (was && !b) {
+        n++; const amp = q ? q.amp : 0; small = Math.min(small, amp);
+        if (!q) fail(`${name}: the burst outlasts the saccade`);
+        else if (Math.abs((q.t0 + q.D - m.s.t) * 1000 - NEURON.lead * 1000) > 1.5) fail(`${name}: the burst ends ${((q.t0 + q.D - m.s.t) * 1000).toFixed(1)} ms before the eye stops, not ${NEURON.lead * 1000}`);
+        if (lead < 3 || lead > 6) fail(`${name}: the burst starts ${lead} ms before a ${amp.toFixed(1)}° saccade, not ${NEURON.lead * 1000}`);
+        if (loud < 20) fail(`${name}: the pulling muscle's signal rises by only ${loud.toFixed(0)} spikes/s in a ${amp.toFixed(1)}° saccade`);
+        if (silent > 0) fail(`${name}: the opposing muscle still gets ${silent.toFixed(0)} spikes/s in a ${amp.toFixed(1)}° saccade`);
+        if (moved > 5) fail(`${name}: a muscle that turns the eye another way changes by ${moved.toFixed(0)} spikes/s in a ${amp.toFixed(1)}° saccade`);
+      }
+      was = b; before = r;
+    }
+    if (!n) fail(`${name}: no saccade was made`);
+    return `${n} ${name}, the smallest ${small.toFixed(2)}°`;
+  };
+  const out = [];
+  for (const [cond, sp] of [['healthy', 20], ['poor', 20], ['poor', 40]]) { const m = makeSim({ cond, speed: sp }); out.push(follow(m, 3, `sideways saccades (${cond}, ${sp}°/s)`, ['lr'], ['mr'], ['sr', 'ir', 'so', 'io'])); }
+  { const m = makeSim({ auto: false }); m.advance(0.5); m.place([0, 8]); out.push(follow(m, 0.6, 'saccades up', ['sr', 'io'], ['ir', 'so'], ['lr', 'mr'])); }
+  console.log('nerve signals followed through ' + out.join('; '));
 }
 
 // ---- the same twice

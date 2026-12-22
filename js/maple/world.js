@@ -3,12 +3,12 @@
 // window, one cell's chloroplasts and vacuole, one chloroplast's stacks of membrane, and the
 // pigment molecules on one membrane and in the vacuole. Each part is built at its true size in its
 // own units (metres, leaf lengths, micrometres, nanometres) and placed inside the part above.
-import { program, instanced, ball, tube, square, box, pillow, pipe, add, sub, mul, dot, cross, unit, len, quatOf, qmul, qaxis, qrot, qconj, qalong, rng } from './gl.js?v=a882d4bd';
-import * as SH from './shaders.js?v=a882d4bd';
-import { leafRGB, leafLight, beamRGB, sapRGB, pigments, bandTable, wavelengthRGB, bright, encode, clamp, smooth, mix, NM0, NSTEP, sunAt, lightAt, thickness } from './model.js?v=a882d4bd';
-import { buildTree, woodMesh, shelter, leafShape, place, SPOT, LOBES, DROOP, bladeAt, foldOf, FOLD } from './tree.js?v=a882d4bd';
-import { pigmentShapes } from './molecules.js?v=a882d4bd';
-import { makeSunlight, wakeChance, DOT } from './light.js?v=a882d4bd';
+import { program, instanced, ball, tube, square, box, pillow, pipe, add, sub, mul, dot, cross, unit, len, quatOf, qmul, qaxis, qrot, qconj, qalong, rng } from './gl.js?v=87700f9a';
+import * as SH from './shaders.js?v=87700f9a';
+import { leafRGB, leafLight, beamRGB, sapRGB, pigments, bandTable, wavelengthRGB, bright, encode, clamp, smooth, mix, NM0, NSTEP, sunAt, lightAt, thickness } from './model.js?v=87700f9a';
+import { buildTree, woodMesh, shelter, leafShape, place, SPOT, LOBES, DROOP, bladeAt, foldOf, FOLD } from './tree.js?v=87700f9a';
+import { pigmentShapes } from './molecules.js?v=87700f9a';
+import { makeSunlight, wakeChance, DOT } from './light.js?v=87700f9a';
 
 // The leaf cut through, in micrometres. In the frame of the cut: x runs along the wall of the window,
 // y into the leaf behind the wall, z up through the leaf's thickness. (0, CELL_Y, 0) is the middle of the followed cell.
@@ -39,6 +39,12 @@ const poreNear = (x) => SEC.pore + Math.round((x - SEC.pore) / SEC.poreEvery) * 
 // then moved until neighbours touch: cells that overlap push each other apart and cells near each other are drawn together. Where two touch
 // their walls are pressed flat; here they reach TOUCH into each other. None crosses the cut face (y = 0) or lies above a pore, where there is a hollow.
 export const TOUCH = 0.35;
+// How many times a ball of half size r micrometres is split (`ball` in gl.js), x micrometres along the cut from the middle. A ball built of flat
+// faces must still show a round outline: the middle of its longest edges, which lie SAG of its half size inside the true round, may stand no more
+// than a pixel and a half inside it. The Cells scale shows the cut out to about 100 um from the middle, at 14 pixels to a micrometre. Farther out
+// the cut is seen only from the Tissue scale, at about 3.
+export const NEAR_X = 100, PX_CELLS = 14, PX_TISSUE = 3, SAG = [0.293, 0.134, 0.0426, 0.0114, 0.0029];
+export function splits(r, x) { const px = Math.abs(x) < NEAR_X ? PX_CELLS : PX_TISSUE; for (let n = 1; n < 4; n++) if (r * SAG[n] * px < 1.5) return n; return 4; }
 let placed = null;
 export function loosePlaces() {
   if (placed) return placed;
@@ -170,7 +176,7 @@ export function makeWorld(gl) {
   })();
 
   // ---- the cut leaf: cells, in micrometres ----------------------------------------------------------
-  const cells = { ball1: new Batch(), ball2: new Batch(), disc: new Batch(), glassBall: new Batch(), glassCaps: new Batch(), vacBall: new Batch(), vacCaps: new Batch(), env: new Batch(), back: new Batch(), ball3: new Batch(), glassCapsFine: new Batch(), vacCapsFine: new Batch(), glassFine: new Batch(), vacFine: new Batch(), skin: new Batch(), skinFine: new Batch(), wide: new Batch(), narrow: new Batch() };
+  const cells = { ball1: new Batch(), ball2: new Batch(), disc: new Batch(), glassBall: new Batch(), glassCaps: new Batch(), vac2: new Batch(), vac3: new Batch(), vacCaps: new Batch(), env: new Batch(), back: new Batch(), ball3: new Batch(), glassCapsFine: new Batch(), vacCapsFine: new Batch(), glassFine: new Batch(), skin: new Batch(), skinFine: new Batch(), wide: new Batch(), narrow: new Batch() };
   // behind the four rows of cells that are drawn, the rest of the leaf: one slab, clear at the two skins
   for (const [z0, z1, c] of [[SEC.lower, SEC.skin, 0], [SEC.skin, SEC.top, 1], [SEC.bottom, SEC.lower, 1]]) cells.back.add([0, CELL_Y + 3 * 10.8 + 7.5, (z0 + z1) / 2], [0, 0, 0, 1], [CUT.half + 44, 1.2, (z1 - z0) / 2], c ? [0.4, 0.46, 0.4, 1] : [0, 0, 0, 1], [15, 0, 0]);
   const toneOf = (x, low) => Math.round(clamp(1 - Math.abs(x - veinNear(x)) / 75) * 3) + (low ? 4 : 0);   // cells beside a vein run a few days behind; loose cells make little anthocyanin
@@ -182,15 +188,15 @@ export function makeWorld(gl) {
   for (const s of sites) {
     const main = s.row === 0 && s.i === 0 && s.y === CELL_Y, half = main ? SEC.tall / 2 : SEC.tall / 2 - 1.5 * hash(s.i, 77 + s.row), cz = SEC.tall / 2 - half, tone = toneOf(s.x, false), pos = [s.x, s.y, cz];
     const cellRec = s.row === 0 && Math.abs(s.i) < 500 ? { x: s.x, y: s.y, z0: cz - half + 3, z1: cz + half - 3, plast: [] } : null; if (cellRec) lane.tall.push(cellRec);
-    const close = s.row < 2 && Math.abs(s.i) <= 3;          // the cells the zoom passes close to are built from finer shapes
-    (close ? cells.glassCapsFine : cells.glassCaps).add(pos, ID, [SEC.r * 0.97, SEC.r * 0.97, half], WALL, [1, 0, 0]);
-    (close ? cells.vacCapsFine : cells.vacCaps).add(pos, ID, [CELL.vacR, CELL.vacR, half - CELL.vacGap], [0, 0, 0, 1], [2, 0, tone]);
+    const close = s.row < 2 && Math.abs(s.i) <= 3, fine = s.row < 2 && Math.abs(s.x) < NEAR_X;          // the cells the zoom passes close to are built from finer shapes
+    (fine ? cells.glassCapsFine : cells.glassCaps).add(pos, ID, [SEC.r * 0.97, SEC.r * 0.97, half], WALL, [1, 0, 0]);
+    (fine ? cells.vacCapsFine : cells.vacCaps).add(pos, ID, [CELL.vacR, CELL.vacR, half - CELL.vacGap], [0, 0, 0, 1], [2, 0, tone]);
     const rings = s.row < 2 ? 7 : 4, per = s.row < 2 ? 5 : 3, big = s.row < 2 ? 1 : 1.45;
     for (let j = 0; j < rings; j++) for (let m = 0; m < per; m++) {
       const a = -Math.PI / 2 + (m + ((main ? j + 1 : j) & 1) * 0.5) * 2 * Math.PI / per + (main ? 0 : (hash(s.i * 7 + j, m + s.row * 3) - 0.5) * 0.5), z = cz + (j - (rings - 1) / 2) * (2 * half - 5) / rings + (main ? 0 : (hash(s.i * 9 + j, m) - 0.5) * 1.2);
       const p = [s.x + Math.cos(a) * WALL_R, s.y + Math.sin(a) * WALL_R, z], q = rotZ(a), sc = [CELL.plast[0], CELL.plast[1] * big, CELL.plast[2] * big];
       if (cellRec && Math.sin(a) < -0.25) cellRec.plast.push(p);
-      if (!main) { (close ? cells.ball3 : cells.ball1).add(p, q, sc, [0, 0, 0, 1], [4, 0, tone]); continue; }
+      if (!main) { (close ? cells.ball3 : cells['ball' + splits(sc[2], s.x)]).add(p, q, sc, [0, 0, 0, 1], [4, 0, tone]); continue; }
       // the followed cell's chloroplasts are built in full: a clear envelope round stacks of membrane
       const followed = j === 3 && m === 0, rnd = rng(1000 + j * 10 + m);
       cells.env.add(p, q, sc, [0, 0, 0, 1], [6, 0, tone]);
@@ -216,11 +222,11 @@ export function makeWorld(gl) {
     const { cx, cy, cz, i, j, r, rad, q, sc } = c, tone = toneOf(cx, true);
     const close = cy < 16 && Math.abs(cx) < 170;          // these are seen from close by: finer shapes
     (close ? cells.glassFine : cells.glassBall).add([cx, cy, cz], q, sc, WALL, [1, 0, 0]);
-    (close ? cells.vacFine : cells.vacBall).add([cx, cy, cz], q, sc.map((v) => v - 0.6), [0, 0, 0, 1], [2, 0, tone]);       // the vacuole fills the cell inside a thin layer that holds the chloroplasts
+    cells['vac' + splits(rad - 0.6, cx)].add([cx, cy, cz], q, sc.map((v) => v - 0.6), [0, 0, 0, 1], [2, 0, tone]);       // the vacuole fills the cell inside a thin layer that holds the chloroplasts
     const rec = j === 0 ? { x: cx, y: cy, z0: cz, z1: cz, plast: [] } : null; if (rec) lane.loose.push(rec);
     for (let k = 0; k < 7; k++) {                          // chloroplasts lie flat against the wall, spread over it: seven places a golden angle apart, a little shifted
       const u = 1 - 2 * (k + 0.5) / 7 + (hash(i * 5 + k, j + r * 9) - 0.5) * 0.14, a = k * 2.39996 + (hash(i + k * 3, j * 5 + r) - 0.5) * 0.5, w = Math.sqrt(Math.max(1 - u * u, 0)), d = [w * Math.cos(a), w * Math.sin(a), u];
-      const cp = add([cx, cy, cz], qrot(q, mul(d, rad - 0.95))); if (rec) rec.plast.push(cp); (close ? cells.ball3 : cells.ball1).add(cp, qmul(q, qalong(d)), [1.75, 2.1, 0.7], [0, 0, 0, 1], [4, 0, tone]);
+      const cp = add([cx, cy, cz], qrot(q, mul(d, rad - 0.95))); if (rec) rec.plast.push(cp); (close ? cells.ball3 : cells['ball' + splits(2.1, cx)]).add(cp, qmul(q, qalong(d)), [1.75, 2.1, 0.7], [0, 0, 0, 1], [4, 0, tone]);
     }
   }
   // the two skins: one layer of clear cells each, with pores in the lower one
@@ -245,7 +251,7 @@ export function makeWorld(gl) {
   };
   const capsule = capsuleMesh(12, 4), capsuleFine = capsuleMesh(48, 10);
   const mk = (mesh, batch) => { const o = instanced(gl, mesh, LAYOUT); o.set(batch.data()); return o; };
-  const C = { back: mk(M.box, cells.back), ball1: mk(M.ball1, cells.ball1), disc: mk(M.disc, cells.disc), glassBall: mk(M.ball3, cells.glassBall), glassCaps: mk(capsule, cells.glassCaps), vacBall: mk(M.ball1, cells.vacBall), vacCaps: mk(capsule, cells.vacCaps), env: mk(M.ball4, cells.env), ball3: mk(M.ball3, cells.ball3), skin: mk(pillow(2, 6), cells.skin), skinFine: mk(pillow(4, 6), cells.skinFine), glassFine: mk(M.ball4, cells.glassFine), vacFine: mk(M.ball3, cells.vacFine), wide: mk(pipe(28, 0.72), cells.wide), narrow: mk(pipe(18, 0.84), cells.narrow), glassCapsFine: mk(capsuleFine, cells.glassCapsFine), vacCapsFine: mk(capsuleFine, cells.vacCapsFine) };
+  const C = { back: mk(M.box, cells.back), ball1: mk(M.ball1, cells.ball1), ball2: mk(M.ball2, cells.ball2), disc: mk(M.disc, cells.disc), glassBall: mk(M.ball3, cells.glassBall), glassCaps: mk(capsule, cells.glassCaps), vac2: mk(M.ball2, cells.vac2), vac3: mk(M.ball3, cells.vac3), vacCaps: mk(capsule, cells.vacCaps), env: mk(M.ball4, cells.env), ball3: mk(M.ball3, cells.ball3), skin: mk(pillow(2, 6), cells.skin), skinFine: mk(pillow(4, 6), cells.skinFine), glassFine: mk(M.ball4, cells.glassFine), wide: mk(pipe(28, 0.72), cells.wide), narrow: mk(pipe(18, 0.84), cells.narrow), glassCapsFine: mk(capsuleFine, cells.glassCapsFine), vacCapsFine: mk(capsuleFine, cells.vacCapsFine) };
 
   // ---- molecules, in nanometres -------------------------------------------------------------------
   const EL_PALE = { C: [[0.86, 0.84, 0.88], 0.062], O: [[0.36, 0.02, 0.1], 0.075] };   // in the red water of the vacuole the usual greys and reds would not show
@@ -284,7 +290,7 @@ export function makeWorld(gl) {
       if (r < r0 || r >= r1 || hash(i * 11 + k, j * 13 - k + r0) > 0.8) continue;
       vacFar.add(p, qaxis(unit([hash(i, j + r0) - 0.5, hash(j, k) - 0.5, hash(k, i + r0) - 0.5]), hash(i + j, k + r0) * 6.283), [0.62, 0.24, 1], [...pale, 1], [16, 0.04 + 0.92 * hash(i + 77 + k * 3, j - 19 + r0), 0]);
     } }
-  const N = { vacFar: mk(M.sq, vacFar), memBalls: mk(M.ball1, mem.balls), memSticks: mk(M.stick, mem.sticks), memFlat: mk(M.sq, mem.flat), vacBalls: mk(M.ball1, vac.balls), vacSticks: mk(M.stick, vac.sticks), light: instanced(gl, M.sq, LAYOUT), sun: instanced(gl, M.sq, LAYOUT), mid: instanced(gl, M.sq, LAYOUT), rings: instanced(gl, M.sq, LAYOUT) };
+  const N = { vacFar: mk(M.sq, vacFar), memBalls: mk(M.ball2, mem.balls), memSticks: mk(M.stick, mem.sticks), memFlat: mk(M.sq, mem.flat), vacBalls: mk(M.ball2, vac.balls), vacSticks: mk(M.stick, vac.sticks), light: instanced(gl, M.sq, LAYOUT), sun: instanced(gl, M.sq, LAYOUT), mid: instanced(gl, M.sq, LAYOUT), rings: instanced(gl, M.sq, LAYOUT) };
 
   // ---- light: dots that each stand for a little light of one wavelength ---------------------------
   // How many dots fall goes with the light reaching the leaf on the date shown (sun.k, from lightAt in model.js). A dot that has
@@ -357,7 +363,7 @@ export function makeWorld(gl) {
       sun.k = L.rel; sun.lit = smooth(1 + Math.log10(Math.max(L.rel, 1e-6)) / 2); sun.sky = smooth((L.deg + 8) / 12);
       sun.direct = L.beam / (L.beam + L.sky) / DIRECT_MOST;
       const see = 1.6 / face(L) * Math.pow(face(L) / FACE_MOST, 0.1), level = (L.beam * Math.max(sun.sin, 0) + L.sky) * see;
-      sun.beam = beamRGB(L.deg).map((v) => v * L.beam * see); sun.skyE = SKY_BLUE.map((v) => v * L.sky * see); sun.gnd = [0.055, 0.095, 0.026].map((v) => v * level); }
+      sun.beam = beamRGB(L.deg).map((v) => v * L.beam * see); sun.skyE = SKY_BLUE.map((v) => mix(1, v, L.blue) * L.sky * see); sun.gnd = [0.055, 0.095, 0.026].map((v) => v * level); }
     let cover = 0;      // how much leaf the crown holds, against the full crown: the share of light it stops
     for (let i = 0; i < L.length; i++) {
       const l = L[i], o = place(l, d, S[i]), c = leafLight(o.p), lit = 0.86 + 0.28 * l.r3, sc = l.len * o.size, k = i * LN;
@@ -466,11 +472,11 @@ export function makeWorld(gl) {
   const blend = (on, additive) => { if (on) { gl.enable(gl.BLEND); if (baking) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } };
 
   function drawCells(sol) {
-    sol(0); C.back.draw(); C.ball1.draw(); C.ball3.draw(); C.disc.draw(); C.wide.draw(); C.narrow.draw();
+    sol(0); C.back.draw(); C.ball1.draw(); C.ball2.draw(); C.ball3.draw(); C.disc.draw(); C.wide.draw(); C.narrow.draw();
     blend(true);
     sol(0); gl.depthMask(true); C.env.draw(); gl.depthMask(false);          // the followed cell's chloroplast envelopes hide what is behind them, as the other chloroplasts do
     // a chloroplast sits as much as 1.35 um (tall cells) or 1.9 um (loose cells) inside the vacuole's smooth shape; seen slantwise, up to its length (5 um) further
-    gl.uniform1f(sol(1).uDent, 4.5); C.vacCaps.draw(); C.vacCapsFine.draw(); gl.uniform1f(sol(0).uDent, 4.5); C.vacBall.draw(); C.vacFine.draw();
+    gl.uniform1f(sol(1).uDent, 4.5); C.vacCaps.draw(); C.vacCapsFine.draw(); gl.uniform1f(sol(0).uDent, 4.5); C.vac2.draw(); C.vac3.draw();
     sol(1); C.glassCaps.draw(); C.glassCapsFine.draw(); sol(0); C.glassBall.draw(); C.glassFine.draw(); C.skin.draw(); C.skinFine.draw();
     blend(false);
   }

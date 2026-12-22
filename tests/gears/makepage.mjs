@@ -61,6 +61,7 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
   await page.goto(base + 'make.html?res=0.5&look=0', { timeout: 120000 });
   await page.waitForFunction(() => window.__make?.cur && document.querySelector('#parts button'), null, { timeout: 120000 });
+  if (!(await page.locator('#plain').isVisible())) fail(`${name}: the plain lighting has no shadows, and the page does not say so`);
   const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const fits = async (when) => { const w = await page.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('panel').scrollWidth, document.getElementById('panel').clientWidth]); if (w[0] > width || w[1] > w[2]) fail(`${name}: something is wider than the screen ${when} (${w.join(', ')})`); };
   const IDS = ['shapes', 'parts', 'views', 'prev', 'next', 'play', 'time'];
@@ -154,6 +155,7 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
   await page.goto(base + 'make.html?res=0.4#s=octa&p=gear&v=make', { timeout: 120000 });
   await page.waitForFunction(() => window.__make?.cur, null, { timeout: 180000 });
   if (!(await page.evaluate(() => window.__make.lit))) fail('lit: the page fell back to the plain lighting');
+  if (await page.locator('#plain').isVisible()) fail('lit: the page says it has no shadows, and it has them');
   for (const [where, f] of [['the lathe', 0.02], ['the mill', 0.6]]) {
     await page.evaluate((f) => window.__make.at(f * window.__make.cur.tl.T), f);
     if (spread(await page.evaluate(SNAP)) < 60) fail(`lit: the picture at ${where} is blank`);

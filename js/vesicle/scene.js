@@ -38,6 +38,10 @@ const mixv = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+// How far a point is from the nearest place on a path.
+export const fromPath = (p, path) => { let d = 1e9; for (let i = 1; i < path.length; i++) { const a = path[i - 1], e = add(path[i], a, -1), w = add(p, a, -1), t = Math.max(0, Math.min(1, (w[0] * e[0] + w[1] * e[1] + w[2] * e[2]) / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] || 1))); d = Math.min(d, Math.hypot(w[0] - e[0] * t, w[1] - e[1] * t, w[2] - e[2] * t)); } return d; };
+const MT = 12.5, TUBE = [0.42, 0.62, 0.60];       // a microtubule: 25 nm across
+export const ACTIN = 4.2;                         // an actin filament's half width, nm
 
 // A protein cannot go where it does not fit. Each kind is given the height of its bulk above the
 // membrane and that bulk's radius (cytoplasmic side), or for a tagged synaptobrevin the room its
@@ -189,7 +193,7 @@ export class Scene {
     this.gl = gl;
     this.P = {
       head: program(gl, SH.lipidHeadVS, SH.sphereFS), tail: program(gl, SH.tailVS, SH.tailFS),
-      ball: program(gl, SH.ballVS, SH.sphereFS), ballHalo: program(gl, SH.ballVS, SH.haloFS),
+      ball: program(gl, SH.ballVS, SH.sphereFS), ballHalo: program(gl, SH.ballVS, SH.haloFS), tube: program(gl, SH.tubeVS, SH.tubeFS),
       nt: program(gl, SH.transmitterVS, SH.sphereFS), ntHalo: program(gl, SH.transmitterVS, SH.haloFS),
       sheet: program(gl, SH.sheetVS, SH.sheetFS), sky: program(gl, SH.skyVS, SH.skyFS),
       glow: program(gl, SH.skyVS, SH.glowFS), field: program(gl, SH.fieldVS, SH.fieldFS),
@@ -206,6 +210,7 @@ export class Scene {
     const mk = (layout, stride) => { const b = gl.createBuffer(); return { b, vao: instancedVAO(gl, this.corners, b, layout, stride), n: 0 }; };
     this.ves = mk([4, 3], 7); this.sheetLipids = mk([4, 3], 7);
     this.nt = mk([3, 4, 4], NT_STRIDE); this.scenery = mk([4, 4], 8); this.dyn = mk([4, 4], 8);
+    this.tubes = mk([4, 4, 4], 12); this.cellTubes = mk([4, 4, 4], 12);
     this.coats = mk([4, 4, 4], 12);          // the proteins on the vesicles around ours, each with the vesicle it stands on
     this.dynData = new Float32Array(BALL_MAX * 8);
     this.emptyVAO = gl.createVertexArray();
@@ -392,6 +397,13 @@ export class Scene {
     // vesicle the size slider allows must pass.
     const RMAX = 45 - 2.4 + D, Y0 = 45 - 2.4 + 2 * RHO0 + DOCK_GAP;
     const inWay = (rr, y, rad) => { for (let a = 0; a <= 175; a += 5) if (Math.hypot(Math.max(0, rr - Math.min(WALK.side, 10 + 0.9 * a)), y - Y0 - a) < RMAX + rad + 3) return true; return false; };
+    // Two microtubules, and a mitochondrion far behind: the terminal's power supply. A microtubule is stiff: over a micrometre it only bows.
+    const bow = (a, b, n, up) => Array.from({ length: n + 1 }, (_, i) => add(mixv(a, b, i / n), [0, 1, 0], up * Math.sin(PI * i / n)));
+    const tubes = [
+      { path: bow([-760, 300, -250], [720, 215, -430], 24, 22), rad: MT, c: TUBE, style: 5 },
+      { path: bow([-640, 470, 180], [560, 590, -180], 20, -26), rad: MT, c: TUBE, style: 5 },
+      { path: bow([-330, 430, -520], [300, 360, -640], 16, 34), rad: 118, c: [0.62, 0.30, 0.34], style: 3 }];
+    this.mito = [-60, 520, -570];
     const ves = []; this.reserve = null; this.docked = [];
     let guard = 0;
     while (ves.length < 230 && guard++ < 40000) {
@@ -399,7 +411,7 @@ export class Scene {
       const p = [rr * Math.cos(a), y, rr * Math.sin(a)];
       if (Math.hypot(p[0], p[1] - 10, p[2]) < 98) continue;
       if (inWay(Math.hypot(p[0], p[2]), y, rad)) continue;        // the way down to the release site stays clear
-      if (ves.some(v => Math.hypot(v[0] - p[0], v[1] - p[1], v[2] - p[2]) < v[3] + rad + 5)) continue;
+      if (ves.some(v => Math.hypot(v[0] - p[0], v[1] - p[1], v[2] - p[2]) < v[3] + rad + 5) || tubes.some((t) => fromPath(p, t.path) < t.rad + rad + 5)) continue;
       ves.push([...p, rad]);
       if (!this.reserve && p[2] < -90 && y > 110 && y < 190 && Math.abs(p[0]) < 120) this.reserve = [p[0], p[1] + rad, p[2]];
     }
@@ -411,21 +423,17 @@ export class Scene {
     this.around = ves.filter((v) => Math.hypot(v[0], v[2]) < 330 && v[1] < 330).sort((a, b) => Math.hypot(...a.slice(0, 3)) - Math.hypot(...b.slice(0, 3)));
     this.buildCoats(this.around);
     this.reserve = this.reserve || [ves[0][0], ves[0][1] + ves[0][3], ves[0][2]];
-    // A mitochondrion far behind: the terminal's power supply.
-    const m0 = [-330, 430, -520], m1 = [300, 360, -640];
-    for (let i = 0; i <= 26; i++) { const p = mixv(m0, m1, i / 26); ball(p[0], p[1] + Math.sin(i * 0.5) * 14, p[2], 118 + 10 * Math.sin(i * 0.9), [0.62, 0.30, 0.34], 3); }
-    this.mito = [-60, 520, -570];
-    // Microtubules and actin filaments.
-    const chain = (a, b, rad, step, c, style, wob) => {
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.ceil(len / step);
-      for (let i = 0; i <= n; i++) { const p = mixv(a, b, i / n); ball(p[0] + Math.sin(i * 0.11) * wob, p[1] + Math.cos(i * 0.07) * wob, p[2], rad, c, style); }
-    };
-    chain([-760, 300, -250], [720, 215, -430], 12.5, 9, [0.42, 0.62, 0.60], 0, 10);
-    chain([-640, 470, 180], [560, 590, -180], 12.5, 9, [0.42, 0.62, 0.60], 0, 14);
-    for (let i = 0; i < 12; i++) {
+    // Actin: two strands of beads wound round each other, each bead 2.75 nm farther along and turned by 166.7 degrees. A filament stays in the
+    // cytoplasm, clear of the vesicles, of the tubes and of the arriving vesicle's way.
+    this.actin = [];
+    for (let i = 0, tries = 0; i < 12 && tries < 4000; tries++) {
       const a = r() * TAU, rr = 150 + r() * 330, p = [rr * Math.cos(a), 60 + r() * 300, rr * Math.sin(a)];
-      const dir = norm([r() - 0.5, (r() - 0.5) * 0.8, r() - 0.5]), len = 140 + r() * 220;
-      chain(p, add(p, dir, len), 3.6, 4.2, [0.78, 0.44, 0.46], 0, 3);
+      const dir = norm([r() - 0.5, (r() - 0.5) * 0.8, r() - 0.5]), len = 140 + r() * 220, path = Array.from({ length: 41 }, (_, k) => add(p, dir, len * k / 40));
+      if (path.some((q) => q[1] < 12 || inWay(Math.hypot(q[0], q[2]), q[1], ACTIN) || ves.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < v[3] + ACTIN + 9) || tubes.some((t) => fromPath(q, t.path) < t.rad + ACTIN + 3)
+        || this.actin.some((o) => fromPath(q, o) < 2 * ACTIN + 3))) continue;
+      this.actin.push(path); i++;
+      const e = norm(cross(dir, [0, 1, 0])), f = cross(dir, e);
+      for (let k = 0; k * 2.75 <= len; k++) { const g = k * 166.7 * PI / 180, q = add(add(add(p, dir, k * 2.75), e, 1.6 * Math.cos(g)), f, 1.6 * Math.sin(g)); ball(q[0], q[1], q[2], 2.6, [0.78, 0.44, 0.46], 0); }
     }
     this.sceneryCell = out.length / 8;
     // Postsynaptic density: the scaffold that holds receptors under the release site.
@@ -436,6 +444,13 @@ export class Scene {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.scenery.b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
     this.scenery.n = out.length / 8;
+    this.terminal = { ves, tubes }; this.layTubes(this.tubes, tubes);
+  }
+  // Tubes along paths, for the tube shader: one instance for each piece of a path.
+  layTubes(to, tubes) {
+    const gl = this.gl, out = [];
+    for (const t of tubes) for (let i = 1, s = 0; i < t.path.length; i++) { const a = t.path[i - 1], b = t.path[i]; out.push(...a, t.rad, ...b, t.style, ...t.c, s); s += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, to.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW); to.n = out.length / 12;
   }
 
   // The vesicles around ours carry the same proteins as ours does, in the same numbers. Only what stands on the
@@ -482,33 +497,35 @@ export class Scene {
       const off = r() < 0.45 ? -1.5 + 2.9 * r() : null;
       this.neigh.push({ x, z, rad: 19 + r() * 5, off, t: off === null ? null : -Math.sign(off) * T_END * Math.pow(Math.abs(off) / 1.5, 3), k: 0.75 + 0.5 * r() });
     }
+    const tubes = [], along = (a, b, n, wob, wave) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), ph = r() * 9; return Array.from({ length: n + 1 }, (_, i) => { const q = mixv(a, b, i / n), x = L * i / n / wave + ph, w = Math.sin(x) * wob; return [q[0] + w, q[1] + Math.cos(x * 1.3) * wob * 0.3, q[2] - w * 0.6]; }); };
+    const clear = (path, rad) => { const fine = path.slice(1).flatMap((q, i) => [0.2, 0.4, 0.6, 0.8, 1].map((f) => mixv(path[i], q, f))); return !tubes.some((t) => fine.some((q) => fromPath(q, t.path) < t.rad + rad + 20)); };
+    // Actin stress fibres (bundles, 60 nm thick) along the footprint, and microtubules, 25 nm thick, running out from beside the nucleus.
+    for (let i = 0, tries = 0; i < 9 && tries < 200; tries++) {
+      const a = 0.5 + (r() - 0.5) * 0.7, off = (i - 4) * 1900 + r() * 500, hl = Math.sqrt(Math.max(0, CELL.r * CELL.r * 0.84 - off * off));
+      const cx = CELL.x - Math.sin(a) * off, cz = CELL.z + Math.cos(a) * off, path = Array.from({ length: 25 }, (_, k) => [cx + Math.cos(a) * hl * (k / 12 - 1), 95, cz + Math.sin(a) * hl * (k / 12 - 1)]);
+      if (clear(path, 30)) { tubes.push({ path, rad: 30, c: [0.62, 0.36, 0.40], style: 0 }); i++; }
+    }
+    for (let i = 0, tries = 0; i < 16 && tries < 400; tries++) {
+      const a = i / 16 * TAU + r() * 0.3, len = CELL.r * (0.55 + 0.33 * r()), path = along([CELL.x + Math.cos(a) * 2600, 900, CELL.z + Math.sin(a) * 2600], [CELL.x + Math.cos(a) * len, 175 + 200 * r(), CELL.z + Math.sin(a) * len], 48, 60, 900);
+      if (clear(path, MT)) { tubes.push({ path, rad: MT, c: TUBE, style: 5 }); i++; }
+    }
+    // Mitochondria.
+    for (let i = 0; i < 60 && tubes.filter((t) => t.style === 3).length < 9; i++) {
+      const [x, z] = inCell(), top = domeY(x, z);
+      if (top < 1500 || Math.hypot(x, z) < 1800 || Math.hypot(x - CELL.x, z - CELL.z) < 3300) continue;
+      const a = r() * TAU, len = 900 + r() * 1500, y = 500 + r() * Math.min(1800, top - 1100), rad = 210 + r() * 60, path = along([x, y, z], [x + Math.cos(a) * len, y + (r() - 0.5) * 300, z + Math.sin(a) * len], 16, 120, 900);
+      if (clear(path, rad) && path.every((q) => q[1] + rad + 60 < domeY(q[0], q[2]))) tubes.push({ path, rad, c: [0.66, 0.33, 0.37], style: 3 });
+    }
     // Vesicles deeper in the cytoplasm, out of the laser's reach.
+    const deep = [];
     for (let i = 0; i < 1700; i++) {
       const [x, z] = inCell(), top = domeY(x, z);
       if (top < 260 || Math.hypot(x, z) < 700) continue;
-      ball(x, 70 + (Math.min(top, 2600) - 170) * Math.pow(r(), 1.6), z, 19 + r() * 6, shade(COLORS.vesicle, 0.88 + 0.2 * r()), 2);
+      const q = [x, 70 + (Math.min(top, 2600) - 170) * Math.pow(r(), 1.6), z], rad = 19 + r() * 6, c = shade(COLORS.vesicle, 0.88 + 0.2 * r());
+      if (tubes.some((t) => fromPath(q, t.path) < t.rad + rad + 5) || deep.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < v[3] + rad + 3)) continue;
+      deep.push([...q, rad]); ball(...q, rad, c, 2);
     }
-    const chain = (a, b, rad, step, c, style, wob) => {
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.ceil(len / step), ph = r() * 9;
-      for (let i = 0; i <= n; i++) { const q = mixv(a, b, i / n), w = Math.sin(i * step / 900 + ph) * wob; ball(q[0] + w, q[1] + Math.cos(i * step / 700 + ph) * wob * 0.3, q[2] - w * 0.6, rad, c, style); }
-    };
-    // Mitochondria.
-    for (let i = 0; i < 22; i++) {
-      const [x, z] = inCell(), top = domeY(x, z);
-      if (top < 1500 || Math.hypot(x, z) < 1800 || Math.hypot(x - CELL.x, z - CELL.z) < 3300) continue;
-      const a = r() * TAU, len = 900 + r() * 1500, y = 500 + r() * Math.min(1800, top - 1100);
-      chain([x, y, z], [x + Math.cos(a) * len, y + (r() - 0.5) * 300, z + Math.sin(a) * len], 210 + r() * 60, 150, [0.66, 0.33, 0.37], 3, 120);
-    }
-    // Actin stress fibres (bundles, 60 nm thick) along the footprint, and microtubules, 25 nm thick, running out from beside the nucleus.
-    for (let i = 0; i < 9; i++) {
-      const a = 0.5 + (r() - 0.5) * 0.7, off = (i - 4) * 1900 + r() * 500, hl = Math.sqrt(Math.max(0, CELL.r * CELL.r * 0.84 - off * off));
-      const cx = CELL.x - Math.sin(a) * off, cz = CELL.z + Math.cos(a) * off;
-      chain([cx - Math.cos(a) * hl, 95, cz - Math.sin(a) * hl], [cx + Math.cos(a) * hl, 95, cz + Math.sin(a) * hl], 30, 20, [0.62, 0.36, 0.40], 0, 0);
-    }
-    for (let i = 0; i < 16; i++) {
-      const a = i / 16 * TAU + r() * 0.3, len = CELL.r * (0.55 + 0.33 * r()), o = [CELL.x + Math.cos(a) * 2600, 900, CELL.z + Math.sin(a) * 2600];
-      chain(o, [CELL.x + Math.cos(a) * len, 160 + 200 * r(), CELL.z + Math.sin(a) * len], 12.5, 11, [0.42, 0.62, 0.60], 0, 60);
-    }
+    this.cell = { ves: deep, tubes }; this.layTubes(this.cellTubes, tubes);
     this.cellStuff = { b: gl.createBuffer(), n: out.length / 8 };
     this.cellStuff.vao = instancedVAO(gl, this.corners, this.cellStuff.b, [4, 4], 8);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cellStuff.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
@@ -1024,6 +1041,8 @@ export class Scene {
     gl.uniform3f(u.uBall, 1, 0, 0); gl.bindVertexArray(this.dyn.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dyn.n);
     gl.uniform3f(u.uBall, 1, 1, 1); gl.bindVertexArray(this.scenery.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cam.dist > 1e5 ? 0 : vitro ? this.sceneryCell : this.scenery.n);
     gl.bindVertexArray(this.coats.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cam.dist > 2500 ? 0 : this.coatEnds[Math.min(this.coatEnds.length, Math.ceil(this.coatEnds.length * this.q / 0.6)) - 1]);      // a device that draws fewer lipids leaves out the far ones
+    const tubes = (t, on, clear) => { const v = common(P.tube); gl.uniform3f(v.uBall, 1, 1, clear); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.bindVertexArray(t.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 14, on ? t.n : 0); gl.disable(gl.CULL_FACE); };
+    tubes(this.tubes, cam.dist < 1e5, 1);
 
     // Transmitter.
     const full = this.glutamate, shown = Math.min(NT_MAX, Math.round(full * (this.q < 0.6 ? 0.55 : 1)));
@@ -1046,6 +1065,7 @@ export class Scene {
       u = common(P.ball); gl.uniform3f(u.uBall, 1, 1, 0);
       gl.bindVertexArray(this.cellStuff.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cam.dist > 2e5 ? 0 : this.cellStuff.n);
       gl.bindVertexArray(this.nuclei.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cam.dist > 3000 ? this.nuclei.n : 0);
+      tubes(this.cellTubes, cam.dist < 2e5, 0);
       u = common(P.mesh); mesh(this.bench.objective, 1, 0.7);
     }
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);

@@ -1,6 +1,7 @@
 // Shoulder: drawing. One WebGL2 program lights every surface; a cut plane can remove the near side of the
 // model (it fades where it is), and the cut faces of each solid are filled in with the stencil buffer.
-import { program, meshBuffers, normals, perspective, lookAt, mul4, rigid, project } from '../gl/gl.js?v=1d8ad641';
+import { program, meshBuffers, normals, perspective, lookAt, mul4, rigid, project } from '../gl/gl.js?v=e8357c70';
+import { fineBand } from './geom.js?v=e8357c70';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aTT;
@@ -45,18 +46,19 @@ void main(){
 const CVS = `#version 300 es
 layout(location=0) in vec3 aPos; uniform mat4 uVP; out vec3 vPos; void main(){ vPos = aPos; gl_Position = uVP * vec4(aPos, 1.0); }`;
 const CFS = `#version 300 es
-precision highp float; in vec3 vPos; out vec4 o; uniform vec3 uCol, uCol2, uWarm; uniform vec3 uW[48]; uniform int uWN;
-uniform vec3 uC[17]; uniform int uCN; uniform vec4 uCT; uniform float uTo;  // a muscle's middle line at uCN points from t = uCT.x to uCT.y
+precision highp float; in vec3 vPos; out vec4 o; uniform vec3 uCol, uCol2, uWarm; uniform vec4 uW[96]; uniform int uWN;
+uniform vec3 uC[17]; uniform int uCN; uniform vec4 uCT;  // a muscle's middle line at uCN points from t = uCT.x to uCT.y
 void main(){                                              // its cut turns to tendon (uCol2) from t = uCT.z to uCT.w,
   float f = 0.0;                                          // going by the nearest point of the middle line
   if (uCN > 1) { float bd = 1e9, bt = 0.0; for (int i = 0; i < 16; i++) { if (i + 1 >= uCN) break;
       vec3 a = uC[i], g = uC[i + 1] - a; float u = clamp(dot(vPos - a, g) / max(dot(g, g), 1e-6), 0.0, 1.0), d = distance(vPos, a + g * u);
       if (d < bd) { bd = d; bt = (float(i) + u) / float(uCN - 1); } }
-    float t = mix(uCT.x, uCT.y, bt); if (t > uTo) discard;  // no face past t = uTo (a hole)
+    float t = mix(uCT.x, uCT.y, bt);
     f = smoothstep(uCT.z, uCT.w, t); }
   vec3 c = mix(uCol, uCol2, f);
-  float w = 0.0;                                          // near a corner of the surface lit for impingement
-  for (int i = 0; i < 48; i++) { if (i >= uWN) break; w = max(w, 1.0 - smoothstep(0.8, 1.6, distance(vPos, uW[i]))); }
+  float w = 0.0;                                          // near a line of the surface lit for impingement (its two ends, and how lit each is)
+  for (int i = 0; i < 48; i++) { if (i >= uWN) break; vec4 a = uW[2 * i], g = uW[2 * i + 1] - a; float u = clamp(dot(vPos - a.xyz, g.xyz) / max(dot(g.xyz, g.xyz), 1e-6), 0.0, 1.0);
+    w = max(w, (a.w + g.w * u) * (1.0 - smoothstep(0.4, 1.6, distance(vPos, a.xyz + g.xyz * u)))); }
   o = vec4(mix(c, uWarm, w), 1.0);
 }`;
 
@@ -81,11 +83,12 @@ export function makeView(gl, model) {
   const soft = new Map();
   function softBuf(key, b) {
     if (!soft.has(key)) {
-      const n = b.rest.length, buf = meshBuffers(gl, n, new Uint16Array(b.mesh.idx), true);
-      const tt = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { tt[3 * i] = b.t[i]; tt[3 * i + 1] = b.at[i].s ?? 0.5; }
+      const fine = b.id === 'supra' || b.id === 'bursa' ? fineBand(b, 4) : null, N = b.rest.length, n = fine ? fine.n : N, idx = fine ? fine.idx : b.mesh.idx;   // these two are seen from close by
+      const buf = meshBuffers(gl, n, new Uint16Array(idx), true), t0 = new Float32Array(N * 3);
+      for (let i = 0; i < N; i++) { t0[3 * i] = b.t[i]; t0[3 * i + 1] = b.at[i].s ?? 0.5; }
+      const tt = fine ? fine.mixed(t0, new Float32Array(n * 3), 3) : t0;
       buf.setTT(tt);
-      soft.set(key, { buf, tt, nor: new Float32Array(n * 3), idx: b.mesh.idx, warm: null });
+      soft.set(key, { buf, tt, nor: new Float32Array(n * 3), idx, warm: null, fine, pos: fine ? new Float32Array(n * 3) : null, heat: fine ? new Float32Array(n) : null });
     }
     return soft.get(key);
   }
@@ -103,9 +106,11 @@ export function makeView(gl, model) {
       gl.stencilFunc(gl.ALWAYS, 0, 0xff); gl.stencilOpSeparate(gl.FRONT, gl.KEEP, gl.KEEP, gl.INCR_WRAP); gl.stencilOpSeparate(gl.BACK, gl.KEEP, gl.KEEP, gl.DECR_WRAP);
       count(it);
       gl.colorMask(true, true, true, true); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.ALWAYS);                              // nothing left stands before the cut: the edge of a surface that ends on it must not show through
       paint(it);
       gl.stencilFunc(gl.NOTEQUAL, 0, 0xff); gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO);
       gl.bindVertexArray(qvao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.depthFunc(gl.LEQUAL);
       if (it.hole) gl.clear(gl.STENCIL_BUFFER_BIT);         // (where the face is left out, the count is not yet zeroed)
     }
     gl.disable(gl.STENCIL_TEST);
@@ -130,9 +135,9 @@ export function makeView(gl, model) {
     for (const bo of bones) items.push({ buf: bo.b, M: rigid(scene.T[bo.body]), col: bo.soft ? COL.cartilage : COL.bone, col2: COL.bone, blend: [2, 3], capCol: bo.soft ? COL.cartilageCut : COL.boneCut, bone: true, key: bo.name, alpha: scene.faint?.[bo.name] ?? 1 });
     for (const s of scene.soft) {
       const sb = softBuf(s.key, s.b);
-      if (s.pos !== sb.last) { sb.buf.setPos(s.pos); sb.buf.setNor(normals(s.pos, sb.idx, sb.nor)); sb.last = s.pos; }
-      if ((s.warm || null) !== sb.warm && (s.warm || sb.warm)) { for (let i = 0; i < sb.tt.length / 3; i++) sb.tt[3 * i + 2] = s.warm ? s.warm[i] : 0; sb.buf.setTT(sb.tt); sb.warm = s.warm || null; }
-      items.push({ key: s.key, buf: sb.buf, M: I4, col: s.col, col2: s.col2 || s.col, blend: s.blend || [2, 3], glow: s.glow || 0, hole: s.hole, warm: s.warm ? 1 : 0, capCol: s.capCol || s.col, capCol2: s.capCol2, capG: s.capG, capTo: s.capTo, capWarm: s.capWarm, alpha: s.alpha ?? 1 });
+      if (s.pos !== sb.last) { const p = sb.fine ? sb.fine.fill(s.whole || s.pos, s.tear, sb.pos) : s.pos; sb.buf.setPos(p); sb.buf.setNor(normals(p, sb.idx, sb.nor)); sb.last = s.pos; }
+      if ((s.warm || null) !== sb.warm && (s.warm || sb.warm)) { const h = s.warm && sb.fine ? sb.fine.mixed(s.warm, sb.heat, 1) : s.warm; for (let i = 0; i < sb.tt.length / 3; i++) sb.tt[3 * i + 2] = h ? h[i] : 0; sb.buf.setTT(sb.tt); sb.warm = s.warm || null; }
+      items.push({ key: s.key, buf: sb.buf, M: I4, col: s.col, col2: s.col2 || s.col, blend: s.blend || [2, 3], glow: s.glow || 0, hole: s.hole, warm: s.warm ? 1 : 0, capCol: s.capCol || s.col, capCol2: s.capCol2, capG: s.capG, capWarm: s.capWarm, alpha: s.alpha ?? 1 });
     }
     for (let i = items.length - 1; i >= 0; i--) if (items[i].alpha < 0.01) items.splice(i, 1);
     gl.useProgram(P.p);
@@ -150,8 +155,8 @@ export function makeView(gl, model) {
       const q = new Float32Array([...cut.c0, ...cut.c1, ...cut.c3, ...cut.c2]);
       gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferSubData(gl.ARRAY_BUFFER, 0, q);
       caps(items, (it) => { gl.useProgram(P.p); put(it, 1, 1); }, (it) => {
-        gl.useProgram(C.p); gl.uniformMatrix4fv(C.u.uVP, false, VP); gl.uniform3fv(C.u.uCol, it.capCol); gl.uniform3fv(C.u.uCol2, it.capCol2 || it.capCol); gl.uniform1i(C.u.uCN, it.capG ? it.capG.pts.length / 3 : 0); if (it.capG) { gl.uniform3fv(C.u.uC, it.capG.pts); gl.uniform4fv(C.u.uCT, it.capG.t); gl.uniform1f(C.u.uTo, it.capTo ?? 2); }
-        gl.uniform3fv(C.u.uWarm, WARM); gl.uniform1i(C.u.uWN, it.capWarm ? it.capWarm.length / 3 : 0); if (it.capWarm && it.capWarm.length) gl.uniform3fv(C.u.uW, it.capWarm);
+        gl.useProgram(C.p); gl.uniformMatrix4fv(C.u.uVP, false, VP); gl.uniform3fv(C.u.uCol, it.capCol); gl.uniform3fv(C.u.uCol2, it.capCol2 || it.capCol); gl.uniform1i(C.u.uCN, it.capG ? it.capG.pts.length / 3 : 0); if (it.capG) { gl.uniform3fv(C.u.uC, it.capG.pts); gl.uniform4fv(C.u.uCT, it.capG.t); }
+        gl.uniform3fv(C.u.uWarm, WARM); gl.uniform1i(C.u.uWN, it.capWarm ? it.capWarm.length / 8 : 0); if (it.capWarm && it.capWarm.length) gl.uniform4fv(C.u.uW, it.capWarm);
       });
       gl.useProgram(P.p);
       gl.uniformMatrix4fv(P.u.uVP, false, VP); gl.uniform3fv(P.u.uEye, eye); gl.uniform4fv(P.u.uPlane, cut.plane); gl.uniform3fv(P.u.uWarm, WARM);

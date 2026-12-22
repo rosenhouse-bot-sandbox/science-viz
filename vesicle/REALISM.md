@@ -103,7 +103,12 @@ The membranes do not come together by themselves. The SNARE proteins join at the
 ## Things of one kind look alike
 
 - The vesicles around ours have the same membrane, lipids and proteins as ours, and are about as big.
-- A filament is as thick as it is: a microtubule 25 nm, an actin filament 7 nm.
+- A filament is as thick as it is: a microtubule 25 nm, an actin filament 7 to 9 nm.
+- A microtubule is a tube of 13 strands, smooth from a distance and hollow. It is stiff: over a micrometre it only
+  bows. An actin filament is two strands of beads wound round each other. A mitochondrion has one unbroken skin.
+- Everything in the cytoplasm takes up its own room. No filament runs through a vesicle, another filament or a
+  mitochondrion, none passes through a membrane, and all of them are inside the cell.
+- A cut through a microtubule shows an open pipe. A cut through a bundle of actin shows filaments side by side.
 - Something in the way of the view may fade out. It does not shrink, slide aside or show a cut face, because its
   size and place are facts about it.
 - Fluid between us and a thing makes the thing look like the background. It never makes it brighter or

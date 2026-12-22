@@ -1,10 +1,10 @@
 // Overshoot saccades: the controller. The state is the zoom (0 Screen, 1 Eyes, 2 Muscles), healthy or poor pursuit,
 // how fast time runs, and the target. The simulation in model.js moves the eyes; scene.js draws them.
-import { makeSim, STEP, INSET_DEG, TRACE_S, SCREEN, MUSCLES, PURSUIT, learnTime, onScreen, gazeOf, eyeGaze, listing, turnOf, rate, musclePath, rot } from './model.js?v=36d5478c';
-import { makeScene, camera } from './scene.js?v=36d5478c';
-import { SRC, CONDITIONS, SACCADES, CAPTIONS, NOTE, NOTE_SRC, MODEL, MODEL_SRC, INSET, COUNT, TRACE } from './facts.js?v=36d5478c';
-import { gamepad } from '../gamepad/gamepad.js?v=36d5478c';
-import { touchSliders } from '../touch/slider.js?v=36d5478c';
+import { makeSim, STEP, INSET_DEG, TRACE_S, SCREEN, MUSCLES, PURSUIT, learnTime, onScreen, gazeOf, eyeGaze, listing, turnOf, rate, musclePath, rot } from './model.js?v=5f7524ea';
+import { makeScene, camera } from './scene.js?v=5f7524ea';
+import { SRC, CONDITIONS, SACCADES, CAPTIONS, NOTE, NOTE_SRC, MODEL, MODEL_SRC, INSET, COUNT, TRACE } from './facts.js?v=5f7524ea';
+import { gamepad } from '../gamepad/gamepad.js?v=5f7524ea';
+import { touchSliders } from '../touch/slider.js?v=5f7524ea';
 
 const PINCH = 0.9;   // scales of zoom for each e-fold of finger spread: one full spread is about one scale, as on Maple and Engine
 
@@ -36,10 +36,10 @@ const TRACE_DEG = 3;                                // the trace in the panel sh
 
 // ---- what the eyes and muscles are doing now ----
 function compute() {
-  const s = sim.s, P = onScreen(s.E[0], s.E[1]), ve = s.Ve, speed = [ve[1], -ve[0], 0];
+  const s = sim.s, P = onScreen(s.E[0], s.E[1]), speed = [s.Vp[1], -s.Vp[0], 0], burst = sim.burst();
   const eyes = [1, -1].map((side) => {
     const dir = eyeGaze(side, P), R = listing(dir), turn = turnOf(dir), drive = {}, rates = {};
-    for (const m of MUSCLES) { rates[m.id] = rate(m.id, side, turn, speed); drive[m.id] = rates[m.id] / 400; }
+    for (const m of MUSCLES) { rates[m.id] = rate(m.id, side, turn, speed, burst); drive[m.id] = rates[m.id] / 400; }
     return { side, R, dir, drive, rates, pick: st.pick };
   });
   // where overshoot saccades landed, for as long as their dots stay on the trace in the panel. `age` runs from 0 to 1.

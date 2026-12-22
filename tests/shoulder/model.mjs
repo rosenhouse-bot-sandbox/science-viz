@@ -47,8 +47,8 @@
 //    other angles for them than the model uses.
 import { model, bones } from './load.mjs';
 import { solid } from '../../js/shoulder/solid.js';
-import { CLEAR, ROTS, closest } from '../../js/shoulder/model.js';
-import { V } from '../../js/shoulder/geom.js';
+import { CLEAR, ROTS, TEAR, TORN as TEARS, closest } from '../../js/shoulder/model.js';
+import { V, K, binU, fineBand } from '../../js/shoulder/geom.js';
 import { EX_POSE } from '../../js/shoulder/exercises.js';
 import { EXERCISES, MODEL_NOTE } from '../../js/shoulder/facts.js';
 import { measured, inRange, DIAM } from './axford.mjs';
@@ -429,6 +429,29 @@ for (const ex of EXERCISES) {
   if (V.dot(dir, mid) < 0.8) fail(`the sleeper stretch starts with the forearm ${deg(V.dot(dir, mid)).toFixed(0)}° from across the chest`, EX_POSE.sleeper(0));
 }
 
+// 15. the tendon as it is drawn from close by (fineBand): it runs through the model's slices, a line along its last part has no corner, and a
+// full tear leaves a round closed end with nothing across the hole
+const close = { bend: 0, was: 0, film: 0 };
+{
+  const F = 4, M = 2 * K, su = model.built.find((b) => b.id === 'supra'), f = fineBand(su, F), at = (o, r, j) => { const q = 3 * (r * M + j); return [o[q], o[q + 1], o[q + 2]]; };
+  const angle = (a, b, c) => deg(Math.min(1, V.dot(V.norm(V.sub(b, a)), V.norm(V.sub(c, b))))), from = Math.ceil(0.7 * (f.rings - 1) / F) * F;
+  for (const elev of [0, 40, 80, 120]) {
+    const P = { elev, plane: 30, rot: 0, elbow: 90 }, w = model.muscle(su, model.pose(P)).whole, o = f.fill(w, null, new Float32Array(3 * f.n));
+    for (let i = 0; i < su.S; i++) for (let j = 0; j < M; j++) if (V.len(V.sub(at(o, i * F, j), at(w, i, j))) > 1e-3) fail('the close view of the tendon leaves the model\'s slices', P);
+    if (elev === 0) for (let j = 3; j < K - 3; j++) {
+      for (let r = from + 1; r < f.rings - F; r++) close.bend = Math.max(close.bend, angle(at(o, r - 1, j), at(o, r, j), at(o, r + 1, j)));
+      for (let i = from / F + 1; i < su.S - 1; i++) close.was = Math.max(close.was, angle(at(w, i - 1, j), at(w, i, j), at(w, i + 1, j)));
+    }
+    const t = f.fill(w, TEARS.full, new Float32Array(3 * f.n)), thick = (q, r, j) => V.len(V.sub(at(q, r, j), at(q, r, M - 1 - j)));
+    for (let r = 0; r < f.rings; r++) for (let j = 0; j < K; j++) {
+      const u = r / (f.rings - 1), s = binU(j), left = thick(t, r, j), full = thick(o, r, j), inside = u >= TEAR.from - 1e-9 && s >= TEAR.s0 - 1e-9 && s <= TEAR.s1 + 1e-9;
+      if (inside) { close.film = Math.max(close.film, left); if (left > 1e-3) fail(`something is left in a full tear: ${left.toFixed(2)} mm`, P); }
+      else if (left < 0.4 * full) fail(`beside a full tear the tendon thins to a film (${(left / full).toFixed(2)} of its thickness at ${u.toFixed(3)}, ${s.toFixed(2)})`, P);
+    }
+  }
+  if (close.bend > 10) fail(`the tendon has a corner of ${close.bend.toFixed(0)}° in the close view`, {});
+}
+
 console.log(`${N} random arm positions, seed ${SEED}, and ${poses.length - N} from the exercises`);
 for (const b of model.built) { const l = lens[b.id]; console.log(`  ${b.id.padEnd(8)} length ${Math.min(...l).toFixed(2)} to ${Math.max(...l).toFixed(2)} of rest; worst new points in bone ${(100 * worstNew[b.id]).toFixed(1)}%`); }
 console.log('  leverage against measured (Axford 2024): ' + Object.entries(against).map(([id, a]) => `${id} ${a.ang.toFixed(0)}° off, ${a.size.toFixed(2)} times`).join('; '));
@@ -437,6 +460,7 @@ console.log(`  a slice leans over ${LEAN.deg}° more than at rest in ${(100 * ta
 console.log('  slices lean at most (more than at rest): ' + model.built.filter((b) => !DELT.includes(b.id)).map((b) => `${b.id} ${worstLean[b.id].toFixed(0)}°`).join(', ') + '; volume of rest: ' + model.built.map((b) => `${b.id} ${Math.min(...vols[b.id]).toFixed(2)} to ${Math.max(...vols[b.id]).toFixed(2)}`).join(', '));
 console.log(`  the deltoid: a corner moves at most ${sheet.step.toFixed(1)} mm for one degree (${sheet.stepAt}); its ends stay within ${sheet.ends.toFixed(1)} mm of their places on the bones; its fibers are ${sheet.len.map((x) => x.toFixed(2)).join(' to ')} times as long as the model's`);
 console.log(`  most of one part inside another: ${(100 * shape.parts).toFixed(0)}% (${shape.partsAt}); widest gap between parts of the deltoid, more than at rest: ${shape.gap.toFixed(1)} mm (${shape.gapAt}); healthy tendon thinnest ${shape.thin.toFixed(2)} of rest; bursa's sharpest bend ${shape.bend.toFixed(0)}°, deepest in bone ${shape.deep.toFixed(1)} mm; a partial tear open by at least ${(100 * shape.torn).toFixed(0)}% of the thickness; smallest gap in a pull with the ball riding up ${shape.pullGap.toFixed(2)} mm; arm bone nearest the ribs in an exercise ${shape.rib.toFixed(0)} mm (${shape.ribAt})`);
+console.log(`  from close by, the tendon turns at most ${close.bend.toFixed(1)}° at one place along it (${close.was.toFixed(1)}° from slice to slice in the model)`);
 console.log(`  at rest, out 60°, in 60°, out to the side 90°: ` + ['infra', 'tminor', 'subscap', 'supra', 'deltM'].map((k) => `${k} ${rest[k].toFixed(2)}/${out[k].toFixed(2)}/${inn[k].toFixed(2)}/${abd[k].toFixed(2)}`).join(', '));
 if (fails.length) { console.log(`\n${fails.length} failed:`); for (const f of fails.slice(0, +(process.env.SHOW || 40))) console.log('  ' + f); process.exit(1); }
 console.log('all passed');

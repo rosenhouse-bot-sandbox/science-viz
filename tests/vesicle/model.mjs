@@ -63,6 +63,20 @@ function cloud(p, diam) {
   return { mol, N, R };
 }
 
+check('what lies in the cytoplasm is whole: nothing runs through a vesicle, a tube, a filament or a membrane, and a tube has no corner', () => {
+  need(scene, ['terminal', 'cell', 'actin'], 'the surroundings');
+  const at = (path) => path.slice(1).flatMap((q, i) => range(0, 1, 8).map((f) => q.map((x, m) => path[i][m] * (1 - f) + x * f)));
+  const lay = [['the terminal', [...scene.terminal.tubes, ...scene.actin.map((path) => ({ path, rad: SC.ACTIN }))], scene.terminal.ves], ['the cell', scene.cell.tubes, scene.cell.ves]];
+  for (const [where, tubes, ves] of lay) {
+    if (tubes.length < 15 || ves.length < 200) fail(`${where}: only ${tubes.length} tubes and filaments and ${ves.length} vesicles`);
+    for (const t of tubes) for (const v of ves) if (SC.fromPath(v, t.path) < t.rad + v[3]) fail(`${where}: a tube or filament runs through a vesicle at ${v.slice(0, 3).map(Math.round)}`);
+    tubes.forEach((t, i) => { const p = at(t.path); for (const o of tubes.slice(i + 1)) if (p.some((q) => SC.fromPath(q, o.path) < t.rad + o.rad)) fail(`${where}: two tubes or filaments run through each other`);
+      if (p.some((q) => q[1] - t.rad < D)) fail(`${where}: a tube or filament goes through the cell membrane`);
+      if (where === 'the cell' && p.some((q) => q[1] + t.rad > VT.domeY(q[0], q[2]))) fail('the cell: a tube comes out through the top of the cell');
+      for (let k = 2; k < t.path.length; k++) { const [a, b, c] = t.path.slice(k - 2, k + 1), u = b.map((x, m) => x - a[m]), w = c.map((x, m) => x - b[m]), turn = Math.acos(Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / Math.hypot(...u) / Math.hypot(...w))) * 180 / PI; if (turn > (t.style === 3 ? 25 : 4)) fail(`${where}: a tube turns ${turn.toFixed(0)} degrees from one piece to the next`); } });
+  }
+});
+
 check('one clock: glutamate spreads farthest, then lipids, then proteins, and leaves the patch in the Release stage', () => {
   need(KI, ['lipidSpread', 'proteinSpread'], 'spreads on one clock');
   for (const diam of [30, 42, 70]) {

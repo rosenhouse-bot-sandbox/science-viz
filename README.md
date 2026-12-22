@@ -163,6 +163,9 @@ presynaptic membrane, drawn lipid by lipid and to scale in nanometres.
   own (`stir` in `profile.js`). They hold still so that the picture does. Real lipids trade places about ten million times a second.
 - The vesicles around ours are 38 to 48 nm across and carry the same proteins. The nearest have them drawn. Scenery in
   the way of the cutaway or the camera fades out.
+- Microtubules, mitochondria and bundles of actin are smooth tubes (`tubeFS` in `shaders.js`), and single actin filaments
+  are two strands of beads. They are laid so that none runs through a vesicle, a membrane or another tube
+  (`buildScenery` and `buildCell` in `scene.js`). The cutaway cuts through them: a microtubule is hollow, a bundle is not.
 - **Vesicle diameter** resizes the vesicle (and its glutamate load, at 150 mM).
 - **Cutaway, orbit, tilt, distance** fly the camera; drag, pinch and scroll work too.
 - Lipids keep the colour of the membrane they started in, so you can watch the two mix: the
@@ -709,7 +712,7 @@ What the page shows, and where each part comes from (`js/maple/model.js` unless 
   computed from): chlorophyll and carotenoids take it at a chloroplast, anthocyanin in a vacuole,
   each with a flash. So when the date changes, a dot keeps an old fate for at most the time it
   takes to cross one layer. How many dots fall goes with the light on the leaf (`lightAt`): in
-  December about a seventh as many as in June. So in summer the dots we see as blue and red stop
+  December about a sixth as many as in June. So in summer the dots we see as blue and red stop
   in the tall cells and many of those we see as green go on and out underneath; in a red leaf the
   dots we see as green stop in the vacuoles and those we see as red pass. The panel prints the model's shares at 450, 550 and 675 nm.
 - **The Sun** stands where it does at 4 PM Japan Standard Time at Kyoto (35° N, 135.75° E) on each
@@ -717,9 +720,10 @@ What the page shows, and where each part comes from (`js/maple/model.js` unless 
   37° up at midsummer and about 7.5° up on 18 December. 4 PM is the latest whole hour at which the
   Sun is still up through the leaf fall, so it never sets on this page. The light on a level leaf
   (`lightAt`) is the direct beam, 1.353 kW/m² × 0.7^(AM^0.678) (Meinel and Meinel 1976, as given by
-  PVEducation) with the air mass AM of Kasten and Young (1989), plus the sky's light: about a tenth
-  of the beam, and never less than twilight gives (about 400 lux at sunset, 3.4 lux at the end of
-  civil twilight). After sunset only the sky's light would be left: no lit side, no glint, no shadow.
+  PVEducation) with the air mass AM of Kasten and Young (1989), plus the sky's light, and never less than twilight
+  gives (about 400 lux at sunset, 3.4 lux at the end of civil twilight). How much of that beam comes through, and how large
+  the sky's share is, are set month by month from NASA's clear-sky record for Kyoto (POWER, about 4 PM, 2015 to 2024): in
+  hazy June the beam is a third weaker than in clean air and the sky gives 0.31 of it; in December, 0.12. After sunset only the sky's light would be left: no lit side, no glint, no shadow.
   The view is to the north, so the afternoon Sun is on the left and the followed leaf, on that side of the crown, is in the
   Sun at 4 PM on every date (the test checks that no leaf or limb stands in the way). The park and the tree are drawn in
   linear light: the beam, reddened by the air it crosses (`beamRGB`, Rayleigh's law), the blue light of the sky, and light
@@ -1116,8 +1120,10 @@ this in "What the clinic's note may mean". It opens on poor pursuit with oversho
   - Each saccade is sorted as catch-up, overshoot, anticipatory or back-up (Sanz et al.), with "on the target" meaning within 6.8% of the saccade's own size from the target's middle. That is how much measured saccades to a still target varied (de Brouwer et al. 2002, Table 1); using it this way is the page's choice. A saccade to a still target is past, short
     or on it.
   - The eyes obey Listing's law and both aim at the same point on the screen. Muscle paths run straight from their origins to the eye and around it (no pulleys; the page says so). Where two muscles cross, one lies on the eye and the other rides over it: the superior rectus over the superior oblique's tendon, the inferior oblique over the inferior rectus. Rectus insertions follow
-    Apt and Call (1982). Nerve signals are 100 + 4 × position + 0.95 × speed spikes/s along each
-    muscle's pull (Robinson 1970, monkeys), never below zero, so the opposing muscle falls silent in a saccade faster than about 105°/s. One rule for all six muscles is the page's choice. Muscles are drawn brighter red with a higher signal, and their outlines do not change with it.
+    Apt and Call (1982). Nerve signals are 100 + 4 × position + 0.95 × speed spikes/s
+    (Robinson 1970, monkeys), never below zero. A saccade's burst starts and ends 4.4 ms ahead of the movement (King et al. 1981),
+    and the opposing muscle's cell is silent for as long, however small the saccade (Sparks 2002). The cells of the inner and outer
+    muscles count sideways, and those of the other four count up, down and twist. Muscles are drawn brighter red with a higher signal, and their outlines do not change with it.
 - **Panel**: a trace of how far the eyes are ahead of the target or behind it over the last 2 s (orange dots where overshoot saccades landed; the line is broken at each turn of the target, with a thin line drawn in gold there), where the last saccade landed, the measured gain, how many of the
   last 5 s's saccades overshot, and the last saccade's size, duration and top speed. "Each muscle" lists
   all six with their nerve signals; pointing at one lights it in gold.
@@ -1210,7 +1216,9 @@ the rest turn with it. A Take apart slider spreads the parts out along each gear
     and draws the spindle 60 times slower than its stated speed (the tool line says so). On the mill the table
     carries the work under a still spindle. The mill is drawn with its column, knee and saddle, a head that tilts on
     its ram, or, for the gear cutter, an arm over the arbor with a bracket at the arbor's far end. What stands on the
-    table is bolted into its slots. Setting a part up again by hand is not shown. Spindle speeds suit HSS tools in
+    table is bolted into its slots. Chips leave the way the edge pushes them, over the top of a lathe's bit or along the path
+    of a mill cutter's teeth, and lie where their fall ends (`js/gears/chips.js`). How fast they leave and how widely they
+    scatter are the picture's choice. Setting a part up again by hand is not shown. Spindle speeds suit HSS tools in
     free-cutting brass. A form cutter on a tilted head is how a home shop makes a bevel gear; the
     tooth is then an approximation, which is why the drawing says to check the mesh in pairs.
   - Tests: `node tests/gears/make.mjs` (no browser) plays every plan and fails if the finished part differs from

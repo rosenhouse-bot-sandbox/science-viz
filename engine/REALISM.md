@@ -37,6 +37,7 @@ Gas enters and leaves a cylinder only through an open valve.
 
 - With both valves shut the amount of gas is fixed. It gets denser evenly as the piston rises and thinner as it falls.
 - Gas goes through the ring-shaped gap round a valve's head. It never goes through the head, the roof, the wall or past the piston.
+- A shut valve is metal on metal all round its seat. The closing valve presses the last gas out of the gap, part of it into the port and part into the cylinder. None is left between the faces, and none gets past them.
 - The space above the piston at the top is never emptied. That burned gas stays and mixes into the next charge.
 - Gas comes in down the intake pipe and leaves down the exhaust pipe. None appears or vanishes anywhere else.
 - Every dot of gas that comes in leaves down the exhaust pipe in the end. Gas left over from one cycle is mixed through the next charge, so no gas stays in the cylinder for good.

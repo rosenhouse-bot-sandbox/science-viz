@@ -17,7 +17,7 @@ import { planOf, startOf, PARTS, by, SHOWN, LATHE_MAX, MILL_MAX } from '../../js
 import { timeline, makeReplay, outline, gapCut, lathePass, latheStart } from '../../js/gears/cut.js';
 import { gearSpec, spacerSpec, screwSpec, coreSpec, cutterProfile, sideSetting } from '../../js/gears/spec.js';
 import { holding, gripOf } from '../../js/gears/fixture.js';
-import { cutting } from '../../js/gears/chips.js';
+import { cutting, offBit, offCutter, offDrill, fall, land } from '../../js/gears/chips.js';
 import { dot, cross } from '../../js/gears/model.js';
 import { millTool, rotaryTool, gearCutter, colletMesh, milledMesh, TURN } from '../../js/gears/shop.js';
 import { gearMesh } from '../../js/gears/mesh.js';
@@ -236,6 +236,18 @@ for (const id of SHOWN) for (const part of PARTS) {
   // chips come only while an edge is in metal: every span of chips lies inside the part of a pass that cuts
   plan.forEach((op, oi) => { for (const [a, b, size] of cutting(plan, tl, oi)) { const g = tl.segs.find((q) => q.op === oi && a >= q.t0 - 1e-9 && b <= q.t1 + 1e-9); if (!g || !g.p.eng || !(size > 0)) fail(`${name}, setup ${oi + 1}: chips from ${a.toFixed(1)} to ${b.toFixed(1)} s with no cut`); } });
   console.log(`${name}: ${plan.length} setups, ${plan.reduce((a, op) => a + op.steps.length, 0)} steps, ${(tl.T / 60).toFixed(1)} min`);
+}
+// a chip leaves the way the edge pushes it, falls as anything falls, and lies on what is under it where it lands
+for (let i = 0; i < 400; i++) {
+  const b = offBit(i); if (!(b[1] > 0 && b[2] > 0)) fail(`chip ${i} leaves a lathe bit into the bit: ${b.map(Math.round)}`);
+  for (const [r, s] of [[[6, 0, 0], [0, 0, 1]], [[0, -25, 0], [0.6, 0, 0.8]], [[-20, 0, -15], [0, 1, 0]]]) {
+    const v = offCutter(i, r, s, TURN), e = [0, 1, 2].map((k) => TURN * (s[(k + 1) % 3] * r[(k + 2) % 3] - s[(k + 2) % 3] * r[(k + 1) % 3]));      // the edge's velocity there: spin × r
+    if (!(v[0] * e[0] + v[1] * e[1] + v[2] * e[2] > 0.6 * Math.hypot(...v) * Math.hypot(...e))) fail(`chip ${i} does not leave the way the cutter's teeth go`);
+  }
+  const at = [3, 40, 5], stairs = (q) => (q[0] < 10 ? 12 : -30), p = land(at, b, 1, stairs), h = stairs(p) + 0.3;
+  if (Math.abs(p[1] - h) > 1e-9) fail(`chip ${i} comes to rest at ${p[1].toFixed(1)}, ${(p[1] - h).toFixed(1)} mm off what is under it`);
+  const s = (p[2] - at[2]) / b[2], q = fall(at, b, s, 1); if (Math.abs(q[0] - p[0]) > 1e-6 || q[1] > h + 0.5 || q[1] < h - 6) fail(`chip ${i} does not lie where its fall ends`);
+  const d = offDrill(i, [0, 0, 1]); if (!(d[2] > 0)) fail(`chip ${i} goes into the hole it came from`);
 }
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);

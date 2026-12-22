@@ -43,8 +43,10 @@ Only the red belly shortens, to about half its longest working length at most. A
 - No pose needs a belly shorter than it can become. A muscle that would have to is slack there, and slack shows.
 - A tendon stays fixed to its place on the bone, unless the condition shown is a tear.
 - A slice across a muscle is a cross-section. It stays square to the muscle's length. A slice that leans means the muscle is sheared, which no pull does, and the drawn muscle then loses volume.
-- The drawn volume of a muscle is its volume at rest, within a few percent.
+- The drawn volume of a muscle is its volume at rest, within a few percent. Where bone presses a belly narrower, it bulges the other way.
 - Neighboring slices turn together. Where the line bends, the turn is shared by several slices, so the surface has no step.
+- A torn end is a rounded, closed surface. It does not thin out to a film.
+- Tendon is made of long fibers under pull, so its surface bends smoothly from end to end. It has no corners where one drawn piece meets the next.
 - A tear takes tendon away and moves none of what is left. A tear from below stays open, clear of the bone, at every lift. A full tear has nothing across it.
 - A cut that shows a tear runs through the tear however the arm is held. It follows the torn part as the tendon twists.
 - A tendon keeps its thickness. A tendon that is drawn thinner is being pressed, and the page says what presses it.

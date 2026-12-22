@@ -84,6 +84,7 @@ A part starts as stock that is bigger than it everywhere. Metal comes off only w
 - The finished part is the part in the drawing, size for size.
 - Every pass takes metal off. A pass through air is not in the plan.
 - The chips are the metal removed. They come from where the edge is in the metal, and a chip is as wide as the cut is deep. The pile stays for as long as the machine and what holds the work on it stay.
+- A chip leaves the way the edge pushes it: over the top face of a lathe's bit, along the path of a mill cutter's teeth, up the flutes of a drill. It falls under its weight and lies where the fall ends. A slide carries along the chips that lie on it.
 
 ## A round cutter cuts on its whole arc
 

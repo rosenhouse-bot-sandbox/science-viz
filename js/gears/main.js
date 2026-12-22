@@ -1,12 +1,12 @@
 // Gears on a cube and an octahedron: the controller. The state is which solid, how far the gears have turned, and
 // the camera. Dragging a gear turns it about its own axis, and every gear it meshes with follows.
-import { SHAPES, angles, rest, drive, dot, cross, norm, R_IN, R_OUT, MM, unitMM } from './model.js?v=6684d97b';
-import { makeScene, deskOf } from './scene.js?v=6684d97b';
-import { makeLook } from './look.js?v=6684d97b';
-import { KEY } from './facts.js?v=6684d97b';
-import { perspective, lookAt, mul4 } from '../gl/gl.js?v=6684d97b';
-import { gamepad } from '../gamepad/gamepad.js?v=6684d97b';
-import { touchSliders } from '../touch/slider.js?v=6684d97b';
+import { SHAPES, angles, rest, drive, dot, cross, norm, R_IN, R_OUT, MM, unitMM } from './model.js?v=9d9030e8';
+import { makeScene, deskOf } from './scene.js?v=9d9030e8';
+import { makeLook } from './look.js?v=9d9030e8';
+import { KEY, PLAIN } from './facts.js?v=9d9030e8';
+import { perspective, lookAt, mul4 } from '../gl/gl.js?v=9d9030e8';
+import { gamepad } from '../gamepad/gamepad.js?v=9d9030e8';
+import { touchSliders } from '../touch/slider.js?v=9d9030e8';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -228,6 +228,7 @@ function controls() {
 function start() {
   if (!gl) throw new Error('This browser does not offer WebGL 2.');
   look = makeLook(gl); scene = makeScene(gl, SHAPES, !!look);
+  $('plain').textContent = PLAIN; $('plain').hidden = !!look;
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); scene = null; });
   cv.addEventListener('webglcontextrestored', () => { look = makeLook(gl); scene = makeScene(gl, SHAPES, !!look); touch(); });
   $('loading').hidden = true;

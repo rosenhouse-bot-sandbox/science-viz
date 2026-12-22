@@ -2,11 +2,11 @@
 // carriage, cross slide, compound, tool post, tailstock) and a knee mill (table, vise, spin indexer, tilting dividing
 // head, a head that tilts), drawn round the part being made. All sizes in millimeters; the machines are a typical
 // bench lathe's and a small knee mill's. The part's shape comes from cut.js; nothing here decides it.
-import { program } from '../gl/gl.js?v=6684d97b';
-import { GLSL, withLit } from './look.js?v=6684d97b';
-import { grow, lathe, box, poly, sphere, gearMesh } from './mesh.js?v=6684d97b';
-import { bodyFaces, dot, cross, norm } from './model.js?v=6684d97b';
-import { outline } from './cut.js?v=6684d97b';
+import { program } from '../gl/gl.js?v=9d9030e8';
+import { GLSL, withLit } from './look.js?v=9d9030e8';
+import { grow, lathe, box, poly, sphere, gearMesh } from './mesh.js?v=9d9030e8';
+import { bodyFaces, dot, cross, norm } from './model.js?v=9d9030e8';
+import { outline } from './cut.js?v=9d9030e8';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aT;

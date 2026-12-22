@@ -60,7 +60,9 @@ Saccades of one size do not all land in one place. Sizes to a still target vary 
 
 Each eye has six muscles in three pairs. A muscle wraps part of the way round the ball to where it is fixed.
 
-- To turn an eye, one muscle of a pair pulls and the other relaxes. During a saccade the partner's nerve signal falls by as much as the puller's rises, and never below zero. So it stops in all but small, slow saccades.
+- To turn an eye, one muscle of a pair pulls and the other relaxes. During a saccade the partner's nerve cells fall silent, however small the saccade is.
+- Force takes time to build, and the eye drags. So a signal comes before its movement: the burst starts and ends about 4 ms ahead of the saccade.
+- A nerve cell follows either sideways movements or up and down ones. A sideways saccade leaves the signals of the other four muscles as they were.
 - For a look to the right, the outer muscle of the right eye and the inner muscle of the left eye pull together.
 - The pulling muscle's signal has a burst that goes with speed and a steady part that goes with position. The burst lasts as long as the saccade.
 - A muscle's length changes by the eye's radius times the angle turned: about 2 mm for 10°.

@@ -6,8 +6,8 @@
 import * as M from '../../js/maple/model.js';
 import { staleStamp } from '../stamp.mjs';
 import { buildTree, woodMesh, place, leafShape, SPOT, DROOP, LOBES, bladeAt, foldOf, onBlade } from '../../js/maple/tree.js';
-import { qrot } from '../../js/maple/gl.js';
-import { SEC, CELL, TOUCH, PIPES, loosePlaces, skinCells, sunWay } from '../../js/maple/world.js';
+import { qrot, ball } from '../../js/maple/gl.js';
+import { SEC, CELL, TOUCH, PIPES, loosePlaces, skinCells, sunWay, splits, SAG, NEAR_X, PX_CELLS, PX_TISSUE } from '../../js/maple/world.js';
 import { makeSunlight, DOT, SHARE, PIGS } from '../../js/maple/light.js';
 
 let fails = 0;
@@ -107,6 +107,10 @@ for (let l = 400; l <= 700; l += 10) ok(M.wavelengthRGB(l).every((v) => v >= 0 &
   // the light on the leaf: the dots of light fall at a rate in step with it (issue 56: light after sunset)
   const full = M.lightAt(172).total;
   ok(full > 50000 && full < 80000, `full summer light on a level leaf at 4 PM is 50,000 to 80,000 lux (${Math.round(full)})`);
+  // the beam and the sky at 4 PM against NASA's clear-sky record for Kyoto (POWER, hourly, 2015 to 2024, the mean of the two hours about 4 PM), W/m2, month by month
+  { const BEAM = [438, 537, 549, 558, 587, 558, 575, 578, 536, 474, 343, 336], SKY = [59, 89, 125, 149, 157, 174, 161, 138, 110, 71, 45, 39], LEN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let d = 1; for (let m = 0; m < 12; m++) { let b = 0, s = 0; for (let k = 0; k < LEN[m]; k++, d++) { const L = M.lightAt(d); b += L.beam / 110 / LEN[m]; s += L.sky / 110 / LEN[m]; }
+      ok(Math.abs(b / BEAM[m] - 1) < 0.05 && Math.abs(s / SKY[m] - 1) < 0.08, `month ${m + 1}: the beam and the sky at 4 PM are ${b.toFixed(0)} and ${s.toFixed(0)} W/m2; NASA's record has ${BEAM[m]} and ${SKY[m]}`); } }
   for (let h = 15; h <= 20; h += 0.25) for (let d = 1; d <= 365; d += 2) { const L = M.lightAt(d, h); if (L.deg < 0) { ok(L.total / full < 0.01, `once the Sun is down less than 1% of the summer light is left (${M.dateOf(d).text} at ${h} h: ${(L.total / full * 100).toFixed(2)}%)`); ok(L.direct === 0 || L.deg > -0.833, 'no direct sunlight after sunset'); } }
   { let prev = Infinity; for (let h = 15; h <= 19; h += 0.05) { const t = M.lightAt(300, h).total; ok(t <= prev + 1e-9, `the light only falls as the Sun goes down (${h.toFixed(2)} h)`); prev = t; } }
   for (let d = M.DAY_START; d <= M.DAY_END; d++) { const r = M.lightAt(d).rel; ok(r > 0 && r <= 1, 'the share of the year\'s most light is between 0 and 1'); }
@@ -166,6 +170,12 @@ for (let l = 400; l <= 700; l += 10) ok(M.wavelengthRGB(l).every((v) => v >= 0 &
   ok(deep < TOUCH + 0.6, `loose cells press together but do not run through each other (${deep.toFixed(2)} um at most)`);
   let air = 0, tries = 0; for (let x = -300; x < 300; x += 3.1) for (let y = 2; y < 28; y += 2.9) for (let z = SEC.lower + 2; z < top - 2; z += 2.7) { if (Math.hypot(near(x, SEC.veinX, SEC.veinEvery), z - SEC.veinZ) < SEC.veinR) continue; tries++; if (!L.some((c) => Math.hypot(c.cx - x, c.cy - y, c.cz - z) < c.rad)) air++; }
   ok(air / tries > 0.35 && air / tries < 0.75, `there is air between the loose cells (${(air / tries * 100).toFixed(0)}%)`);
+  // round things have round outlines: no flat side of a ball stands more than a pixel and a half inside the true round at the scale it is seen from
+  const inside = [0, 1, 2, 3, 4].map((n) => { const b = ball(n); let m = 0; for (let i = 0; i < b.idx.length; i++) { const u = b.idx[i] * 3, v = b.idx[i % 3 === 2 ? i - 2 : i + 1] * 3; m = Math.max(m, 1 - Math.hypot(b.pos[u] + b.pos[v], b.pos[u + 1] + b.pos[v + 1], b.pos[u + 2] + b.pos[v + 2]) / 2); } return m; });
+  inside.forEach((m, n) => ok(Math.abs(m - SAG[n]) < 0.0006, `a ball split ${n} times has edges ${m.toFixed(4)} of its half size inside the true round, as the page takes it (${SAG[n]})`));
+  let flat = 0; for (const c of L) for (const r of [c.rad - 0.6, 2.1]) flat = Math.max(flat, r * inside[splits(r, c.cx)] * (Math.abs(c.cx) < NEAR_X ? PX_CELLS : PX_TISSUE));
+  for (let x = -400; x <= 400; x += 10) for (const r of [CELL.plast[2], CELL.plast[2] * 1.45]) flat = Math.max(flat, r * inside[splits(r, x)] * (Math.abs(x) < NEAR_X ? PX_CELLS : PX_TISSUE));
+  ok(flat < 1.6, `the vacuoles and chloroplasts have round outlines (a flat side stands ${flat.toFixed(1)} pixels inside the round at most)`);
   // the skins: cells side by side, none in another, and no gap but the pores
   for (const low of [false, true]) { const S = skinCells(low), rows = new Map(); for (const c of S) (rows.get(c.at[1]) || rows.set(c.at[1], []).get(c.at[1])).push(c); let pores = 0;
     for (const [y, r] of rows) { r.sort((a, b) => a.at[0] - b.at[0]); ok(y - r[0].half[1] >= 0, 'no skin cell crosses the cut'); for (let i = 1; i < r.length; i++) { const g = r[i].at[0] - r[i].half[0] - r[i - 1].at[0] - r[i - 1].half[0]; if (low && g > 9) { pores++; continue; } ok(g > 0 && g < 1.2, `skin cells side by side meet and do not overlap (${g.toFixed(2)} um between two)`); } }

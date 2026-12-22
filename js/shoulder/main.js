@@ -1,16 +1,16 @@
 // Shoulder: the controller. The state is the zoom (0 Shoulder, 1 Joint, 2 Tendon), a condition or an exercise,
 // and the arm's lift and turn. Everything drawn and every number shown comes from model.js.
-import { unpack, makeModel, MUSCLES, clamp, smooth, apply, turn as turnDir } from './model.js?v=1d8ad641';
-import { V } from './geom.js?v=1d8ad641';
-import { makeView, COL } from './view.js?v=1d8ad641';
-import { SRC, DOES, ALONE, CONDITIONS, EXERCISES, MODEL_NOTE, MODEL_SRC } from './facts.js?v=1d8ad641';
-import { EX_POSE, EX_STILL, EX_SECONDS } from './exercises.js?v=1d8ad641';
-import { gamepad } from '../gamepad/gamepad.js?v=1d8ad641';
-import { touchSliders } from '../touch/slider.js?v=1d8ad641';
+import { unpack, makeModel, MUSCLES, TEAR, TORN, clamp, smooth, apply, turn as turnDir } from './model.js?v=e8357c70';
+import { V } from './geom.js?v=e8357c70';
+import { makeView, COL } from './view.js?v=e8357c70';
+import { SRC, DOES, ALONE, CONDITIONS, EXERCISES, MODEL_NOTE, MODEL_SRC } from './facts.js?v=e8357c70';
+import { EX_POSE, EX_STILL, EX_SECONDS } from './exercises.js?v=e8357c70';
+import { gamepad } from '../gamepad/gamepad.js?v=e8357c70';
+import { touchSliders } from '../touch/slider.js?v=e8357c70';
 
 const PINCH = 0.9;   // scales of zoom for each e-fold of finger spread: one full spread is about one scale, as on Maple and Engine
 
-const STAMP = '1d8ad641';                                        // written by tests/stamp.mjs: the data files' version
+const STAMP = 'e8357c70';                                        // written by tests/stamp.mjs: the data files' version
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv = $('view'), gl = cv.getContext('webgl2', { antialias: true, alpha: false, stencil: true, powerPreference: 'high-performance' });
@@ -40,15 +40,8 @@ let dirty = true, raf = 0, last = 0, fly = null, pull = null;   // pull: the fle
 const drawn = { n: 0 };
 
 // ---- what each condition does to the model (drawn sizes are said on screen in facts.js) ----
-const TEAR = { from: 0.84, s0: 0.3, s1: 0.7 };           // where the supraspinatus is torn: the last part of its length, the middle 0.4 of its width (the cut runs along the middle of it)
 const SHAPE = {
   tendinopathy: (t) => (t > 0.72 ? { thick: 1 + 0.5 * smooth((t - 0.72) / 0.1) } : null),
-};
-const TORN = {
-  // a full tear: the hole is cut out of the surface (hole, in compute), and the tendon there is also flattened to
-  // nothing over a little more than the hole, so that its edges are closed walls and the cut through it shows a gap
-  full: (t, s) => (t > TEAR.from - 0.03 && s > TEAR.s0 - 0.07 && s < TEAR.s1 + 0.07 ? { from: 0.49, to: 0.51 } : null),
-  partial: (t, s) => (t > TEAR.from && s > TEAR.s0 && s < TEAR.s1 ? { from: 0.5 * smooth((t - TEAR.from) / 0.04), to: 1 } : null),
 };
 const BURSA_MM = { healthy: 0.8, bursitis: 3 };
 const RIDE_UP = 3;                                       // mm the ball rides up with a large full-thickness tear (drawn)
@@ -118,14 +111,14 @@ function compute() {
     const alpha = delt ? Math.max(deltFade, stays(b.id)) : 1;
     if (alpha < 0.01) continue;
     const col = delt ? COL.deltoid : COL[b.id];
-    soft.push({ key: b.id, b, pos: m.pos, whole: m.whole, col, col2: COL.tendon, blend: delt ? [0.93, 1.0] : [0.74, 0.88], glow,
+    soft.push({ key: b.id, b, pos: m.pos, whole: m.whole, tear: b.id === 'supra' ? TORN[cond] : null, col, col2: COL.tendon, blend: delt ? [0.93, 1.0] : [0.74, 0.88], glow,
       hole: b.id === 'supra' && cond === 'full' ? [TEAR.from, 1.01, TEAR.s0, TEAR.s1] : null, capCol: col.map((x) => x * 0.85), capCol2: COL.tendonCut, alpha,
       warm: b.id === 'supra' ? warmFor(b, m, cond) : null });
   }
   // the supraspinatus's cut turns from muscle to tendon along it, as its surface does: each point of the cut takes the
   // color of the nearest point of the muscle's middle line, so that it follows the muscle however it bends
   const su = soft.find((x) => x.key === 'supra');
-  if (su) { const ctr = (t) => { const i = Math.round(t * (su.b.S - 1)); let m = [0, 0, 0]; for (let j = 0; j < 32; j++) m = V.add(m, [su.whole[3 * (i * 32 + j)], su.whole[3 * (i * 32 + j) + 1], su.whole[3 * (i * 32 + j) + 2]]); return V.mul(m, 1 / 32); }; const pts = []; for (let i = 0; i < 17; i++) pts.push(...ctr(0.6 + 0.4 * i / 16)); su.capG = { pts: new Float32Array(pts), t: [0.6, 1, 0.74, 0.88] }; su.capTo = cond === 'full' ? TEAR.from - 0.02 : 2; }   // (a full tear's hole has no cut face)
+  if (su) { const ctr = (t) => { const i = Math.round(t * (su.b.S - 1)); let m = [0, 0, 0]; for (let j = 0; j < 32; j++) m = V.add(m, [su.whole[3 * (i * 32 + j)], su.whole[3 * (i * 32 + j) + 1], su.whole[3 * (i * 32 + j) + 2]]); return V.mul(m, 1 / 32); }; const pts = []; for (let i = 0; i < 17; i++) pts.push(...ctr(0.6 + 0.4 * i / 16)); su.capG = { pts: new Float32Array(pts), t: [0.6, 1, 0.74, 0.88] }; }
   // the cut goes through the tendon where it is now: along the middle of its last part, where the tears are, and square
   // to its width there, so that whatever the pose it shows that part along its length
   let cut0 = CUT0 && { p: apply(T.scapula, CUT0.p), n: V.norm(turnDir(T.scapula, CUT0.n)) }, view0 = null;
@@ -140,8 +133,8 @@ function compute() {
   }
   // impingement: the lit corners near the cut light the cut face too
   if (su && su.warm && cut0) {
-    const c = { n: cut0.n, d: -V.dot(cut0.n, cut0.p) }, pts = [];
-    for (let i = 0; i < su.warm.length && pts.length < 144; i++) if (su.warm[i] > 0 && Math.abs(V.dot(c.n, [su.pos[3 * i], su.pos[3 * i + 1], su.pos[3 * i + 2]]) + c.d) < 2.5) pts.push(su.pos[3 * i], su.pos[3 * i + 1], su.pos[3 * i + 2]);
+    const c = { n: cut0.n, d: -V.dot(cut0.n, cut0.p) }, pts = [], at = (i) => [su.pos[3 * i], su.pos[3 * i + 1], su.pos[3 * i + 2]], by = (i) => Math.abs(V.dot(c.n, at(i)) + c.d) < 2.5;
+    for (let i = 0; i + 32 < 32 * su.b.S && pts.length < 48 * 8; i++) if ((su.warm[i] > 0 || su.warm[i + 32] > 0) && (by(i) || by(i + 32))) pts.push(...at(i), su.warm[i], ...at(i + 32), su.warm[i + 32]);   // the line from each corner to the next along the tendon
     su.capWarm = new Float32Array(pts);
   }
   // the bursa lies on the tendon as it is drawn at this pose (without the tendon, in a test, it moves by itself)
