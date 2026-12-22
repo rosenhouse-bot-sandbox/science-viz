@@ -26,6 +26,8 @@ export const GLASS_TOP = -GAP, GLASS_BOT = -GAP - 170 * UM, LENS_Y = GLASS_BOT -
 export const THETA_MAX = Math.asin(NA / N_GLASS) * 180 / Math.PI;   // steepest ray the objective can deliver
 export const EV = (nm) => 1239.84 / nm;              // photon energy in electron-volts
 const PI = Math.PI, D0 = 2;
+// Below the lens the drawn light fades: [depth under the front of the lens in mm, share of its strength from there on].
+export const FADE_END = 86, FADE = Array.from({ length: 12 }, (_, i) => [50 + 3 * i, 1 - (i + 0.5) / 12]);
 
 // What the laser does at the glass-water boundary for a given angle of incidence (s-polarised).
 export function optics(deg) {
@@ -108,7 +110,8 @@ export function buildBench(gl) {
   B.nuclei = nuc;
   // Fluorescence collected by the objective: a cone up to the NA limit, then a collimated beam.
   // One mesh per emission band (drawn in green for 510 nm and in orange for 589 nm); they add.
-  const cone = (em) => mesh(lathe([[0, GLASS_TOP, em], [1.45 * MM, Y, em], [NA * F_OBJ, Y - 3.2 * MM, em], [NA * F_OBJ, Y - 70 * MM, em]], 40));
+  // It goes on down to the camera; the picture stops following it below the lens, where it fades.
+  const cone = (em) => mesh(lathe([[0, GLASS_TOP, em], [1.45 * MM, Y, em], [NA * F_OBJ, Y - 3.2 * MM, em], ...FADE.map(([y, k]) => [NA * F_OBJ, Y - y * MM, [em[0], em[1], em[2], k]]), [NA * F_OBJ, Y - FADE_END * MM, em]], 40));
   B.emission = cone([0.25, 1.0, 0.35, 1]); B.emissionO = cone([1.0, 0.50, 0.10, 1]);
   return B;
 }
@@ -118,7 +121,8 @@ export function beamPath(o) {
   const t = Math.tan(o.th), x1 = (GLASS_TOP - LENS_Y) * t, x2 = F_OBJ * N_GLASS * Math.sin(o.th);
   const ex = [0.10, 0.72, 1.0], w = 30 * UM, seg = [];
   const leg = (sx, k) => {
-    seg.push({ a: [sx * x2, LENS_Y - 70 * MM, 0], b: [sx * x2, LENS_Y - 3.2 * MM, 0], w, c: ex, k });
+    seg.push({ a: [sx * x2, LENS_Y - FADE[0][0] * MM, 0], b: [sx * x2, LENS_Y - 3.2 * MM, 0], w, c: ex, k });
+    FADE.forEach(([y, f], i) => seg.push({ a: [sx * x2, LENS_Y - (i + 1 < FADE.length ? FADE[i + 1][0] : FADE_END) * MM, 0], b: [sx * x2, LENS_Y - y * MM, 0], w, c: ex, k: k * f }));
     seg.push({ a: [sx * x2, LENS_Y - 3.2 * MM, 0], b: [sx * x1, LENS_Y, 0], w, c: ex, k });
     seg.push({ a: [sx * x1, LENS_Y, 0], b: [0, GLASS_TOP, 0], w, c: ex, k });
   };

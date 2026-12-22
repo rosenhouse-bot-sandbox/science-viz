@@ -21,7 +21,7 @@
 // One objective serves both cameras, and no lens focuses every colour at the same depth. See
 // focalShift and pupil below for what that does to each picture.
 import { shape, D, ARRIVE } from './profile.js';
-import { N_GLASS, N_CELL, NA, GAP, CAM, LENS_Y, GLASS_TOP, LAMBDA_EM, LAMBDA_EM_O } from './vitro.js';
+import { N_GLASS, N_CELL, NA, GAP, CAM, LENS_Y, GLASS_TOP, LAMBDA_EM, LAMBDA_EM_O, FADE, FADE_END, MM } from './vitro.js';
 import { rng } from './glx.js';
 
 export const N_MEDIUM = 1.335, N_LIPID = 1.48, MEM = 4;     // medium and vesicle interior; bilayer; its thickness in nm
@@ -221,7 +221,8 @@ export class IrmCamera {
 // The reflection light's path at the scale of the bench: straight up the axis of the objective and
 // back down the same way, in the same form as the laser's segments in vitro.js.
 export function irmBeam(lambda) {
-  return [{ a: [0, LENS_Y - 70e6, 0], b: [0, GLASS_TOP, 0], w: 30e3, c: hue(lambda), k: 0.8 }];
+  const c = hue(lambda), leg = (y0, y1, k) => ({ a: [0, LENS_Y - y0 * MM, 0], b: [0, y1 === null ? GLASS_TOP : LENS_Y - y1 * MM, 0], w: 30e3, c, k });
+  return [leg(FADE[0][0], null, 0.8), ...FADE.map(([y, f], i) => leg(i + 1 < FADE.length ? FADE[i + 1][0] : FADE_END, y, 0.8 * f))];
 }
 
 // Contrast at the centre of the spot for a whole event, arrival included, for the trace.

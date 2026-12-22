@@ -2,7 +2,7 @@
 // Units are nanometres. y points into the sending cell; the cleft is below y = 0.
 import { program, instancedVAO, rng, sstep, lerp } from './glx.js';
 import { compute, surf, outline, drift, tethers, D, RHO0, CLEFT, TABW, BAREA, PH, ARRIVE, CA_IN, CA_BOUND, DOCK_GAP, SNARE_REACH, TETHER, WALK } from './profile.js';
-import { clock, unclock, kinetics, lipidSpread, proteinSpread, spreadAfter, released, arrivalTime, T_END, T_UNBIND, BOUND, PORE_T, D_GLU, REL_N } from './kinetics.js';
+import { clock, unclock, kinetics, lipidSpread, proteinSpread, spreadAfter, released, arrivalTime, T_END, T_UNBIND, BOUND, PORE_T, D_GLU, REL_N, calcium, ionAt, ionClock, ionTime, D_CA, D_NA, NA_EVERY, ION_X, T_CA_OFF, C2_SITES } from './kinetics.js';
 import * as SH from './shaders.js';
 import { irmBeam, irmOptics, hue } from './irm.js';
 import { optics, buildBench, beamPath, QUENCH, QUENCH_O, GAP, GLASS_TOP, GLASS_BOT, LENS_Y, MM, UM, F_OBJ, N_GLASS, CELL, SPOT, spot, domeY } from './vitro.js';
@@ -11,7 +11,10 @@ const PI = Math.PI, TAU = 2 * PI;
 export const PATCH = 120;            // radius of membrane drawn lipid by lipid
 const LIPID_AREA = 0.68;             // nm^2 per lipid in a fluid bilayer
 const GLU_PER_NM3 = 0.0903;          // 150 mM glutamate
-const NT_MAX = 26000, BALL_MAX = 11000;
+const NT_MAX = 26000, BALL_MAX = 12000, PHOTONS = 160;
+const ION_R = 0.34;                  // nm: calcium and sodium with the water they carry
+// Where calcium sits on a C2 domain, from its centre: in the loops at the end that meets the membrane.
+const CA_AT = [[0.9, -1.1, 0.4], [-0.7, -1.2, -0.5], [0.1, -1.3, -0.9]];
 export const NT_STRIDE = 11, NT_BIND = 190;       // floats per glutamate instance; the binders are among the first NT_BIND
 // How many copies of each protein the vesicle carries (Takamori et al., Cell 127:831, 2006: 69.8 synaptobrevins and
 // 15.2 synaptotagmins on an average vesicle), and how many of the synaptobrevins carry the tag on the microscope.
@@ -203,6 +206,7 @@ export class Scene {
     const mk = (layout, stride) => { const b = gl.createBuffer(); return { b, vao: instancedVAO(gl, this.corners, b, layout, stride), n: 0 }; };
     this.ves = mk([4, 3], 7); this.sheetLipids = mk([4, 3], 7);
     this.nt = mk([3, 4, 4], NT_STRIDE); this.scenery = mk([4, 4], 8); this.dyn = mk([4, 4], 8);
+    this.coats = mk([4, 4, 4], 12);          // the proteins on the vesicles around ours, each with the vesicle it stands on
     this.dynData = new Float32Array(BALL_MAX * 8);
     this.emptyVAO = gl.createVertexArray();
     this.S = null; this.key = ''; this.labels = [];
@@ -333,22 +337,56 @@ export class Scene {
     const kinds = [...Array(COPIES.synaptobrevin - 6).fill('free'), ...Array(30).fill('physin'), ...Array(10).fill('vglut'), ...Array(10).fill('rab'), ...Array(COPIES.synaptotagmin - 6).fill('syt')];
     const N = kinds.length, r3 = rng(29), pa = CUT_CENTRE + 2.2, pu = 0.33, CLEAR = 0.19;
     this.coat = []; this.free = [];
+    const sites = [];
     for (let j = 0; j < N; j++) {
-      const kind = kinds[(j * 47) % N]; let u = Math.sqrt(0.035 + 0.78 * (j + 0.5) / N), phi = j * 2.39996 + 0.4;
+      let u = Math.sqrt(0.035 + 0.78 * (j + 0.5) / N), phi = j * 2.39996 + 0.4;
       // Nothing stands under the proton pump: a site closer to it than its ring is moved out to the ring's edge.
       const dx = u * Math.cos(phi) - pu * Math.cos(pa), dz = u * Math.sin(phi) - pu * Math.sin(pa), dd = Math.hypot(dx, dz);
       if (dd < CLEAR) { const x = pu * Math.cos(pa) + dx / dd * CLEAR, z = pu * Math.sin(pa) + dz / dd * CLEAR; u = Math.hypot(x, z); phi = Math.atan2(z, x); }
-      const site = { kind, u, phi, g1: r3.gauss(), g2: r3.gauss(), rot: r3() * TAU };
-      if (kind === 'free') { site.tagged = this.free.length < COPIES.tagged - 6; this.free.push(site); } else this.coat.push(site);
+      const c = 1 - 2 * u * u, s = Math.sqrt(1 - c * c);
+      sites.push({ kind: null, u, phi, g1: r3.gauss(), g2: r3.gauss(), rot: r3() * TAU, dir: [s * Math.cos(phi), c, s * Math.sin(phi)] });
     }
+    // Which protein is at which site is chance, but no kind crowds into one part of the vesicle: each copy takes, out of
+    // eight open sites drawn at random, the one farthest from the others of its kind.
+    const r4 = rng(53), apart = (a, b) => Math.hypot(a.dir[0] - b.dir[0], a.dir[1] - b.dir[1], a.dir[2] - b.dir[2]);
+    const spreadOut = (open, n, others = []) => { const got = others.slice();
+      for (let i = 0; i < n; i++) {
+        let best = null, far = -1;
+        for (let t = 0; t < 8; t++) { const s = open[Math.floor(r4() * open.length)], d = got.length ? Math.min(...got.map((o) => apart(o, s))) : 0; if (d > far) { far = d; best = s; } }
+        got.push(best); open.splice(open.indexOf(best), 1);
+      }
+      return got; };
+    // Two of the Rab3 are the ones the tethers bind (TETHER in profile.js): the sites nearest the tethers' ends become
+    // Rab3, and stand exactly there for every size of vesicle (update).
+    const open = sites.slice(), held = tethers(18.6).map((T, k) => {
+      const l = Math.hypot(...T.site), at = { dir: T.site.map((v) => v / l) }, s = open.reduce((a, b) => (apart(at, a) < apart(at, b) ? a : b));
+      open.splice(open.indexOf(s), 1); s.tether = k; s.dir = at.dir; return s; });
+    for (const kind of ['rab', 'syt', 'vglut', 'physin']) for (const s of spreadOut(open, kinds.filter((k) => k === kind).length - (kind === 'rab' ? 2 : 0), kind === 'rab' ? held : [])) s.kind = kind;
+    for (const s of open) s.kind = 'free';
+    for (const s of spreadOut(open.slice(), COPIES.tagged - 6)) s.tagged = true;
+    for (const s of sites) (s.kind === 'free' ? this.free : this.coat).push(s);
     // The pump is far bulkier than the rest and diffuses slowly, so it ends up not far from where it came in.
     this.coat.push({ kind: 'pump', u: pu, phi: pa, g1: 0.28 * Math.cos(pa), g2: 0.28 * Math.sin(pa), rot: 0 });
+
+    // The calcium of one nerve impulse, and the sites it binds (kinetics.js): first the C2B domains of the six
+    // synaptotagmins at the fusion site, then their C2A domains, then the synaptotagmins on the rest of the vesicle.
+    const r5 = rng(61), [nA, nB] = C2_SITES, far = this.coat.filter((c) => c.kind === 'syt');
+    this.caSites = [];
+    this.syts.forEach((sy, k) => { for (let j = 0; j < nB; j++) this.caSites.push({ syt: k, b: true, j }); });
+    this.syts.forEach((sy, k) => { for (let j = 0; j < nA; j++) this.caSites.push({ syt: k, b: false, j }); });
+    far.forEach((sy, k) => { sy.syt = 6 + k; for (let j = 0; j < nA + nB; j++) this.caSites.push({ syt: 6 + k, b: j >= nA, j: j >= nA ? j - nA : j }); });
+    this.ca = calcium(this.channels.length, this.caSites.length, 6 * nB);
+    for (const ion of this.ca) ion.g = [r5.gauss(), r5.gauss(), r5.gauss()];
+    // The progress at which each front synaptotagmin's C2B domain is full, when it plunges into the cell membrane.
+    this.syts.forEach((sy, k) => { sy.full = unclock(Math.max(...this.ca.filter((i) => i.bind >= 0 && this.caSites[i.bind].syt === k && this.caSites[i.bind].b).map((i) => i.at))); });
+    // Sodium ions, for each AMPA receptor. Only about one in forty is drawn (NA_EVERY), and those are ones that come from far off.
+    for (const rc of this.receptors) if (!rc.nmda) rc.na = Array.from({ length: 80 }, () => { const a = r5() * TAU, g = 1.2 + r5(); return [g * Math.cos(a), g * Math.sin(a), r5.gauss()]; });
   }
 
   buildScenery() {
     const gl = this.gl, r = rng(3), out = [];
     const ball = (x, y, z, rad, c, style) => out.push(x, y, z, rad, c[0], c[1], c[2], style);
-    const amber = [0.80, 0.58, 0.30];
+    const amber = COLORS.vesicle;         // the same membrane as our vesicle's
     // Reserve pool of vesicles, and a few more docked along the active zone. None stands where the arriving vesicle
     // can go: its walk stays within WALK.side of the axis, less near the membrane (profile.js), and the largest
     // vesicle the size slider allows must pass.
@@ -369,7 +407,9 @@ export class Scene {
       const rad = 20 + r() * 3; ves.push([rr * Math.cos(a), rad + D + 3.5, rr * Math.sin(a), rad]);
       this.docked.push([rr * Math.cos(a), rr * Math.sin(a), rad]);
     }
-    for (const v of ves) ball(v[0], v[1], v[2], v[3], shade(amber, 0.85 + 0.3 * r()), 2);
+    for (const v of ves) ball(v[0], v[1], v[2], v[3], shade(amber, 0.92 + 0.12 * r()), 2);
+    this.around = ves.filter((v) => Math.hypot(v[0], v[2]) < 330 && v[1] < 330).sort((a, b) => Math.hypot(...a.slice(0, 3)) - Math.hypot(...b.slice(0, 3)));
+    this.buildCoats(this.around);
     this.reserve = this.reserve || [ves[0][0], ves[0][1] + ves[0][3], ves[0][2]];
     // A mitochondrion far behind: the terminal's power supply.
     const m0 = [-330, 430, -520], m1 = [300, 360, -640];
@@ -398,6 +438,35 @@ export class Scene {
     this.scenery.n = out.length / 8;
   }
 
+  // The vesicles around ours carry the same proteins as ours does, in the same numbers. Only what stands on the
+  // cytoplasmic side is drawn, as fewer balls: the rest is inside the membrane.
+  buildCoats(ves) {
+    const gl = this.gl, r = rng(71), out = [], C = COLORS;
+    const kinds = [...Array(COPIES.synaptobrevin).fill('free'), ...Array(30).fill('physin'), ...Array(10).fill('vglut'), ...Array(10).fill('rab'), ...Array(COPIES.synaptotagmin).fill('syt')];
+    this.coatEnds = [];                      // how many balls the coats take up to each vesicle, the nearest first
+    for (const v of ves) {
+      const order = kinds.map((k) => [r(), k]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), turn = r() * TAU, N = order.length;
+      const pump = norm([r.gauss(), 0.4 + r(), r.gauss()]);
+      const put = (n, e, a, h, rad, c, cat) => out.push(v[0] + n[0] * (v[3] + h) + e[0] * a, v[1] + n[1] * (v[3] + h) + e[1] * a, v[2] + n[2] * (v[3] + h) + e[2] * a, rad, c[0], c[1], c[2], 8 * cat, v[0], v[1], v[2], v[3]);
+      order.forEach((kind, j) => {
+        const y = 1 - 2 * (j + 0.5) / N, s = Math.sqrt(1 - y * y), ph = j * 2.39996 + turn, n = [s * Math.cos(ph), y, s * Math.sin(ph)];
+        if (n[0] * pump[0] + n[1] * pump[1] + n[2] * pump[2] > 0.93) return;                       // the pump's own room
+        const a = r() * TAU, t0 = norm(cross(n, Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), e = add(shade(t0, Math.cos(a)), cross(n, t0), Math.sin(a));
+        if (kind === 'free') for (const h of [0.5, 1.2, 1.9, 2.6]) put(n, e, h * 0.3, h, 0.4, C.synaptobrevin, 5);
+        else if (kind === 'physin') put(n, e, 0, 0.9, 1.0, C.physin, 16);
+        else if (kind === 'vglut') put(n, e, 0, 0.8, 1.2, C.vglut, 17);
+        else if (kind === 'rab') put(n, e, 0.4, 2.9, 1.5, C.rab, 18);
+        else for (const [x, h] of [[-1.2, 2.9], [1.4, 5.2]]) for (const d of [-0.7, 0.7]) put(n, e, x + d, h + 0.3 * d, 1.5, C.synaptotagmin, 6);
+      });
+      const e = norm(cross(pump, [0, 0, 1])), f = cross(pump, e);
+      for (const h of [0.6, 2.2, 3.8, 5.4]) put(pump, e, 0, h, 1.2, shade(C.pump, 0.9), 15);
+      for (let k = 0; k < 6; k++) { const d = add(shade(e, Math.cos(k * PI / 3)), f, Math.sin(k * PI / 3)); put(pump, d, 2.9, 8.3, 2.3, C.pump, 15); put(pump, d, 2.4, 11.0, 2.0, C.pump, 15); }
+      this.coatEnds.push(out.length / 12);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.coats.b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
+    this.coats.n = out.length / 12;
+  }
+
   // The rest of our cell at micrometre scale: the other vesicles near the glass (some of which
   // fuse earlier or later than the one in focus), and enough interior to give the view depth.
   buildCell() {
@@ -417,7 +486,7 @@ export class Scene {
     for (let i = 0; i < 1700; i++) {
       const [x, z] = inCell(), top = domeY(x, z);
       if (top < 260 || Math.hypot(x, z) < 700) continue;
-      ball(x, 70 + (Math.min(top, 2600) - 170) * Math.pow(r(), 1.6), z, 19 + r() * 6, shade([0.80, 0.58, 0.30], 0.8 + 0.35 * r()), 2);
+      ball(x, 70 + (Math.min(top, 2600) - 170) * Math.pow(r(), 1.6), z, 19 + r() * 6, shade(COLORS.vesicle, 0.88 + 0.2 * r()), 2);
     }
     const chain = (a, b, rad, step, c, style, wob) => {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.ceil(len / step), ph = r() * 9;
@@ -430,15 +499,15 @@ export class Scene {
       const a = r() * TAU, len = 900 + r() * 1500, y = 500 + r() * Math.min(1800, top - 1100);
       chain([x, y, z], [x + Math.cos(a) * len, y + (r() - 0.5) * 300, z + Math.sin(a) * len], 210 + r() * 60, 150, [0.66, 0.33, 0.37], 3, 120);
     }
-    // Actin stress fibres along the footprint, and microtubules running out from beside the nucleus.
+    // Actin stress fibres (bundles, 60 nm thick) along the footprint, and microtubules, 25 nm thick, running out from beside the nucleus.
     for (let i = 0; i < 9; i++) {
       const a = 0.5 + (r() - 0.5) * 0.7, off = (i - 4) * 1900 + r() * 500, hl = Math.sqrt(Math.max(0, CELL.r * CELL.r * 0.84 - off * off));
       const cx = CELL.x - Math.sin(a) * off, cz = CELL.z + Math.cos(a) * off;
-      chain([cx - Math.cos(a) * hl, 95, cz - Math.sin(a) * hl], [cx + Math.cos(a) * hl, 95, cz + Math.sin(a) * hl], 30, 55, [0.62, 0.36, 0.40], 0, 0);
+      chain([cx - Math.cos(a) * hl, 95, cz - Math.sin(a) * hl], [cx + Math.cos(a) * hl, 95, cz + Math.sin(a) * hl], 30, 20, [0.62, 0.36, 0.40], 0, 0);
     }
     for (let i = 0; i < 16; i++) {
       const a = i / 16 * TAU + r() * 0.3, len = CELL.r * (0.55 + 0.33 * r()), o = [CELL.x + Math.cos(a) * 2600, 900, CELL.z + Math.sin(a) * 2600];
-      chain(o, [CELL.x + Math.cos(a) * len, 160 + 200 * r(), CELL.z + Math.sin(a) * len], 26, 55, [0.42, 0.62, 0.60], 0, 60);
+      chain(o, [CELL.x + Math.cos(a) * len, 160 + 200 * r(), CELL.z + Math.sin(a) * len], 12.5, 11, [0.42, 0.62, 0.60], 0, 60);
     }
     this.cellStuff = { b: gl.createBuffer(), n: out.length / 8 };
     this.cellStuff.vao = instancedVAO(gl, this.corners, this.cellStuff.b, [4, 4], 8);
@@ -552,10 +621,15 @@ export class Scene {
         for (let t = 0.5; t <= 2 * D + 0.3; t += 0.55) ball(add(A.p, A.n, -t), 0.55, shade(c, 0.82));
         OWN = 0;
       }
-      // SNAP-25's two helices are joined by a loop that is lipid-anchored to the plasma membrane.
+      // SNAP-25's two helices are joined by a linker. Lipid tails on its first part, just after the first helix, hold it
+      // to the cell membrane. From there it runs back beside the bundle to where the second helix starts, at the far end.
       CAT = 4;
-      const ctrl = add(add(C0, dir, Lb * 0.5), Sx.n, -2.6), lc = shade(C.snap25, 0.8);
-      for (let i = 1; i < 12; i++) { const u = i / 12; ball(mixv(mixv(tips[1], ctrl, u), mixv(ctrl, heads[3], u), u), 0.3, lc); }
+      const F = at(0, aS, phiS + 2.6 / Math.max(4, Math.hypot(Sx.p[0], Sx.p[2]))), foot = add(F.p, F.n, 0.45), lc = shade(C.snap25, 0.8);
+      for (const s of [-0.35, 0.35]) for (const h of [-0.1, -0.6, -1.1, -1.6]) ball(add(add(F.p, er, s), F.n, h), 0.28, lc);
+      const ctrl = add(mixv(foot, heads[3], 0.35), et, 4.2);
+      const path = [[...tips[1], 0]];         // each point with its distance along the path, so that the chain's beads are evenly spaced
+      for (let i = 0; i <= 26; i++) { const u = i / 26, q = mixv(mixv(foot, ctrl, u), mixv(ctrl, heads[3], u), u), b = path[i]; q[1] = Math.max(q[1], D + 0.4); path.push([...q, b[3] + Math.hypot(q[0] - b[0], q[1] - b[1], q[2] - b[2])]); }
+      for (let i = 1, j = 1; i < 36; i++) { const d = path[27][3] * i / 36; while (path[j][3] < d) j++; ball(mixv(path[j - 1], path[j], (d - path[j - 1][3]) / (path[j][3] - path[j - 1][3])), 0.3, lc); }
       if (!anchors.snare || sn.phi % TAU > 2.9 && sn.phi % TAU < 3.6) anchors.snare = add(C0, dir, Lb * 0.6);
     });
 
@@ -567,7 +641,8 @@ export class Scene {
     CAT = 19;
     const ctr = vx([0, S.hV, 0]), rSite = R + D + 0.6, NB = 30, up = Math.sqrt(TETHER.rod * TETHER.rod - TETHER.lean * TETHER.lean);
     this.tetherEnds = [];
-    tethers(R).forEach((T, k) => {
+    const TS = tethers(R);
+    TS.forEach((T, k) => {
       const F = at(0, Av + PI * Math.pow(R * 0.9 + 12, 2), T.phi);
       if (!kept(F.p[0], F.p[2])) return;
       const er = T.er, tip = add(add(F.p, F.n, up), er, -TETHER.lean), c = C.tether;
@@ -597,14 +672,15 @@ export class Scene {
       if (k === 0) anchors.tether = tip;
     });
 
-    // Calcium is flowing in by CA_IN and has bound synaptotagmin by CA_BOUND.
-    const wCa = sstep(CA_IN, CA_BOUND, p);
+    // Where calcium binds on each synaptotagmin (caSites), filled in below as the synaptotagmins are placed.
+    const c2 = [];
     // The rest of the coat rides on the vesicle. Once the neck is wide enough for a protein, it spreads into the cell
     // membrane by its own random motion, far more slowly than the lipids around it.
     OWN = S.fused[0] ? 0 : 1;      // the coat rides on the vesicle
     this.coat.forEach((pr) => {
+      if (pr.tether !== undefined) { const v = TS[pr.tether].site, l = Math.hypot(v[0], v[1], v[2]); pr.u = Math.sqrt((1 - v[1] / l) / 2); pr.phi = Math.atan2(v[2], v[0]); }
       const site = freeSite(S, pr, p, gate[pr.kind]), A = at(0, site[0], site[1]);
-      if (!kept(A.p[0], A.p[2])) return;
+      if (!kept(A.p[0], A.p[2]) && pr.kind !== 'syt') return;
       const nrm = A.n, t0 = norm(cross(nrm, Math.abs(nrm[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), t1 = cross(nrm, t0);
       const cr = Math.cos(pr.rot), sr = Math.sin(pr.rot), e1 = add(shade(t0, cr), t1, sr), e2 = add(shade(t0, -sr), t1, cr);
       const P = (a, b, h) => add(add(add(A.p, e1, a), e2, b), nrm, h);      // a, b across the membrane, h out of it
@@ -625,10 +701,11 @@ export class Scene {
       } else if (pr.kind === 'syt') {
         // A synaptotagmin away from the fusion site. Its two C2 domains stand clear of the vesicle; calcium binds them too.
         CAT = 6; const c = C.synaptotagmin, a = P(-1.2, 0, 2.9), b = P(1.4, 0, 5.2);
+        c2[pr.syt] = [a, b].map((q) => CA_AT.map((o) => add(add(add(q, e1, o[0]), nrm, -o[1]), e2, o[2])));
+        if (!kept(A.p[0], A.p[2])) return;
         for (let t = 0.5; t <= 2 * D + 0.3; t += 0.55) ball(P(0, 0, -t), 0.55, shade(c, 0.8));
         strand(A.p, a, 4, 0.33, shade(c, 0.9)); strand(a, b, 3, 0.33, shade(c, 0.9));
         for (const q of [a, b]) for (const [x, y, z] of [[0.8, 0.5, 0], [-0.8, 0.5, 0], [0, -0.6, 0.8], [0, -0.6, -0.8]]) ball(add(add(add(q, e1, x), nrm, y), e2, z), 1.25, c);
-        if (wCa > 0.5) for (const o of [[0.9, 1.1, 0.4], [-0.7, 1.2, -0.5], [0.1, 1.3, -0.9]]) ball(add(add(add(b, e1, o[0]), nrm, o[1]), e2, o[2]), 0.3 * wCa, C.calcium, 1, 8);
       } else {
         // The proton pump (V-ATPase): a ring in the membrane, a stalk, and a head ten nanometres
         // across that stands well clear of everything else on the vesicle.
@@ -660,13 +737,14 @@ export class Scene {
     if (vitro) {
       // Fluorescence leaves in every direction; the objective below catches about half of it.
       // Every other one of these is a 589 nm photon from the orange protein, which starts before the pore opens.
+      // A photon keeps its size and flies on until it is out of the picture. A dim tag sends fewer, not smaller ones.
       const hash = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
-      const lits = [this.emit.filter((e) => e[2] > 0.12), this.emit.filter((e) => e[4] > 0.12)];
-      for (let j = 0; j < 80; j++) {
-        const o = j & 1, lit = lits[o]; if (!lit.length) continue;
-        const cyc = time * 0.5 + j * 0.6180339, ph = cyc % 1, id = Math.abs(Math.floor(cyc)) * 131 + j * 17, e = lit[id % lit.length];
-        const dy = 1 - 2 * hash(id + 0.3), a = hash(id + 0.7) * TAU, dr = Math.sqrt(1 - dy * dy), L = 170 * ph;
-        ball([e[0] + dr * Math.cos(a) * L, e[3] + dy * L, e[1] + dr * Math.sin(a) * L], 0.62 * (1 - ph) * Math.min(1, e[o ? 4 : 2] * 1.6), o ? C.emissionO : C.emission, 1, o ? 21 : 12);
+      const reach = 260 + 1.6 * Math.min(st.dist, 3000);
+      if (this.emit.length) for (let j = 0; j < PHOTONS; j++) {
+        const o = j & 1, cyc = time * 0.25 + j * 0.6180339, ph = cyc % 1, id = (Math.abs(Math.floor(cyc)) * 131 + j * 17) % 9973, e = this.emit[Math.floor(hash(id + 0.1) * this.emit.length)];
+        if (hash(id + 0.9) > e[o ? 4 : 2] * 1.6) continue;
+        const dy = 1 - 2 * hash(id + 0.3), a = hash(id + 0.7) * TAU, dr = Math.sqrt(1 - dy * dy), L = reach * ph;
+        ball([e[0] + dr * Math.cos(a) * L, e[3] + dy * L, e[1] + dr * Math.sin(a) * L], 0.45, o ? C.emissionO : C.emission, 1, o ? 21 : 12);
       }
       this.fluor = this.emit.reduce((t, e) => t + e[2], 0) / COPIES.tagged; this.fluorO = this.emit.reduce((t, e) => t + e[4], 0) / COPIES.tagged;
       if (st.dist > 4000) ball([0, -6, 0], 0.005 * st.dist, add(shade(C.emission, Math.min(1, 0.08 + this.fluor * 1.6)), C.emissionO, Math.min(1, this.fluorO * 1.6)), 1, 12);
@@ -683,7 +761,8 @@ export class Scene {
         const spread = spreadAfter(since, Math.round(nb.rad - 2));
         const lit = 36 * opt.at(h) * spot(nb.x, nb.z) * nb.k, amp = lit * (QUENCH + (1 - QUENCH) * u), ampO = lit * (QUENCH_O + (1 - QUENCH_O) * u);
         this.emitN.push([nb.x, nb.z, amp, spread, ampO]);
-        if (pc < 0.72) ball([nb.x, (nb.rad + D + 3.5) * (1 - sink), nb.z], nb.rad * (1 - 0.55 * sstep(0.5, 0.72, pc)), [0.86, 0.62, 0.30], 2, 1);
+        if (!kept(nb.x, nb.z)) continue;                 // the cutaway has taken the membrane it sits on
+        if (pc < 0.72) ball([nb.x, (nb.rad + D + 3.5) * (1 - sink), nb.z], nb.rad * (1 - 0.55 * sstep(0.5, 0.72, pc)), C.vesicle, 2, 1);
         const thin = 55 * 55 / (55 * 55 + spread * spread) / 36, glow = amp * thin, glowO = ampO * thin;
         // A soft glow on each side of the membrane, so a flash shows from inside the cell and from under the glass.
         // A vesicle that has not fused glows faintly in orange alone.
@@ -697,35 +776,33 @@ export class Scene {
     // plunge into the plasma membrane when calcium binds. These six are at the fusion site. Each is part of the
     // vesicle: it goes where the vesicle goes, and after fusion it spreads like the other proteins.
     CAT = 6;
-    const wDock = wCa * (1 - sstep(0.42, 0.62, p));
-    this.sytPos = [];
-    this.syts.forEach((sy) => {
+    this.syts.forEach((sy, k) => {
+      const wDock = sstep(sy.full, sy.full + 0.009, p) * (1 - sstep(0.42, 0.62, p));      // once calcium has filled its C2B domain
       const uv = Math.sqrt(Av / PI), st2 = Math.min(13, uv * 0.6), u0 = Math.sqrt(uv * uv - st2 * st2), sg = proteinSpread(p, R, gate.syt);
       const ux = u0 * Math.cos(sy.phi) + sg * sy.g1, uz = u0 * Math.sin(sy.phi) + sg * sy.g2, phi = sg > 0 ? Math.atan2(uz, ux) : sy.phi;
       const T = at(0, PI * (ux * ux + uz * uz), phi);
-      if (!kept(T.p[0], T.p[2])) return;
-      OWN = S.fused[0] ? 0 : 1;
       const er = [Math.cos(phi), 0, Math.sin(phi)], et = [-Math.sin(phi), 0, Math.cos(phi)];
       const rT = Math.hypot(T.p[0], T.p[2]);
       const pm = [T.p[0] / Math.max(rT, 1e-3) * (rT + 1), D + 1.9, T.p[2] / Math.max(rT, 1e-3) * (rT + 1)];
       const c2b = mixv(add(add(T.p, T.n, 5.2), et, 1.4), pm, wDock);
       const c2a = mixv(add(add(T.p, T.n, 2.9), et, -1.2), add(mixv(add(T.p, T.n, 2.6), c2b, 0.5), et, -2.6), wDock);
+      c2[k] = [c2a, c2b].map((q) => CA_AT.map((o) => add(q, o)));
+      if (!kept(T.p[0], T.p[2])) return;
       const c = C.synaptotagmin;
+      OWN = S.fused[0] ? 0 : 1;
       for (let t = 0.5; t <= 2 * D + 0.3; t += 0.55) ball(add(T.p, T.n, -t), 0.55, shade(c, 0.8));
       strand(T.p, c2a, 4, 0.33, shade(c, 0.9)); strand(c2a, c2b, 3, 0.33, shade(c, 0.9));
       for (const q of [c2a, c2b]) for (const [a, b, e] of [[0.8, 0.5, 0], [-0.8, 0.5, 0], [0, -0.6, 0.8], [0, -0.6, -0.8]]) ball(add(add(add(q, er, a), [0, 1, 0], b), et, e), 1.25, c);
-      if (wCa > 0.5) for (const o of [[0.9, -1.1, 0.4], [-0.7, -1.2, -0.5], [0.1, -1.3, -0.9]]) ball(add(c2b, o), 0.3 * wCa, C.calcium, 1, 8);
       OWN = 0;
-      this.sytPos.push(c2b);
       if (!anchors.syt) anchors.syt = vx(c2b);
     });
 
-    // Voltage-gated calcium channels, and the calcium that rushes in when one opens.
+    // Voltage-gated calcium channels. They open at PH.CA, when the nerve impulse arrives, and not before.
     CAT = 0;
-    // The channels open at PH.CA, when the nerve impulse arrives, and not before.
-    const caFlow = sstep(PH.CA, CA_IN, p) * (1 - sstep(0.2, 0.3, p));
+    const wall = vitro ? -GAP + 0.4 : -CLEFT + D + 0.4, doors = [];
     this.channels.forEach((ch, ci) => {
       const A = at(0, Av + PI * ch.r * ch.r, ch.phi);
+      doors.push({ x: A.p[0], z: A.p[2], cleft: -6.5, cell: 6, lo: wall, hi: -D - 0.4 });
       if (!kept(A.p[0], A.p[2])) return;
       const er = [Math.cos(ch.phi), 0, Math.sin(ch.phi)], et = [-Math.sin(ch.phi), 0, Math.cos(ch.phi)];
       const mid = [A.p[0], 0, A.p[2]];
@@ -736,18 +813,44 @@ export class Scene {
       ball(add(add(mid, er, 2.6), [0, 1, 0], -6.4), 2.5, shade(C.channel, 0.78));
       ball(add(add(mid, et, -2.4), [0, 1, 0], 5.6), 1.9, shade(C.channel, 0.7));
       if (ci === 0) anchors.channel = add(mid, [0, 1, 0], 6);
-      if (caFlow > 0.01) {
-        const tgt = this.sytPos[ci % Math.max(1, this.sytPos.length)] || [0, 6, 0];
-        for (let j = 0; j < 46; j++) {
-          if ((j * 0.618) % 1 > caFlow) continue;
-          const ph = (time * 0.34 + j * 0.3819 + ci * 0.21) % 1, wob = j * 12.9898;
-          const jx = Math.sin(wob) * 0.5, jz = Math.cos(wob * 1.7) * 0.5;
-          let q;
-          if (ph < 0.4) q = add(mid, [jx, lerp(-11, 5, ph / 0.4), jz]);
-          else { const u = (ph - 0.4) / 0.6; q = mixv(add(mid, [jx, 5, jz]), add(tgt, [Math.sin(wob * 2.3) * 7, Math.cos(wob * 3.1) * 4 + 3, Math.cos(wob * 2.9) * 7]), Math.sqrt(u)); }
-          ball(q, 0.34 * (1 - Math.pow(ph, 4)), C.calcium, 1, 8);
-        }
+    });
+
+    // The calcium itself: every ion of the impulse, wherever it is (ionAt in kinetics.js). In the cell it goes around the
+    // vesicles, not through them. An ion that binds goes around our vesicle to its site and stays there until T_CA_OFF.
+    const tNow = ionClock(p), tOff = ionTime(T_CA_OFF), cy = S.hV, Rv = S.Rc + D + 0.4;
+    const round = S.theta > 0.3 ? [{ c: [0, cy, 0], R: Rv }] : [];
+    for (const v of this.around) if (v[1] < 220) round.push({ c: v, R: v[3] + 0.4 });
+    const aside = (q) => {
+      for (const o of round) {
+        const x = q[0] - o.c[0], y = q[1] - o.c[1], z = q[2] - o.c[2], d2 = x * x + y * y + z * z;
+        if (d2 < o.R * o.R) { const d = Math.sqrt(d2) || 1e-6, k = (2 * o.R - d) / d; q = [o.c[0] + x * k, o.c[1] + y * k, o.c[2] + z * k]; }
       }
+      // The foot of the neck, where the sheet curves up: the inside of that curve is membrane.
+      const r = Math.hypot(q[0], q[2]);
+      if (S.fused[0] && r < S.c && r > 1e-6 && q[1] < S.rho) { const dr = r - S.c, dy = q[1] - S.rho, l = Math.hypot(dr, dy), m = S.rho - D - 0.4; if (l > m) { const r1 = S.c + dr * m / l; q = [q[0] * r1 / r, S.rho + dy * m / l, q[2] * r1 / r]; } }
+      if (q[1] < D + 0.5) q = [q[0], D + 0.5, q[2]];
+      return q;
+    };
+    // Around our vesicle from a to b, a share f of the way: the direction from its centre turns evenly, and so does the distance.
+    const around = (a, b, f) => {
+      const u = add(a, [0, cy, 0], -1), v = add(b, [0, cy, 0], -1), lu = Math.hypot(...u), lv = Math.hypot(...v);
+      const w = Math.acos(Math.max(-0.9999, Math.min(0.9999, (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / lu / lv))), s = Math.sin(w), l = lerp(lu, lv, f);
+      const q = add(add([0, cy, 0], u, l * Math.sin((1 - f) * w) / s / lu), v, l * Math.sin(f * w) / s / lv);
+      return [q[0], Math.max(q[1], D + 0.5), q[2]];
+    };
+    this.ions = { ca: [], na: [] };           // where every ion is, for the tests
+    const jig = (q, i, a) => add(q, [Math.sin(time * 2.1 + i), Math.sin(time * 1.7 + i * 1.3), Math.sin(time * 2.6 + i * 0.7)], a);
+    const ion = (list, i, q, c, cat, a) => { list[i] = q; if (Math.hypot(q[0], q[2]) < 900 && kept(q[0], q[2])) ball(jig(q, i * 1.7, a), ION_R, c, 1, cat); };
+    this.ca.forEach((I, i) => {
+      const door = doors[I.c], site = I.bind >= 0 ? this.caSites[I.bind] : null; let q;
+      if (!site || tNow < I.t + ION_X) { const a = ionAt(tNow - I.t, D_CA, I.g, door); q = a.where === 'cell' ? aside(a.q) : a.q; }
+      else {
+        const b = c2[site.syt][site.b ? 1 : 0][site.j];
+        if (tNow < I.at) q = around([door.x, door.cell, door.z], b, Math.sqrt((tNow - I.t - ION_X) / (I.at - I.t - ION_X)));
+        else if (tNow < tOff) q = b;
+        else { const s = Math.sqrt(2 * D_CA * (tNow - tOff)); q = aside([b[0] + s * I.g[0], b[1] + s * I.g[2], b[2] + s * I.g[1]]); }
+      }
+      ion(this.ions.ca, i, q, C.calcium, 8, site && tNow >= I.at && tNow < tOff ? 0 : 0.12);
     });
 
     // Adhesion molecules stitch the two cells together and set the width of the cleft.
@@ -771,6 +874,11 @@ export class Scene {
     let nearest = null;
     if (!vitro) this.receptors.forEach((rc, ri) => {
       rc.since = Math.max(...rc.bound.map((b) => arrivalTime(KIN, b.e, b.g, b.r)));
+      // Sodium goes through an AMPA receptor from the moment it opens until it lets its glutamate go.
+      if (rc.na) {
+        const t0 = ionTime(rc.since) + 0.3 * NA_EVERY, t1 = ionTime(T_UNBIND), ch = { x: rc.x, z: rc.z, cleft: yTop + 10.6, cell: -CLEFT - D - 3.4, lo: yTop + 0.4, hi: -D - 0.4 };
+        rc.na.forEach((g, j) => { const t = t0 + (j + (ri % 7) / 7) * NA_EVERY; if (t < t1) ion(this.ions.na, ri * 100 + j, ionAt(tNow - t, D_NA, g, ch).q, C.sodium, 0, 0.12); });
+      }
       if (!kept(rc.x, rc.z)) return;
       const has = rc.has = p > PH.PORE ? sstep(0, 0.03, p - unclock(rc.since)) * (rc.nmda ? 1 : 1 - sstep(-0.03, 0, p - unclock(T_UNBIND))) : 0, open = rc.nmda ? 0 : has;
       CAT = rc.nmda ? 10 : 9;
@@ -783,10 +891,6 @@ export class Scene {
         ball(px(1.7 + 0.5 * open, yTop + 1.0, 0), 1.3, shade(base, 0.9));
         ball(px(2.3, yTop + 3.9, 1.0), 1.85, lit);
         ball(px(2.5, yTop + 8.4 * k, 2.2), 2.0, shade(base, 1.05));
-      }
-      if (open > 0.3) for (let j = 0; j < 5; j++) {
-        const ph = (time * 0.55 + j * 0.2 + ri * 0.137) % 1, y = lerp(yTop + 7, -CLEFT - 16, ph), sp = y < -CLEFT - D ? (-CLEFT - D - y) * 0.22 : 0.15;
-        ball([rc.x + Math.sin(j * 7.1 + ri) * sp, y, rc.z + Math.cos(j * 5.3 + ri) * sp], 0.3 * open * (1 - ph * ph), C.sodium, 1, 0);
       }
       const score = Math.hypot(rc.x + 22, rc.z + 12);
       if (!rc.nmda && (!nearest || score < nearest.s)) nearest = { s: score, q: [rc.x, yTop + 10, rc.z] };
@@ -906,7 +1010,7 @@ export class Scene {
       gl.uniform2f(v.uAv, S.Av[0], S.Av[1]); gl.uniform2f(v.uRW, S.rW[0], S.rW[1]);
       gl.uniform2f(v.uSigma, sig[0], sig[1]); gl.uniform2f(v.uSeam, seam[0], seam[1]);
       gl.uniform4f(v.uGeo, D, CLEFT, BAREA, PATCH);
-      gl.uniform4f(v.uVes, this.vesMove.off[0], S.hV, this.vesMove.off[2], 0); gl.uniformMatrix3fv(v.uVesRot, true, this.vesMove.M);
+      gl.uniform4f(v.uVes, this.vesMove.off[0], S.hV, this.vesMove.off[2], S.extra); gl.uniformMatrix3fv(v.uVesRot, true, this.vesMove.M);
       gl.uniform3fv(v.uCol, [...C.vesicle, ...C.vesicleIn, ...C.plasma, ...C.plasmaOut, ...C.post, ...C.postIn]);
       gl.uniform1f(v.uHeadR, this.headR);
       return v;
@@ -919,6 +1023,7 @@ export class Scene {
     u = common(P.ball);
     gl.uniform3f(u.uBall, 1, 0, 0); gl.bindVertexArray(this.dyn.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dyn.n);
     gl.uniform3f(u.uBall, 1, 1, 1); gl.bindVertexArray(this.scenery.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cam.dist > 1e5 ? 0 : vitro ? this.sceneryCell : this.scenery.n);
+    gl.bindVertexArray(this.coats.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cam.dist > 2500 ? 0 : this.coatEnds[Math.min(this.coatEnds.length, Math.ceil(this.coatEnds.length * this.q / 0.6)) - 1]);      // a device that draws fewer lipids leaves out the far ones
 
     // Transmitter.
     const full = this.glutamate, shown = Math.min(NT_MAX, Math.round(full * (this.q < 0.6 ? 0.55 : 1)));
@@ -938,7 +1043,7 @@ export class Scene {
     const mesh = (m, alpha, shiny, glow = 0) => { gl.uniform3f(P.mesh.u.uMesh, alpha, shiny, glow); gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, m.inst); };
     if (vitro) {
       // Solid parts of the bench: the objective, and the nuclei of the cells in the dish.
-      u = common(P.ball); gl.uniform3f(u.uBall, 1, 0, 0);
+      u = common(P.ball); gl.uniform3f(u.uBall, 1, 1, 0);
       gl.bindVertexArray(this.cellStuff.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cam.dist > 2e5 ? 0 : this.cellStuff.n);
       gl.bindVertexArray(this.nuclei.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cam.dist > 3000 ? this.nuclei.n : 0);
       u = common(P.mesh); mesh(this.bench.objective, 1, 0.7);
@@ -948,7 +1053,7 @@ export class Scene {
     // Glow.
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
     u = ntU(P.ntHalo, grow * 3.4); gl.uniform1f(u.uGlow, 0.30); gl.bindVertexArray(this.nt.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nano ? shown : 0);
-    u = common(P.ballHalo); gl.uniform3f(u.uBall, 4.2, 0, 0); gl.uniform1f(u.uGlow, 0.55);
+    u = common(P.ballHalo); gl.uniform3f(u.uBall, 4.2, 0, 0); gl.uniform1f(u.uGlow, 0.38);
     gl.bindVertexArray(this.dyn.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dyn.n);
     if (vitro) this.drawBench(cam, st, common, mesh);
     if (this.belief && cam.dist < 6000) this.drawBelief(common);
@@ -989,7 +1094,7 @@ export class Scene {
     if (cam.eye[1] < GLASS_TOP) layers.reverse();
     for (const f of layers) f();
     // Light paths, drawn through everything so they can be followed inside the objective.
-    gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.disable(gl.DEPTH_TEST);
     const fade = sstep(4.7, 5.4, lg);
     if (fade > 0) {
       const v = [];
@@ -999,7 +1104,7 @@ export class Scene {
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, v.length / 13);
     }
     const far = sstep(5.7, 6.5, lg);
-    if (far > 0) { common(P.mesh); mesh(B.emission, 1, 0, (0.035 + 0.3 * Math.min(1, this.fluor)) * far); mesh(B.emissionO, 1, 0, 0.3 * Math.min(1, this.fluorO) * far); }
+    if (far > 0) { common(P.mesh); mesh(B.emission, 1, 0, (0.02 + 0.2 * Math.min(1, this.fluor)) * far); mesh(B.emissionO, 1, 0, 0.2 * Math.min(1, this.fluorO) * far); }
     gl.enable(gl.DEPTH_TEST);
   }
 
@@ -1011,11 +1116,14 @@ export class Scene {
     const put = (arr, x, y, z, c, a) => arr.push(x, y, z, c[0], c[1], c[2], a);
     const planes = []; for (let k = 0; k < AZ; k++) { const az = CUT_CENTRE + PI / AZ + k * TAU / AZ; planes.push([Math.cos(az), Math.sin(az)]); }
     const O = (g) => outline(g.p, g.R);
+    // An outline runs down the axis from a vesicle that has not touched to the flat membrane below it. That stretch has no width and is no membrane.
+    const axis = (P, i) => P[i] < 1e-6 && P[i + 2] < 1e-6;
     const band = (P, Q, a) => { for (const [cs, sn] of planes) for (let i = 0; i + 3 < P.length; i += 2) {
+      if (axis(P, i) || axis(Q, i)) continue;
       const q = [[P[i], P[i + 1]], [P[i + 2], P[i + 3]], [Q[i + 2], Q[i + 3]], [Q[i], Q[i + 1]]];
       for (const k of [0, 1, 2, 0, 2, 3]) put(tri, q[k][0] * cs, q[k][1], q[k][0] * sn, gold, a);
     } };
-    const edge = (P, a) => { for (const [cs, sn] of planes) for (let i = 0; i + 3 < P.length; i += 2) { put(lin, P[i] * cs, P[i + 1], P[i] * sn, gold, a); put(lin, P[i + 2] * cs, P[i + 3], P[i + 2] * sn, gold, a); } };
+    const edge = (P, a) => { for (const [cs, sn] of planes) for (let i = 0; i + 3 < P.length; i += 2) if (!axis(P, i)) { put(lin, P[i] * cs, P[i + 1], P[i] * sn, gold, a); put(lin, P[i + 2] * cs, P[i + 3], P[i + 2] * sn, gold, a); } };
     const tall = O(B.tall), low = O(B.low);
     band(tall, low, 0.05); band(O(B.tall2), O(B.low2), 0.07);
     edge(tall, 0.22); edge(low, 0.22); edge(O(B.mid), 0.9);

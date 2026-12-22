@@ -12,6 +12,9 @@ Each sheet is one molecule thick. Lipids move sideways within their own sheet an
 - The vesicle's area is added to the cell membrane. It does not vanish.
 - In hemifusion only the two sheets that face each other have joined. The far sheets are still separate, and nothing leaks.
 - Lipids of the two membranes mix sheet by sheet: the near sheets first, the far sheets only once the pore is open.
+  Before the membranes touch, not one lipid is in the other membrane.
+- The sheets are fluid. Lipids are packed at one density but lie in no rows, as the molecules of a liquid do. Rows or
+  ripples that run across the membrane would be a crystal.
 - The inside of the vesicle becomes the outside of the cell.
 - The vesicle has flattened into the membrane by the time the words say it has.
 
@@ -23,6 +26,8 @@ A protein that spans the membrane cannot leave it or turn over in it.
 - A protein goes from the vesicle to the cell membrane only through the neck, and only once the neck is wide enough for its bulk.
 - No protein crosses the cytoplasm or the inside of the vesicle, and none is pushed into a membrane.
 - The tags inside the vesicle end up outside the cell.
+- A protein with no span of its own is held by lipid tails joined to it. SNAP-25's tails are in the cell membrane at
+  every stage, on the linker between its two helices.
 
 ## A protein keeps its length and number
 
@@ -32,6 +37,10 @@ A protein is a chain of fixed length, and a vesicle carries a counted number of 
   vesicle pulls it tight. It binds the vesicle only when its site is within that length, holds it no farther, and
   stays on its rod when it releases the vesicle. Measured tethers are shorter than 40 nm, so rod and link together are too, and
   the vesicle is caught only that close to the membrane.
+- A flexible linker is a chain too. It can fold but cannot stretch past the length of its amino acids: about 22 nm
+  for the 58 of SNAP-25's linker.
+- Proteins move freely in the vesicle's membrane, so each kind is spread over the whole vesicle. None crowds to one side
+  unless something there holds it. A tether binds a Rab3, so there is a Rab3 at the end of each.
 - Each kind of protein has the same count in every frame and in both views, because it is the same vesicle: about
   70 synaptobrevins and 15 synaptotagmins.
 
@@ -53,6 +62,19 @@ Heat keeps every molecule and every vesicle moving at random, as far in one dire
   not a stream that crosses and then spreads along the far membrane. It thins as it spreads. A dot keeps its size.
 - A receptor shows glutamate only once drawn glutamate has reached it. An AMPA receptor opens with two bound and
   releases them a few milliseconds later. An NMDA receptor binds two glutamates.
+
+## Ions are counted, like everything else
+
+An open channel passes one ion after another down the ion's gradient. Its current gives the number: 0.3 pA of calcium
+is one ion a microsecond.
+
+- An ion comes from the fluid outside, goes through an open channel, and wanders off inside. It does not appear at
+  the channel, loop back, shrink or fade.
+- No ion is in the cell before its channel opens. Calcium goes into the sending cell, sodium into the receiving cell.
+- Synaptotagmin shows bound calcium only when a drawn ion has reached it. Each one binds five.
+- Ions go around a vesicle, not through it.
+- An ion spreads about as fast as glutamate. Where the slider covers whole milliseconds, ions are drawn slowed, and
+  the `README.md` says so.
 
 ## Everything runs on one clock
 
@@ -78,6 +100,15 @@ The membranes do not come together by themselves. The SNARE proteins join at the
   synaptotagmin, the gap between the membranes, the neck and the winding of the SNAREs do not change. Then the
   winding closes the gap.
 
+## Things of one kind look alike
+
+- The vesicles around ours have the same membrane, lipids and proteins as ours, and are about as big.
+- A filament is as thick as it is: a microtubule 25 nm, an actin filament 7 nm.
+- Something in the way of the view may fade out. It does not shrink, slide aside or show a cut face, because its
+  size and place are facts about it.
+- Fluid between us and a thing makes the thing look like the background. It never makes it brighter or
+  darker than the background, so the membrane ends in haze and not in a line.
+
 ## Total reflection leaves a thin lit layer
 
 Past the critical angle all the laser's light reflects in the glass. A field still reaches a short way into the cell and dies away with height, to about a third in every 100 nm or so.
@@ -89,6 +120,8 @@ Past the critical angle all the laser's light reflects in the glass. A field sti
 - A tag's brightness falls steeply with its height above the glass. A vesicle that is not yet at the membrane is dim.
 - The reflected beam leaves at the angle it came in.
 - The lens cannot send or collect light steeper than its own cone.
+- Light goes on until something absorbs it. A beam or a photon may leave the picture or fade over a long way. It does
+  not end in the open, and a photon does not get smaller as it flies.
 
 ## The tag is dark in acid
 

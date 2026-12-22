@@ -194,7 +194,7 @@ function leaflet(S, o) {
 // Point on a polyline at cumulative area a; past its end the membrane is flat.
 function at(P, L, a, out, k, hint) {
   const n = P.r.length, end = P.a[n - 1];
-  if (a > end) {       // strictly past it: the last sample of a free vesicle is its own pole, not the plane
+  if (a > end || n < 2) {       // strictly past it: the last sample of a free vesicle is its own pole, not the plane
     out[k] = Math.sqrt(P.r[n - 1] * P.r[n - 1] + (a - end) / PI); out[k + 1] = L.o; out[k + 2] = 0; out[k + 3] = L.sg;
     return n - 1;
   }
@@ -259,4 +259,27 @@ export function outline(p, R) {
   }
   pts.push(Math.max(S.c, 0) + 0.5 * R, 0);
   return pts;
+}
+
+// ---- a fluid sheet ---------------------------------------------------------------------------------
+// The lipids are laid out on a spiral (scene.js), which keeps them evenly packed at every stage but is as regular as a
+// crystal: seen from afar its rows run together into ripples. A bilayer at body temperature is a fluid. Its lipids keep
+// their distance from their neighbours and have no order beyond them. So each lipid is moved along the sheet by a flow
+// that changes direction every few nanometres, and by a small step of its own. The flow is the normal crossed with the
+// slope of a height field, which makes it a flow without sources: it bends the rows and opens no gaps.
+// waves: the height field, as plane waves (wave vector in 1/nm, phase); flow: how far it moves a lipid (nm, root mean
+// square); jitter: the largest step of a lipid's own, in lipid spacings. The vertex shader does the same sum (LIPID in shaders.js).
+const wave = (len, x, y, z, ph) => { const k = 2 * PI / len / Math.hypot(x, y, z); return [x * k, y * k, z * k, ph]; };
+export const FLUID = { flow: 0.45, jitter: 0.25, waves: [wave(7.4, 0.8, 0.3, 0.5, 0.4), wave(8.3, -0.6, 0.5, 0.7, 2.9), wave(9.4, 0.2, -0.8, 0.6, 5.1),
+  wave(10.5, 0.9, 0.4, -0.3, 1.7), wave(11.8, -0.3, 0.2, 0.9, 3.8), wave(13.2, 0.7, -0.6, 0.4, 6.0)] };
+const WAMP = FLUID.waves.map((w) => FLUID.flow * Math.sqrt(3 / FLUID.waves.length) / Math.hypot(w[0], w[1], w[2]));
+export const flowAmps = () => WAMP;
+// p: a point of the sheet, n: the normal there, seed: the lipid's own random number, spacing: the distance between lipids.
+export function stir(p, n, seed, spacing) {
+  const g = [0, 0, 0];
+  FLUID.waves.forEach((w, i) => { const v = WAMP[i] * Math.cos(w[0] * p[0] + w[1] * p[1] + w[2] * p[2] + w[3]); g[0] += w[0] * v; g[1] += w[1] * v; g[2] += w[2] * v; });
+  const X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const e = X(n, Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]), l = Math.hypot(e[0], e[1], e[2]), f = X(n, e), d = X(n, g);
+  const r = FLUID.jitter * spacing * Math.sqrt((seed * 57.31) % 1) / l, a = 2 * PI * ((seed * 913.7) % 1), c = r * Math.cos(a), s = r * Math.sin(a);
+  return [p[0] + d[0] + c * e[0] + s * f[0], p[1] + d[1] + c * e[1] + s * f[1], p[2] + d[2] + c * e[2] + s * f[2]];
 }

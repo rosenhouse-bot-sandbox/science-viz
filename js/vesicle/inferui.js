@@ -86,6 +86,9 @@ export class Dashboard {
       for (let i = 0; i < P; i++) T2[i] += (this.tile2[i] / WALKERS - T2[i]) * k;
       this.paintGrey(this.e2ctx, this.e2img, T2, this.span);
     }
+    // How strongly ranges are drawn: not at all until the walkers have arrived (sam.ready), then they fade in.
+    const known = (s, was) => (!s || !s.ready ? 0 : this.snap ? 1 : (was || 0) + (1 - (was || 0)) * EASE);
+    this.known = known(sam, this.known); this.knownA = known(alone, this.knownA);
     this.fan(exp, sam, t, showTruth);
     this.pore(exp, sam, alone, t, showTruth);
     this.strips(exp, sam, showTruth, alone);
@@ -120,6 +123,7 @@ export class Dashboard {
     const Y = (v) => H - padB - (H - padB - 5) * Math.min(v, max) / max;
     for (let ch = 1; ch >= 0; ch--) {
       const bands = this.bands[ch];
+      c.globalAlpha = this.known;            // no range, and no line through one, until the walkers have arrived
       const area = (lo, hi, from, to, col) => {
         if (to <= from) return;
         c.beginPath();
@@ -130,7 +134,7 @@ export class Dashboard {
       area(0, 4, 0, seen, rgba(GOLD, 0.16)); area(1, 3, 0, seen, rgba(GOLD, 0.3));
       area(0, 4, join, nf, rgba(FORE, 0.12)); area(1, 3, join, nf, rgba(FORE, 0.2));
       c.beginPath(); for (let k = 0; k < nf; k++) c.lineTo(X((k + 0.5) * dt), Y(bands[k][2]));
-      c.strokeStyle = rgba(BAND[ch], 0.9); c.lineWidth = 1.3; c.stroke();
+      c.strokeStyle = rgba(BAND[ch], 0.9); c.lineWidth = 1.3; c.stroke(); c.globalAlpha = 1;
       if (showTruth) {
         c.beginPath(); for (let k = 0; k < nf; k++) c.lineTo(X((k + 0.5) * dt), Y(exp.frame(exp.truth, k, o)[ch * 4] + bgTot));
         c.setLineDash([3, 3]); c.strokeStyle = '#fff'; c.lineWidth = 1; c.stroke(); c.setLineDash([]);
@@ -175,10 +179,12 @@ export class Dashboard {
       c.closePath(); c.fillStyle = col; c.fill();
       if (line) { c.strokeStyle = line; c.lineWidth = 1; c.stroke(); }
     };
+    c.globalAlpha = this.knownA;
     if (A) area(A, 0, 4, rgba(ALONE, 0.10), rgba(ALONE, 0.7));
+    c.globalAlpha = this.known;
     area(B, 0, 4, rgba(GOLD, 0.24)); area(B, 1, 3, rgba(GOLD, 0.45));
     c.beginPath(); for (let k = 0; k < nf; k++) c.lineTo(X((k + 0.5) * dt), Y(B[k][2]));
-    c.strokeStyle = 'rgba(234,240,255,.8)'; c.lineWidth = 1.2; c.stroke();
+    c.strokeStyle = 'rgba(234,240,255,.8)'; c.lineWidth = 1.2; c.stroke(); c.globalAlpha = 1;
     if (showTruth) {
       c.beginPath(); for (let k = 0; k < nf; k++) c.lineTo(X((k + 0.5) * dt), Y(exp.pore(exp.truth, (k + 0.5) * dt)));
       c.setLineDash([3, 3]); c.strokeStyle = '#fff'; c.lineWidth = 1; c.stroke(); c.setLineDash([]);

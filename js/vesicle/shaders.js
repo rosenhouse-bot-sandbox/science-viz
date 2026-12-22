@@ -1,6 +1,6 @@
 // GLSL for the vesicle-fusion scene. Everything round is a camera-facing quad shaded as a sphere
 // with true per-pixel depth, which is what lets a phone draw a couple of hundred thousand lipids.
-import { TABW } from './profile.js';
+import { TABW, FLUID, flowAmps } from './profile.js';
 import { REL_N, REL_MAX } from './kinetics.js';
 
 const HEAD = `#version 300 es
@@ -37,7 +37,11 @@ float cutDist(vec3 p){
 }
 `;
 
+const glf = (v) => { const s = String(+v.toFixed(5)); return /[.e]/.test(s) ? s : s + '.0'; };
 const SKY = `
+float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n2(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 vec3 viewDir(){
   vec2 ndc = gl_FragCoord.xy / uViewport * 2.0 - 1.0;
   return normalize(uCamF + uCamR * ((ndc.x - uLens.z) / uLens.x) + uCamU * ((ndc.y - uLens.w) / uLens.y));
@@ -62,10 +66,19 @@ vec3 excite(vec3 col, vec3 w){
   if(uTIR.z <= 0.0 || w.y < uTIR.x) return col;
   return col + EXC * (0.17 * uTIR.z * exp(-(w.y - uTIR.x) * uTIR.y) * spot(w.xz) * lightGain(11.0));
 }
-vec3 haze(vec3 col, float dist, float fr){
+// What is behind everything: the sky with its slow mottling (the crowd of proteins too far off to resolve) and darker corners.
+vec3 backdrop(vec3 d, float mottle){
+  float m = 0.5;
+  if(mottle > 0.0){ vec2 q = vec2(atan(d.z, d.x) * 2.2, d.y * 3.5); m = mix(0.5, n2(q * 1.6 + uTime * 0.012) * 0.6 + n2(q * 4.1 - uTime * 0.02) * 0.4, mottle); }
+  vec2 v = gl_FragCoord.xy / uViewport - 0.5;
+  return sky(d) * (0.84 + 0.34 * m) * (1.0 - 0.55 * dot(v, v));
+}
+// Haze takes a thing's color toward what is behind it, and never past it. So a membrane that runs to the horizon ends in
+// the background with no edge. most: how much of a thing haze may hide; an organelle keeps a little of its own color.
+vec3 haze(vec3 col, float dist, float fr, float most){
   float f = 1.0 - exp(-max(dist - uFog.x, 0.0) / uFog.y);
-  f = 1.0 - (1.0 - f) * (1.0 - 0.78 * smoothstep(uFog.z, uFog.w, fr));
-  return mix(col, sky(viewDir()) * 1.22 + 0.012, min(f, 0.955));
+  f = min(1.0 - (1.0 - f) * (1.0 - 0.78 * smoothstep(uFog.z, uFog.w, fr)), most);
+  return mix(col, backdrop(viewDir(), smoothstep(0.4, 1.0, f)), f);
 }
 `;
 
@@ -79,7 +92,17 @@ uniform vec2 uAv, uSigma, uSeam, uRW;   // areas of the vesicle's leaflets; how 
 uniform vec4 uGeo;       // D, cleft, BAREA, patch radius
 uniform vec3 uCol[6];
 uniform float uHeadR;
-uniform vec4 uVes; uniform mat3 uVesRot;      // the arriving vesicle's wander: its sideways move (x, z), its centre's height (y), and its turn
+uniform vec4 uVes; uniform mat3 uVesRot;      // the arriving vesicle's wander: its sideways move (x, z), its centre's height (y), and its turn; w: how far it still has to come down
+// A lipid's place in the fluid sheet (stir in profile.js): moved by a flow along the sheet and by a small step of its own.
+const vec4 WAVE[${FLUID.waves.length}] = vec4[](${FLUID.waves.map((w) => 'vec4(' + w.map(glf).join(', ') + ')').join(', ')});
+const float WAMP[${FLUID.waves.length}] = float[](${flowAmps().map(glf).join(', ')});
+vec3 stir(vec3 p, vec3 at, vec3 n, float seed, float step1){
+  vec3 g = vec3(0.0);
+  for(int i = 0; i < ${FLUID.waves.length}; i++) g += WAVE[i].xyz * (WAMP[i] * cos(dot(WAVE[i].xyz, at) + WAVE[i].w));
+  vec3 e = normalize(cross(n, abs(n.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0))), f = cross(n, e);
+  float r = step1 * sqrt(fract(seed * 57.31)), a = 2.0 * PI * fract(seed * 913.7);
+  return p + cross(n, g) + e * (r * cos(a)) + f * (r * sin(a));
+}
 vec3 vesMove(vec3 p){ vec3 c = vec3(0.0, uVes.y, 0.0); return uVesRot * (p - c) + c + vec3(uVes.x, 0.0, uVes.z); }
 const float TW = ${TABW}.0;
 vec4 row(int r, float t){
@@ -100,6 +123,7 @@ void lipid(out vec3 pos, out vec3 nrm, out vec3 col, out float scale, out float 
   if(kind == 2){                       // the receiving cell's membrane: a plain sheet
     pos = vec3(aA.x, -uGeo.y + sg * uGeo.x, aA.y);
     nrm = vec3(0.0, sg, 0.0);
+    pos = stir(pos, pos, nrm, aB.x, 0.0);
     col = uCol[4 + leaf];
   } else {
     float Av = uAv[leaf], uv2 = Av / PI, cs0 = cos(uSeam[leaf]), sn0 = sin(uSeam[leaf]);
@@ -111,12 +135,16 @@ void lipid(out vec3 pos, out vec3 nrm, out vec3 col, out float scale, out float 
     vec2 cs = U / max(length(U), 1e-5);
     pos = vec3(s.x * cs.x, s.y, s.x * cs.y);
     nrm = normalize(vec3(s.z * cs.x, s.w, s.z * cs.y));
-    if(PI * dot(U, U) < Av){ pos = vesMove(pos); nrm = uVesRot * nrm; }      // on the vesicle: it goes where the vesicle goes
+    bool on = PI * dot(U, U) < Av;
+    pos = stir(pos, on ? pos - vec3(0.0, uVes.w, 0.0) : pos, nrm, aB.x, uHeadR * ${glf(FLUID.jitter / 0.53)});
+    if(on){ pos = vesMove(pos); nrm = uVesRot * nrm; }      // on the vesicle: it goes where the vesicle goes
     // Mixing. Rather than move lipids (which would wreck the even packing), each site shows the origin of the lipid
     // that has random-walked into it: the lipid now here set out from a point a Gaussian step of uSigma away on the
     // flat map, and it is the vesicle's if that point is inside the vesicle's disc. As many of the vesicle's lipids
     // are then found outside the disc as the cell's are found inside it, so no lipid is made or lost.
-    float m = smoothstep(-0.5, 0.5, length(U - uSigma[leaf] * aA.zw) - sqrt(uv2));
+    // Until the two leaflets touch uSigma is 0 and every lipid is its own membrane's.
+    float w = 0.5 * min(uSigma[leaf], 1.0);
+    float m = w < 1e-3 ? float(kind) : smoothstep(-w, w, length(U - uSigma[leaf] * aA.zw) - sqrt(uv2));
     col = mix(uCol[leaf], uCol[2 + leaf], m);
     cat = m > 0.5 ? 2.0 : 1.0;
   }
@@ -128,7 +156,7 @@ void lipid(out vec3 pos, out vec3 nrm, out vec3 col, out float scale, out float 
 `;
 
 const SPHERE_OUT = `
-out vec2 vUv; out vec3 vCenterV; out float vRad; out vec3 vMemN; out vec3 vColor; out vec3 vMisc; out float vCat;
+out vec2 vUv; out vec3 vCenterV; out float vRad; out vec3 vMemN; out vec3 vColor; out vec3 vMisc; out float vCat; out float vFade;
 `;
 
 export const lipidHeadVS = HEAD + CUT + LIPID + SPHERE_OUT + `
@@ -136,7 +164,7 @@ void main(){
   vec3 pos, nrm, col; float scale;
   lipid(pos, nrm, col, scale, vCat);
   vec4 vc = uView * vec4(pos, 1.0);
-  vRad = uHeadR * scale; vUv = aCorner; vCenterV = vc.xyz; vColor = col;
+  vRad = uHeadR * scale; vUv = aCorner; vCenterV = vc.xyz; vColor = col; vFade = 1.0;
   vMemN = mat3(uView) * nrm;
   vMisc = vec3(length(pos - uFocus), 0.0, aB.x);
   vc.xy += aCorner * vRad;
@@ -144,7 +172,7 @@ void main(){
 }`;
 
 export const sphereFS = HEAD + SKY + `
-in vec2 vUv; in vec3 vCenterV; in float vRad; in vec3 vMemN; in vec3 vColor; in vec3 vMisc; in float vCat;
+in vec2 vUv; in vec3 vCenterV; in float vRad; in vec3 vMemN; in vec3 vColor; in vec3 vMisc; in float vCat; in float vFade;
 out vec4 o;
 float hash3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x){
@@ -152,27 +180,62 @@ float vnoise(vec3 x){
   return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
+// The nearest of n points laid evenly over a sphere on one spiral (inverse spherical Fibonacci mapping: Keinert et al.,
+// ACM Trans. Graph. 34:193, 2015). Returns its direction and its number.
+vec4 nearestHead(vec3 p, float n){
+  const float G = 1.61803398875;
+  float ph = atan(p.y, p.x), k = max(2.0, floor(log(n * PI * sqrt(5.0) * max(1.0 - p.z * p.z, 1e-6)) / log(G * G)));
+  float Fk = pow(G, k) / sqrt(5.0); vec2 F = vec2(round(Fk), round(Fk * G));
+  vec2 ka = 2.0 * F / n, kb = 2.0 * PI * (fract((F + 1.0) * G) - (G - 1.0));
+  mat2 iB = mat2(ka.y, -ka.x, kb.y, -kb.x) / (ka.y * kb.x - ka.x * kb.y);
+  vec2 c = floor(iB * vec2(ph, p.z - 1.0 + 1.0 / n));
+  float best = 9.0; vec4 q = vec4(p, 0.0);
+  for(int s = 0; s < 4; s++){
+    float i = clamp(dot(F, vec2(s & 1, s >> 1) + c), 0.0, n - 1.0), a = 2.0 * PI * fract(i * G), z = 1.0 - (2.0 * i + 1.0) / n, st = sqrt(1.0 - z * z);
+    vec3 h = vec3(cos(a) * st, sin(a) * st, z);
+    h = normalize(h + (vec3(fract(i * 0.7548), fract(i * 0.5698), fract(i * 0.3247)) - 0.5) * 2.2 / sqrt(n));      // fluid, not a crystal
+    float d = dot(h - p, h - p);
+    if(d < best){ best = d; q = vec4(h, i); }
+  }
+  return q;
+}
 void main(){
   float r2 = dot(vUv, vUv);
-  if(r2 > 1.0) discard;
+  if(r2 > 1.0 || vFade < 0.02) discard;
   float z = sqrt(1.0 - r2);
   vec3 n = vec3(vUv, z);
   vec3 pv = vCenterV + n * vRad;
   gl_FragDepth = ((uProj[2][2] * pv.z + uProj[3][2]) / -pv.z) * 0.5 + 0.5;
   float aa = fwidth(r2);
   float alpha = 1.0 - smoothstep(1.0 - aa, 1.0, r2);
+  // A thing that fades out does so as a fine screen of covered and open pixels.
+  if(vFade < 1.0) alpha *= clamp(vFade + 0.25 * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5), 0.0, 1.0);
   vec3 col = vColor;
   float style = vMisc.y;
   if(style > 0.5 && style < 1.5){                 // self-lit: transmitter and ions
     col *= 0.7 + 0.6 * z;
   } else {
     vec3 L = normalize(vec3(-0.38, 0.58, 0.72));
-    float diff = max(dot(n, L), 0.0);
-    if(style > 1.5){                              // far-off organelles get a pebbled lipid skin
+    if(style > 1.5){
       vec3 nw = transpose(mat3(uView)) * n;
-      float k = style > 2.5 ? 5.0 : 26.0;
-      col *= 0.80 + 0.36 * vnoise(nw * k + vMisc.z * 31.0);
+      if(style > 2.5) col *= 0.80 + 0.36 * vnoise(nw * 5.0 + vMisc.z * 31.0);      // a mitochondrion's mottled skin
+      else {
+        // Another vesicle: the same lipids as ours, one headgroup to every ${glf(0.68)} nm^2, for as long as they are wider than a pixel.
+        float a = vMisc.z * 40.0, ca = cos(a), sa = sin(a), near = 1.0 - smoothstep(0.22, 0.5, fwidth(vUv.x) * vRad);
+        col *= mix(1.0, 0.86, 1.0 - near);
+        if(near > 0.0){
+          vec3 p = vec3(nw.x * ca - nw.z * sa, nw.x * sa + nw.z * ca, nw.y);
+          p = normalize(p + cross(p, cos(vec3(8.0, 9.0, 7.0) * p.yzx + vMisc.z * 30.0)) * 0.025);      // and its rows bend, as in our vesicle (stir)
+          vec4 h = nearestHead(p, floor(4.0 * PI * vRad * vRad / ${glf(0.68)}));
+          vec3 e = (p - h.xyz) * vRad / 0.52; float e2 = min(dot(e, e), 1.0);
+          vec3 hn = normalize(p * sqrt(1.0 - e2) + e);
+          vec3 hw = vec3(hn.x * ca + hn.y * sa, hn.z, hn.y * ca - hn.x * sa);
+          n = normalize(mix(n, mat3(uView) * hw, near));
+          col *= mix(1.0, (0.90 + 0.2 * fract(h.w * 0.618034)) * mix(0.45, 1.0, smoothstep(0.0, 0.62, sqrt(1.0 - e2))), near);
+        }
+      }
     }
+    float diff = max(dot(n, L), 0.0);
     col *= (0.36 + 0.74 * diff) * mix(0.45, 1.0, smoothstep(0.0, 0.62, z));
     col += 0.10 * pow(max(dot(n, normalize(L + vec3(0, 0, 1))), 0.0), 28.0);
     // Headgroups shade each other where they tuck into the sheet.
@@ -180,7 +243,7 @@ void main(){
   }
   if(style < 0.5 || style > 1.5) col = excite(col, uCamPos + uCamR * pv.x + uCamU * pv.y - uCamF * pv.z);
   col = hilite(col, vCat);
-  o = vec4(haze(col, length(pv), vMisc.x), alpha);
+  o = vec4(haze(col, length(pv), vMisc.x, 0.90), alpha);
 }`;
 
 export const tailVS = HEAD + CUT + LIPID + `
@@ -211,7 +274,7 @@ void main(){
   float d = min(abs(vUv.x - 0.48 - w), abs(vUv.x + 0.48 + w * 0.8));
   if(d > 0.24) discard;
   float sh = 1.0 - (d / 0.24) * (d / 0.24);
-  o = vec4(haze(vColor * (0.42 + 0.5 * sh), vMisc.y, vMisc.x), 1.0);
+  o = vec4(haze(vColor * (0.42 + 0.5 * sh), vMisc.y, vMisc.x, 1.0), 1.0);
 }`;
 
 // Proteins, organelles and anything else made of balls.
@@ -219,25 +282,29 @@ export const ballVS = HEAD + CUT + `
 layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aPR;
 layout(location=2) in vec4 aCS;
+layout(location=3) in vec4 aHost;   // for a protein on one of the vesicles around ours: that vesicle's centre and radius
 uniform vec3 uBall;      // radius scale, apply cutaway, clear the line of sight
 ` + SPHERE_OUT + `
 void main(){
-  vec3 pos = aPR.xyz; float rad = aPR.w * uBall.x;
-  if(uBall.z > 0.5){
-    // Scenery steps aside when it would sit between the camera and the fusion site.
-    vec3 ab = uFocus - uCamPos;
-    float t = dot(pos - uCamPos, ab) / dot(ab, ab);
-    float d = length(pos - (uCamPos + clamp(t, 0.0, 1.0) * ab));
-    if(t < 0.93) rad *= smoothstep(aPR.w + 14.0, aPR.w + 40.0, d);
-  }
-  vec4 vc = uView * vec4(pos, 1.0);
-  vRad = rad; vUv = aCorner; vCenterV = vc.xyz; vColor = aCS.rgb; vMemN = vec3(0.0);
+  vec3 pos = aPR.xyz; float rad = aPR.w * uBall.x, fade = 1.0;
   float cat = floor(aCS.a / 8.0 + 0.01), style = aCS.a - 8.0 * cat;
+  bool hosted = aHost.w > 2.0, big = hosted || (style > 1.5 && style < 2.5);
+  vec4 whole = hosted ? aHost : aPR;                              // a vesicle and its proteins fade, or are cut away, as one piece
+  if(uBall.z > 0.5){
+    // Scenery fades out where it would stand between the camera and the fusion site.
+    vec3 ab = uFocus - uCamPos;
+    float t = dot(whole.xyz - uCamPos, ab) / dot(ab, ab);
+    float d = length(whole.xyz - (uCamPos + clamp(t, 0.0, 1.0) * ab));
+    fade = mix(smoothstep(whole.w + 14.0, whole.w + 40.0, d), 1.0, smoothstep(0.88, 0.96, t));
+  }
+  if(uBall.y > 0.5 && big) fade *= smoothstep(whole.w + 1.0, whole.w + 7.0, cutDist(whole.xyz));      // no vesicle is sliced by the cutaway
+  vec4 vc = uView * vec4(pos, 1.0);
+  vRad = rad; vUv = aCorner; vCenterV = vc.xyz; vColor = aCS.rgb; vMemN = vec3(0.0); vFade = fade;
   bool halo = uBall.x > 1.5, soft = style > 3.5;                  // style 4: glow with no solid core
   vCat = cat;
   vMisc = vec3(length(pos - uFocus), soft ? 1.0 : style, fract(pos.x * 0.137 + pos.z * 0.071 + pos.y * 0.053));
   vc.xy += aCorner * rad;
-  bool gone = rad < 0.01 || (uBall.y > 0.5 && cutDist(pos) < 0.0) || (halo ? (abs(style - 1.0) > 0.5 && !soft) : soft);
+  bool gone = rad < 0.01 || fade < 0.02 || (uBall.y > 0.5 && !big && cutDist(pos) < 0.0) || (halo ? (abs(style - 1.0) > 0.5 && !soft) : soft);
   gl_Position = gone ? vec4(2.0, 2.0, 2.0, 1.0) : uProj * vc;
 }`;
 
@@ -319,7 +386,7 @@ void main(){
   float rad = uNT2.w * uNT3.x;
   vec4 vc = uView * vec4(pos, 1.0);
   vRad = rad; vUv = aCorner; vCenterV = vc.xyz; vColor = uNTCol * (0.85 + 0.3 * aSeed.w); vMemN = vec3(0.0);
-  vMisc = vec3(0.0, 1.0, 0.0); vCat = 7.0;
+  vMisc = vec3(0.0, 1.0, 0.0); vCat = 7.0; vFade = 1.0;
   vc.xy += aCorner * rad;
   gl_Position = cutDist(pos) < -0.2 ? vec4(2.0, 2.0, 2.0, 1.0) : uProj * vc;
 }`;
@@ -343,13 +410,15 @@ void main(){
   float dist = length(vW - uCamPos);
   // A hint of headgroups that dissolves with distance.
   vec2 g = vW.xz / uGrain; g.x += 0.5 * floor(g.y);
-  vec2 c = fract(g) - 0.5;
-  float dots = smoothstep(0.5, 0.15, length(c)) * exp(-dist / 260.0);
-  // Lit like the headgroups it stands in for, so the drawn patch melts into it.
-  vec3 n = mat3(uView) * vec3(0.0, uCamPos.y > vW.y ? 1.0 : -1.0, 0.0);
+  vec2 id = floor(g), c = fract(g) - 0.5 - 0.5 * (vec2(h2(id), h2(id + 17.0)) - 0.5);      // as uneven as the lipids are
+  float px = max(fwidth(g.x), fwidth(g.y)), dots = (smoothstep(0.5, 0.15, length(c)) - 0.35) * (1.0 - smoothstep(0.25, 0.6, px));
+  // Lit like the headgroups it stands in for, so the drawn patch melts into it. Seen along the sheet, each headgroup
+  // hides the lower half of the one behind, and what shows faces halfway between straight up and the eye. Seen from
+  // above, the dark gaps between them show too.
+  float side = uCamPos.y > vW.y ? 1.0 : -1.0; vec3 v = normalize(uCamPos - vW), n = mat3(uView) * normalize(v + vec3(0.0, side, 0.0));
   float diff = max(dot(n, normalize(vec3(-0.38, 0.58, 0.72))), 0.0);
-  vec3 col = uSheetCol * (0.36 + 0.74 * diff) * (0.78 + 0.2 * dots);
-  o = vec4(haze(hilite(excite(col, vW), uFoot.w), dist, length(vW - uFocus)), 1.0);
+  vec3 col = uSheetCol * (0.36 + 0.74 * diff) * mix(0.98, 0.70, smoothstep(0.0, 0.8, abs(v.y))) * (1.0 + 0.3 * dots);
+  o = vec4(haze(hilite(excite(col, vW), uFoot.w), dist, length(vW - uFocus), 1.0), 1.0);
 }`;
 
 export const skyVS = `#version 300 es
@@ -357,18 +426,8 @@ void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)
 
 export const skyFS = HEAD + SKY + `
 out vec4 o;
-float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n2(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 void main(){
-  vec3 d = viewDir();
-  vec3 c = sky(d);
-  // Slow mottling: the crowd of proteins too far off to resolve.
-  vec2 q = vec2(atan(d.z, d.x) * 2.2, d.y * 3.5);
-  float m = n2(q * 1.6 + uTime * 0.012) * 0.6 + n2(q * 4.1 - uTime * 0.02) * 0.4;
-  c *= 0.84 + 0.34 * m;
-  vec2 v = gl_FragCoord.xy / uViewport - 0.5;
-  c *= 1.0 - 0.55 * dot(v, v);
+  vec3 c = backdrop(viewDir(), 1.0);
   c += (h2(gl_FragCoord.xy) - 0.5) / 255.0;
   o = vec4(c, 1.0);
 }`;
@@ -483,7 +542,10 @@ out vec4 o;
 void main(){
   vec3 v = normalize(uCamPos - vW), n = normalize(vN);
   if(dot(n, v) < 0.0) n = -n;
-  if(uMesh.z > 0.0){ o = vec4(vCol.rgb * uMesh.z * (0.35 + 0.65 * pow(1.0 - dot(n, v), 2.0)) * lightGain(12.0), 0.0); return; }
+  if(uMesh.z > 0.0){      // light, drawn over the lens it passes through: it tints what is behind it and cannot wash it out to white
+    float g = clamp(vCol.a * uMesh.z * (0.35 + 0.65 * pow(1.0 - dot(n, v), 2.0)), 0.0, 1.0);
+    o = vec4(vCol.rgb * g * lightGain(12.0), g); return;
+  }
   vec3 L = normalize(vec3(0.35, 0.8, 0.5));
   float diff = max(dot(n, L), 0.0) * 0.7 + 0.25 * abs(n.y) + 0.22;
   float spec = pow(max(dot(n, normalize(L + v)), 0.0), 40.0) * uMesh.y;
@@ -515,7 +577,7 @@ precision highp float;
 in float vS; in vec4 vCol;
 uniform float uBeam, uHi;
 out vec4 o;
-void main(){ o = vec4(vCol.rgb * vCol.a * uBeam * exp(-vS * vS * 3.5) * (uHi < 0.5 ? 1.0 : abs(uHi - 11.0) < 0.5 ? 1.8 : 0.22), 0.0); }`;
+void main(){ float g = vCol.a * uBeam * exp(-vS * vS * 3.5); o = vec4(vCol.rgb * g * (uHi < 0.5 ? 1.0 : abs(uHi - 11.0) < 0.5 ? 1.8 : 0.22), g); }`;
 
 // Thin additive lines, for the ensemble of outlines in the inference view.
 export const lineVS = HEAD + `
