@@ -710,7 +710,8 @@ What the page shows, and where each part comes from (`js/maple/model.js` unless 
   the date shown decide whether it is taken in there and by which pigment, with the chances the
   model gives that wavelength (`thickness` in `model.js`, the same numbers the leaf's colour is
   computed from): chlorophyll and carotenoids take it at a chloroplast, anthocyanin in a vacuole,
-  each with a flash. So when the date changes, a dot keeps an old fate for at most the time it
+  each with a flash. Each dot falls along a line that passes through chloroplasts drawn in both
+  layers, so the flash is always inside one. So when the date changes, a dot keeps an old fate for at most the time it
   takes to cross one layer. How many dots fall goes with the light on the leaf (`lightAt`): in
   December about a sixth as many as in June. So in summer the dots we see as blue and red stop
   in the tall cells and many of those we see as green go on and out underneath; in a red leaf the
