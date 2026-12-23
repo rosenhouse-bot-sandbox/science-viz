@@ -59,6 +59,16 @@ const PAGES = {
     look: () => window.__saccade.st.yaw, zoom: () => window.__saccade.st.z, settle: () => window.__saccade.settle(), idle: () => !window.__saccade.busy,
     stage: () => (window.__saccade.busy ? null : Math.round(window.__saccade.st.z * 1000) / 1000),
   },
+  sky: {
+    path: 'sky/?res=0.2#z=5&t=1814205600&p=cadiz&look=sea', keys: ALL, ready: () => !!window.__sky && window.__sky.st.ready,
+    look: () => { const e = window.__sky.app.eye[0]; return [e.az, ...e.orbit, e.coast].join(); }, zoom: () => window.__sky.st.z, settle: () => window.__sky.settle(), idle: () => !window.__sky.busy,
+    stage: () => (window.__sky.busy ? null : Math.round(window.__sky.st.z * 1000) / 1000),
+  },
+  skybeaches: {
+    path: 'sky/beaches.html?res=0.2#z=5&t=1814205600&p=cadiz.sydney&look=sea', keys: ALL, ready: () => !!window.__sky && window.__sky.st.ready,
+    look: () => { const e = window.__sky.app.eye[0]; return [e.az, ...e.orbit, e.coast].join(); }, zoom: () => window.__sky.st.z, settle: () => window.__sky.settle(), idle: () => !window.__sky.busy,
+    stage: () => (window.__sky.busy ? null : Math.round(window.__sky.st.z * 1000) / 1000),
+  },
   gears: {
     path: 'gears/?res=0.4&look=0#s=cube4', keys: ALL, ready: () => !!(window.__gears && window.__gears.drawn.shape), before: () => window.__gears.settle(),
     look: () => window.__gears.st.yaw, zoom: () => window.__gears.st.t, settle: () => window.__gears.settle(), idle: () => !window.__gears.busy,

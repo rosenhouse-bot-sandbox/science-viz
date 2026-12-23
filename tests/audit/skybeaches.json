@@ -1,0 +1,76 @@
+{
+ "page": "skybeaches",
+ "about": "One to three seconds a frame in software at the beach, less farther out. Hash keys: z (0 to 5), t (seconds since 1970, UTC), p (beach, or two with a dot between), look (sea, sun, moon). Add ?res=0.4 for speed.",
+ "query": "?res=0.5",
+ "ready": "window.__sky && window.__sky.st.ready",
+ "settle": "__sky.settle(); __sky.redraw()",
+ "text": "#panel",
+ "sizes": [
+  "desktop",
+  "phone"
+ ],
+ "sets": [
+  {
+   "name": "zoom",
+   "note": "One picture far out becomes two on the way in. Expect the split to be a turn of two cameras, with no jump.",
+   "hash": "z={v}&t=1814205600&p=eastport.tahiti&look=sea",
+   "values": [
+    0,
+    0.25,
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    1.75,
+    2,
+    2.25,
+    2.5,
+    2.75,
+    3,
+    3.25,
+    3.5,
+    3.75,
+    4,
+    4.2,
+    4.4,
+    4.6,
+    4.8,
+    4.9,
+    5
+   ]
+  },
+  {
+   "name": "day",
+   "note": "A day at Eastport and Tahiti, a frame an hour. Expect 7 m of tide at one and a hand's width at the other, one Moon with one phase in both skies, and day on one side while it is night on the other.",
+   "hash": "z=5&t={v}&p=eastport.tahiti&look=sea",
+   "values": [
+    1814205600,
+    1814209200,
+    1814212800,
+    1814216400,
+    1814220000,
+    1814223600,
+    1814227200,
+    1814230800,
+    1814234400,
+    1814238000,
+    1814241600,
+    1814245200,
+    1814248800,
+    1814252400,
+    1814256000,
+    1814259600,
+    1814263200,
+    1814266800,
+    1814270400,
+    1814274000,
+    1814277600,
+    1814281200,
+    1814284800,
+    1814288400,
+    1814292000
+   ]
+  }
+ ]
+}

@@ -14,6 +14,7 @@ const chromium = findChromium();
 const BASE = process.env.BASE || 'http://localhost:8000/';
 const OUT = fileURLToPath(new URL('../../img/thumbs/', import.meta.url));
 // Address to open, and the part of a 1280 × 800 screen to keep (x, y, width; height is width × 10/16).
+// hide: buttons to leave out of the picture.
 const SHOTS = {
   engine: { url: 'engine/', clip: [390, 110, 870], wait: 15000 },
   dag: { url: 'dag/', clip: [420, 140, 850], wait: 6000 },
@@ -24,6 +25,8 @@ const SHOTS = {
   shoulder: { url: 'shoulder/#z=1.00&c=healthy&lift=30&turn=0', clip: [440, 90, 840], wait: 15000 },
   saccade: { url: 'saccade/#z=0.00&c=poor', clip: [460, 250, 820], wait: 8000 },
   gears: { url: 'gears/#s=octa', clip: [420, 110, 860], wait: 6000 },
+  sky: { url: 'sky/#z=3&t=1817195400&p=cadiz&look=sea', clip: [440, 20, 840], wait: 12000 },
+  skybeaches: { url: 'sky/beaches.html#z=5&t=1823033400&p=sydney.tahiti&look=sea', hide: '.looks, .pane', clip: [215, 20, 850], wait: 25000 },
 };
 
 const only = process.argv.slice(2);
@@ -33,6 +36,7 @@ for (const [name, s] of Object.entries(SHOTS)) {
   if (only.length && !only.includes(name)) continue;
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.goto(BASE + s.url);
+  if (s.hide) await page.evaluate((h) => { for (const e of document.querySelectorAll(h)) e.style.visibility = 'hidden'; }, s.hide);
   await page.waitForTimeout(s.wait);
   const [x, y, width] = s.clip;
   const png = await page.screenshot({ clip: { x, y, width, height: Math.round(width * 10 / 16) }, timeout: 180000 });

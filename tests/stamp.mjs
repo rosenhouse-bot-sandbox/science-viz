@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-export const STAMPED = ['maple', 'engine', 'shoulder', 'saccade', 'gears'];
+export const STAMPED = ['maple', 'engine', 'shoulder', 'saccade', 'gears', 'sky'];
 
 const bare = (t) => t.replace(/(\.(?:js|css))\?v=[0-9a-f]+/g, '$1');
 const IMPORT = /(from '(?:\.\/\w+|\.\.\/\w+\/\w+)\.js)(?=')/g, SHARED = /from '\.\.\/(\w+\/\w+\.js)(?:\?v=[0-9a-f]+)?'/g;
@@ -32,7 +32,7 @@ export function stamp(page, check = false) {
   for (const f of [...mods, css]) h.update(text.get(f).replace(STAMP, "const STAMP = ''"));
   for (const f of shared) h.update(fs.readFileSync(f, 'utf8'));
   const data = path.join(root, page, 'data');
-  if (fs.existsSync(data)) for (const f of fs.readdirSync(data).filter((f) => /\.(json|bin)$/.test(f)).sort()) h.update(fs.readFileSync(path.join(data, f)));
+  if (fs.existsSync(data)) for (const f of fs.readdirSync(data).filter((f) => /\.(json|bin|webp)$/.test(f)).sort()) h.update(fs.readFileSync(path.join(data, f)));
   const v = h.digest('hex').slice(0, 8), stale = [];
   const own = new RegExp(`((?:js/${page}/\\w+\\.js|css/${page}\\.css))(?=")`, 'g');
   for (const [f, t] of text) {

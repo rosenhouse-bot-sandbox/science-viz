@@ -32,6 +32,8 @@ const PAGES = {
   engine: { url: 'engine/?res=0.2', ready: () => !!window.__engine && !!window.__engine.st, own: { zoom: '__engine' } },
   shoulder: { url: 'shoulder/?res=0.25', ready: () => !!window.__shoulder && !!window.__shoulder.frame, own: { zoom: '__shoulder' } },
   saccade: { url: 'saccade/?res=0.3', ready: () => !!window.__saccade && !!window.__saccade.frame, own: { zoom: '__saccade' } },
+  sky: { url: 'sky/?res=0.2', ready: () => !!window.__sky && window.__sky.st.ready, own: { zoom: '__sky' } },
+  skybeaches: { url: 'sky/beaches.html?res=0.2', ready: () => !!window.__sky && window.__sky.st.ready, own: { zoom: '__sky' } },
   gears: { url: 'gears/', ready: () => document.querySelectorAll('input[type=range]').length > 0 },
   gearsmake: { url: 'gears/make.html', ready: () => !!document.getElementById('timeV')?.textContent },
 };

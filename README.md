@@ -414,6 +414,7 @@ every push to `main`. In the repository settings, set Pages → Source to
 - `engine/index.html`, `css/engine.css`, `js/engine/*.js`: Engine (see its section below).
 - `shoulder/index.html`, `css/shoulder.css`, `js/shoulder/*.js`, `shoulder/data/`: Shoulder (see its section below).
 - `gears/index.html`, `css/gears.css`, `js/gears/*.js`: Gear fidget (see its section below).
+- `sky/index.html`, `sky/beaches.html`, `css/sky.css`, `js/sky/*.js`, `sky/data/`: Sun, Earth and Moon, two pages (see their section below).
 - `js/gamepad/`, `css/gamepad.css`: controller support, shared by every page (see Controller above).
 - `css/slider.css`, `js/touch/slider.js`: every slider on every page. A finger can take hold anywhere on a
   slider's row (iPad Safari's own slider only grabs on its knob), a press away from the knob glides there, the
@@ -1244,3 +1245,51 @@ the rest turn with it. A Take apart slider spreads the parts out along each gear
     text on a drawing overlaps other text or leaves the frame, steps through every machining step, and fails on a
     control that moved, a blank picture, a tool line that names the wrong tool, words from another setup, a spindle
     that turns while paused, or a spindle axis that moves on the mill.
+
+## Sun, Earth and Moon
+
+Two pages at `sky/` that show the same world in two ways. Both have a tile on the landing page.
+
+- **One long zoom** (`sky/`) goes from outside Neptune's path down to a person on a beach. It has six named stops: Sun, Year, Moon, Earth, Coast and Beach.
+- **Two beaches** (`sky/beaches.html`) shows two beaches at the same moment. Far out both halves are one picture. As the zoom goes in, each half turns to its own beach.
+
+### What a visitor can do
+
+- **Zoom** is continuous. Time waits while the zoom moves.
+- **The strip of time** changes with the zoom: years of eclipses, a year of day length, a month of Moon shapes, a day of tide and daylight. It is dragged under the line that marks now. Play runs time faster far out and slower near an eclipse.
+- **Beaches**: Cádiz, Sydney, Eastport (Maine), Galveston, A Coruña and Tahiti. Choosing one flies up until the whole Earth is in view, round it, and down again.
+- **Coming up** lists the next eclipses that the beach can see. A press goes to a little before one and plays it.
+- **Beach, Sun, Moon** (at the Beach stop) turns the person's view. If the Sun or Moon is down, time goes on until it is up.
+- **The round picture** is the Sun or Moon as seen from that beach, magnified.
+
+### The model
+
+- **One rule for light** (`js/sky/shaders.js`): every point is lit by the part of the Sun's disc that it can see past Earth and the Moon. Night, the Moon's shapes and all eclipses come out of that rule.
+- **Orbits** (`js/sky/astro.js`, `series.js`): trigonometric series fitted to positions from JPL's DE440, from 2000 to 2050. The Sun is within 1.5 arcseconds and the Moon within 4 arcseconds of a second source over the dates the pages allow. Earth is flattened, wobbles (nutation) and slows (delta T).
+- **Tides** (`js/sky/tides.js`): a sum of harmonic constants from the nearest gauge, with the 18.6-year corrections. Eastport, Galveston and Tahiti (Papeete) use NOAA's constants. Cádiz, A Coruña and Sydney use TICON-4.
+- **Air** (`js/sky/light.js`, `shaders.js`): single scattering by air, haze and ozone, added up along each line of sight. The camera's exposure follows the light. Nights are drawn brighter than they look.
+- **Beaches** (`js/sky/land.js`, `shapes.js`, `landmarks.js`, `sky/data/<place>.bin`): land height from the Copernicus DEM, the line between land and sea from ESA WorldCover, and ground pictures from Sentinel-2. The shape of each beach near the water, its slope and its sand are set by hand from descriptions of the real one.
+
+### What is simplified
+
+- The sand's fine shape, single houses, trees, boats, posts and waves are made up. The landmarks are built from simple shapes at their real places and sizes.
+- Rings, paths, shadow cones and the lines to the round picture are drawing aids. Earth's path is gold where the chosen beach has long days and blue where it has short ones.
+- The solar corona is one drawn pattern. The real one is different at each eclipse.
+- The weather is always clear, and the tide leaves out wind and air pressure.
+- Boats and floats rise with the tide and rock a little. The rocking is made up.
+
+### Files and tests
+
+- `js/sky/play.js` is the clock, the zoom, the flights and the drawing loop for both pages. `ui.js` is the controls they share. `main.js` and `beaches.js` are what each has for itself. `render.js` draws, `camera.js` places the camera, `overlay.js` draws the lines, `tape.js` the strip of time, `words.js` the sentences and numbers, and `almanac.js` looks for eclipses in the background.
+- `tests/sky/model.mjs` (no browser, a few seconds) checks the orbits against JPL, 135 eclipses against NASA's lists, the tides against NOAA, and every sentence against the model. The saved figures are in `tests/sky/reference.json`.
+- `tests/sky/page.mjs` presses every control on both pages, sweeps the zoom and the time in small steps looking for jumps, and checks that no control moves.
+- `tests/sky/bake/` holds the scripts that made the land data. They need Python with numpy and Pillow and are not part of the site.
+
+### Sources
+
+- Orbits: [JPL DE440](https://ssd.jpl.nasa.gov/planets/eph_export.html). Eclipse lists used for checking: NASA's Five Millennium Catalogs, by Fred Espenak and Jean Meeus.
+- Tides: [NOAA CO-OPS](https://tidesandcurrents.noaa.gov/) and TICON-4 (Hart-Davis and others, CC BY 4.0).
+- Land height: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
+- Land and sea: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium (CC BY 4.0).
+- Pictures from above: Sentinel-2 cloudless 2016 by EOX IT Services GmbH, contains modified Copernicus Sentinel data 2016 (CC BY 4.0).
+- Earth by day and night, and the Moon's color and height: NASA (Blue Marble, Black Marble, LRO).
