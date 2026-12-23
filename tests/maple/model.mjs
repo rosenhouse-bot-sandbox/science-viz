@@ -6,8 +6,8 @@
 import * as M from '../../js/maple/model.js';
 import { staleStamp } from '../stamp.mjs';
 import { buildTree, woodMesh, place, leafShape, SPOT, DROOP, LOBES, bladeAt, foldOf, onBlade } from '../../js/maple/tree.js';
-import { qrot, ball } from '../../js/maple/gl.js';
-import { SEC, CELL, TOUCH, PIPES, loosePlaces, skinCells, sunWay, splits, SAG, NEAR_X, PX_CELLS, PX_TISSUE } from '../../js/maple/world.js';
+import { qrot, qconj, qmul, qaxis, qalong, sub, ball } from '../../js/maple/gl.js';
+import { SEC, CELL, TOUCH, PIPES, LOOSE_PLAST, loosePlaces, loosePlast, tallPlaces, sunLane, skinCells, sunWay, splits, SAG, NEAR_X, PX_CELLS, PX_TISSUE } from '../../js/maple/world.js';
 import { makeSunlight, DOT, SHARE, PIGS } from '../../js/maple/light.js';
 
 let fails = 0;
@@ -183,11 +183,10 @@ for (let l = 400; l <= 700; l += 10) ok(M.wavelengthRGB(l).every((v) => v >= 0 &
   // a vein's pipes lie side by side inside its ring of cells
   for (let i = 0; i < PIPES.length; i++) { const p = PIPES[i]; ok(Math.hypot(p.x, p.z) + p.r < SEC.veinR - 5 - 4.3 + 0.1, 'a pipe lies inside the ring of cells round the vein'); for (let j = 0; j < i; j++) ok(Math.hypot(p.x - PIPES[j].x, p.z - PIPES[j].z) > p.r + PIPES[j].r, `two pipes of a vein do not overlap (${i}, ${j})`); }
   ok(Math.min(...PIPES.filter((p) => p.water).map((p) => p.z)) > Math.max(...PIPES.filter((p) => !p.water).map((p) => p.z)), 'the water pipes lie above the sugar pipes');
-  ok(DOT.tall === SEC.tall / 2 - 1.5 && DOT.loose === SEC.loose + 3, 'the dots of light meet the layers where the cells are'); }
+  ok(DOT.tall === SEC.tall / 2 - 1.5 && DOT.loose === SEC.tall / 2 - SEC.tall - 0.5, 'the dots of light meet the layers where the cells are'); }
 
 // the dots of light: they fall at a rate in step with the light, and each is judged by the pigments of the date shown as it reaches each layer
-{ const cellsAt = (z0, z1) => { const out = []; for (let x = -100; x <= 180; x += 12.4) { const plast = []; for (let z = z0; z <= z1; z += 5) plast.push([x - 2, 3, z], [x + 2, 3, z + 2.5]); out.push({ x, y: 6, z0, z1, plast }); } return out; };
-  const lane = { tall: cellsAt(-17, 17), loose: cellsAt(-35, -35) };
+{ const lane = sunLane();
   const count = (k) => { const L = makeSunlight(lane, () => k, 9); let n = 0, t = 0; for (let i = 0; i < 2000; i++) { L.step(0.05, M.pigments(200, F)); if (i > 400) { n += L.beams.filter((b) => !b.idle).length; t++; } } return n / t; };
   const full = count(1), dim = count(0.13), dark = count(0.005);
   ok(full > 0.8 * DOT.n, `in the most light nearly every dot is falling (${full.toFixed(0)} of ${DOT.n})`);
@@ -203,10 +202,17 @@ for (let l = 400; l <= 700; l += 10) ok(M.wavelengthRGB(l).every((v) => v >= 0 &
   let early = 0; const L2 = makeSunlight(lane, () => 1, 22); for (let i = 0; i < 400; i++) L2.step(0.05, green);
   for (let t = 0; t < cross + 0.05; t += 0.05) L2.step(0.05, red, (b) => { if (b.l > 495 && b.l < 575) early++; });
   ok(early > 0, 'just after the change, dots already past the leaf\'s layers still come out (the test sees the dots)');
-  // a dot taken in by chlorophyll or carotenoids in the loose cells flashes at a chloroplast there, not beside it
-  let loose = 0, beside = 0; const shifted = { tall: lane.tall, loose: lane.loose.map((c) => ({ ...c, x: c.x + 4, plast: c.plast.map((q) => [q[0] + 4, q[1], q[2]]) })) }, L3 = makeSunlight(shifted, () => 1, 23);   // loose cells moved aside, so that half the tall cells' chloroplasts have none below
-  for (let i = 0; i < 2000; i++) { L3.step(0.05, green); for (const b of L3.beams) if (b.dying > 0 && b.dying < 0.03 && b.kind !== 'anth' && b.end < DOT.loose) { loose++; let d = 1e9; for (const c of shifted.loose) for (const q of c.plast) d = Math.min(d, Math.abs(q[0] - b.x)); if (d > 1.6) beside++; } }
-  ok(loose > 20 && beside === 0, `a dot taken in at a loose cell's chloroplast flashes in line with it (${beside} of ${loose} more than 1.6 um to the side)`); }
+  // a dot goes out only inside something that takes light in, and that is drawn there: a chloroplast, or for anthocyanin a vacuole. Its middle is held to the solids of every cell drawn, in all three directions
+  const solids = []; for (const s of tallPlaces()) if (s.row === 0) for (const c of s.plast) solids.push({ p: c.p, q: qaxis([0, 0, 1], c.a), h: CELL.plast });
+  for (const c of loosePlaces()) for (const v of loosePlast(c)) solids.push({ p: v.p, q: qmul(c.q, qalong(v.d)), h: LOOSE_PLAST });
+  const inPlast = (d) => solids.some((s) => { if (Math.abs(d[0] - s.p[0]) > 3) return false; const o = qrot(qconj(s.q), sub(d, s.p)); return Math.hypot(o[0] / s.h[0], o[1] / s.h[1], o[2] / s.h[2]) <= 1; });
+  const tallCells = tallPlaces().filter((s) => s.row === 0), looseCells = loosePlaces();
+  const inVacuole = (d) => tallCells.some((c) => { const flat = Math.max(Math.abs(d[2] - c.cz) - (c.half - CELL.vacGap - CELL.vacR), 0); return Math.hypot(d[0] - c.x, d[1] - c.y, flat) <= CELL.vacR; }) || looseCells.some((c) => Math.hypot(d[0] - c.cx, d[1] - c.cy, d[2] - c.cz) <= c.rad - 0.6);
+  const n = { tall: 0, loose: 0, vac: 0, off: 0 }, seen = new Set(), over = new Set();
+  for (const [day, seed] of [[200, 23], [357, 24]]) { const L3 = makeSunlight(lane, () => 1, seed), p = M.pigments(day, F);
+    for (let i = 0; i < 2500; i++) { L3.step(0.05, p); for (const b of L3.beams) { if (b.idle) continue; seen.add(b.way); over.add(b.way.cell); if (!(b.dying > 0 && b.dying < 1e-5)) continue; const at = [b.x, b.y, b.z], vac = b.kind === 'anth'; n[vac ? 'vac' : b.z > DOT.loose ? 'tall' : 'loose']++; if (vac ? !inVacuole(at) : !inPlast(at)) n.off++; } } }
+  ok(n.tall > 500 && n.loose > 50 && n.vac > 100 && n.off === 0, `a dot goes out only inside a chloroplast or a vacuole that is drawn there (${n.off} of ${n.tall} in the tall cells, ${n.loose} in the loose cells and ${n.vac} in vacuoles did not)`);
+  const row = tallCells.filter((c) => c.x > DOT.x[0] && c.x < DOT.x[1]).length; ok(over.size >= row && seen.size > 6 * row, `the light falls over every tall cell in view, along many lines (${over.size} cells, ${seen.size} lines)`); }
 
 console.log(fails ? `${fails} failed` : `model: all checks passed (${T.leaves.length} leaves)`);
 process.exit(fails ? 1 : 0);

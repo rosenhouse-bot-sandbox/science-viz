@@ -76,15 +76,27 @@ A part that is bought is named as its maker names it, and has the sizes in the m
 
 ## Machining only removes metal
 
-A part starts as stock that is bigger than it everywhere. Metal comes off only where a cutting edge passes.
+A part starts as stock that is bigger than it everywhere. Metal comes off only where a cutting edge passes, and only as it passes.
 
 - The part at each step is the part at the step before, less what the tool swept through.
+- Between any two pictures, the drawn edge touched all the metal that went. It is not enough that the edge travels on the right circle at the right feed: it has to be there at that moment.
 - A cut surface appears behind the tool as it moves, not all at once. Chips leave from the cut while it is being made, and at no other time.
 - A hole, a groove or a flat stays on every later step.
 - The finished part is the part in the drawing, size for size.
 - Every pass takes metal off. A pass through air is not in the plan.
 - The chips are the metal removed. They come from where the edge is in the metal, and a chip is as wide as the cut is deep. The pile stays for as long as the machine and what holds the work on it stay.
 - A chip leaves the way the edge pushes it: over the top face of a lathe's bit, along the path of a mill cutter's teeth, up the flutes of a drill. It falls under its weight and lies where the fall ends. A slide carries along the chips that lie on it.
+
+## An edge takes one bite each time it comes round
+
+Where something turns against an edge, the edge is in one place at a time. The feed for each turn is the width of the bite. So feed, spindle speed and bite are tied: two of them set the third.
+
+- A picture that slows the spindle must feed slower too, or take a wider bite each turn. Here each drawn turn takes a wider bite than a real one, and the page says so.
+- A fly cutter has one bit. It crosses the face once a turn, and that is when the metal goes and the chips fly. The step it leaves stands still until the bit comes round again.
+- In a lathe the metal goes where it comes round to the bit. The metal still to come round stands at its old size, so the shoulder between old and new is one turn of a helix, a bite long.
+- When the feed stops, the last bite is off only after one more turn.
+- A cutter with many teeth takes a small share with each. Its front moves on almost evenly.
+- The screen shows about sixty pictures a second. An edge that goes half way to the next edge's place between two of them seems to stand still or turn back. So one bit, or a chuck's three jaws, turn slower than that, and the edges of a cutter with many teeth are drawn as a blur when they are faster.
 
 ## A round cutter cuts on its whole arc
 
@@ -93,6 +105,7 @@ A cutter's rim is a circle. The rim meets the work before the cutter's lowest po
 - A pass starts with the whole arc clear of the metal, and ends when the lowest point is past the far end.
 - Ahead of the lowest point the cut rises along the arc. Behind it the cut is at full depth.
 - A slitting saw or a gear cutter is in the work before the cutter's center is over it.
+- A cone reaches the metal that stands highest first. The front that a chamfer mill leaves is a curve, and a drilled hole is as deep at its wall as the corners of the drill's lips have gone.
 - A form cutter has one shape, so the gap it leaves has that shape all along. The cutter is as wide as its cut.
 - A bevel tooth's shape changes along its length. So the cutter is no wider than the gap's narrowest place, and a pass each side takes the rest. One cutter cannot make the whole flank. The picture draws the flank finished and says how far that is past the cutter.
 
@@ -104,7 +117,7 @@ A cutter's rim is a circle. The rim meets the work before the cutter's lowest po
 ## A pass lasts as long as travel divided by feed
 
 - Machine time is the tool's travel, as the picture moves it, divided by the feed.
-- The picture has one clock. It plays machine time faster than life. The spindle is drawn slower than its stated speed, by the same factor in every step, and the page says so.
+- The picture has one clock. It plays machine time faster than life, and the spindle's angle follows from machine time as the feed does.
 - When the time is paused nothing moves, the spindle too.
 
 ## Only a cutting edge touches the work, and only the work
@@ -185,6 +198,8 @@ A light stays where it is when the viewer moves, so reflections slide over the m
 
 - A cube carries gears on only four faces. Six would jam.
 - The balls in a bearing go round slower than the gear.
+- A fly cutter's bit is out of the metal for most of each turn. Nothing goes then.
+- A step stands across a face while it is being fly cut, in the shape of the bit's circle.
 - The gear cutter starts well outside the blank. At full depth the rim reaches about 9 mm ahead of the lowest point.
 - The octahedron's core is held for its last cuts by two small screws. The V block takes the load: those cuts push the part into the V.
 - While the tailstock drills, the tool post stands back from the work, out toward the operator.

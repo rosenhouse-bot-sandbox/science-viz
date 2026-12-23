@@ -1,7 +1,7 @@
 {
   "page": "gearsmake",
   "query": "?look=0",
-  "about": "__make.at(seconds) moves along a part's plan, which is __make.cur.tl.T seconds long. Hash keys: s (shape), p (part), v (draw or make). ?look=0 for speed; drop it to check the look.",
+  "about": "__make.at(seconds) moves along a part's plan, which is __make.cur.tl.T seconds long. Hash keys: s (shape), p (part), v (draw or make). ?look=0 for speed; drop it to check the look. A held picture cannot show whether the edge was there when the metal went: use a set that plays for that (tests/gears/contact.mjs measures it).",
   "ready": "window.__make?.cur",
   "settle": "__make.settle(); __make.redraw()",
   "text": "#panel",
@@ -27,6 +27,27 @@
         0.9,
         1
       ]
+    },
+    {
+      "name": "face",
+      "note": "The first face of the core, played. Expect: the metal goes only while the fly cutter's one bit is crossing it, along the bit's path; the step it leaves stands still for the rest of the turn; chips leave only then.",
+      "before": "const s = __make.cur.steps[0]; __make.at(s.t0 + 1e-3); __make.st.play = true;",
+      "play": {
+        "from": 2,
+        "frames": 16
+      },
+      "hash": "s=cube4&p=core&v=make"
+    },
+    {
+      "name": "turn",
+      "note": "The outside of the gear blank, played. Expect: the larger diameter goes where it comes round to the bit, and nowhere else.",
+      "before": "const s = __make.cur.steps[1]; __make.at(s.t0 + 1e-3); __make.st.play = true;",
+      "play": {
+        "from": 2,
+        "frames": 12
+      },
+      "hash": "s=cube4&p=gear&v=make"
     }
-  ]
+  ],
+  "canvas": "#view"
 }

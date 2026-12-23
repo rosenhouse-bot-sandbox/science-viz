@@ -3,12 +3,12 @@
 // window, one cell's chloroplasts and vacuole, one chloroplast's stacks of membrane, and the
 // pigment molecules on one membrane and in the vacuole. Each part is built at its true size in its
 // own units (metres, leaf lengths, micrometres, nanometres) and placed inside the part above.
-import { program, instanced, ball, tube, square, box, pillow, pipe, add, sub, mul, dot, cross, unit, len, quatOf, qmul, qaxis, qrot, qconj, qalong, rng } from './gl.js?v=87700f9a';
-import * as SH from './shaders.js?v=87700f9a';
-import { leafRGB, leafLight, beamRGB, sapRGB, pigments, bandTable, wavelengthRGB, bright, encode, clamp, smooth, mix, NM0, NSTEP, sunAt, lightAt, thickness } from './model.js?v=87700f9a';
-import { buildTree, woodMesh, shelter, leafShape, place, SPOT, LOBES, DROOP, bladeAt, foldOf, FOLD } from './tree.js?v=87700f9a';
-import { pigmentShapes } from './molecules.js?v=87700f9a';
-import { makeSunlight, wakeChance, DOT } from './light.js?v=87700f9a';
+import { program, instanced, ball, tube, square, box, pillow, pipe, add, sub, mul, dot, cross, unit, len, quatOf, qmul, qaxis, qrot, qconj, qalong, rng } from './gl.js?v=c55b1873';
+import * as SH from './shaders.js?v=c55b1873';
+import { leafRGB, leafLight, beamRGB, sapRGB, pigments, bandTable, wavelengthRGB, bright, encode, clamp, smooth, mix, NM0, NSTEP, sunAt, lightAt, thickness } from './model.js?v=c55b1873';
+import { buildTree, woodMesh, shelter, leafShape, place, SPOT, LOBES, DROOP, bladeAt, foldOf, FOLD } from './tree.js?v=c55b1873';
+import { pigmentShapes } from './molecules.js?v=c55b1873';
+import { makeSunlight, wakeChance, DOT } from './light.js?v=c55b1873';
 
 // The leaf cut through, in micrometres. In the frame of the cut: x runs along the wall of the window,
 // y into the leaf behind the wall, z up through the leaf's thickness. (0, CELL_Y, 0) is the middle of the followed cell.
@@ -88,6 +88,40 @@ export function loosePlaces() {
   while (todo.length) for (const m of links[todo.pop()]) if (!held.has(m)) { held.add(m); todo.push(m); }
   placed = P.filter((c, n) => held.has(n)).map((c) => ({ cx: c.p[0], cy: c.p[1], cz: c.p[2], i: c.i, j: c.j, r: c.r, rad: c.rad, q: qaxis(unit([hash(c.i, c.j) - 0.5, hash(c.j, c.i + 5) - 0.5, 1]), hash(c.i + 4, c.r) * 3), sc: [c.rad, c.rad, c.rad] }));
   return placed;
+}
+// The seven chloroplasts of a loose cell: p, the middle, and d, the way out from the cell's middle in the cell's own turned frame. They lie flat
+// against the wall, spread over it, seven places a golden angle apart, a little shifted.
+export const LOOSE_PLAST = [1.75, 2.1, 0.7];
+export function loosePlast({ cx, cy, cz, i, j, r, rad, q }) {
+  return Array.from({ length: 7 }, (_, k) => {
+    const u = 1 - 2 * (k + 0.5) / 7 + (hash(i * 5 + k, j + r * 9) - 0.5) * 0.14, a = k * 2.39996 + (hash(i + k * 3, j * 5 + r) - 0.5) * 0.5, w = Math.sqrt(Math.max(1 - u * u, 0)), d = [w * Math.cos(a), w * Math.sin(a), u];
+    return { p: add([cx, cy, cz], qrot(q, mul(d, rad - 0.95))), d };
+  });
+}
+const EDGE_I = Math.floor((CUT.half + 35) / SEC.pitch);     // how many cells a row has on either side of the followed one
+// The tall cells in four rows, one behind the other, a little way past the window on either side (the leaf's surface hides the rest). x, y: the
+// cell's middle; cz, half: the height of its middle and half its height. plast: its chloroplasts, each p, the middle, and a, the way round the
+// cell's axis it lies. main: the followed cell.
+export function tallPlaces() {
+  const out = [];
+  for (let row = 0; row < 4; row++) for (let i = -EDGE_I; i <= EDGE_I; i++) {
+    const x = i * SEC.pitch + (row & 1) * 6.2, y = CELL_Y + row * 10.8, main = row === 0 && i === 0, half = main ? SEC.tall / 2 : SEC.tall / 2 - 1.5 * hash(i, 77 + row), cz = SEC.tall / 2 - half;
+    const rings = row < 2 ? 7 : 4, per = row < 2 ? 5 : 3, plast = [];
+    for (let j = 0; j < rings; j++) for (let m = 0; m < per; m++) {
+      const a = -Math.PI / 2 + (m + ((main ? j + 1 : j) & 1) * 0.5) * 2 * Math.PI / per + (main ? 0 : (hash(i * 7 + j, m + row * 3) - 0.5) * 0.5), z = cz + (j - (rings - 1) / 2) * (2 * half - 5) / rings + (main ? 0 : (hash(i * 9 + j, m) - 0.5) * 1.2);
+      plast.push({ p: [x + Math.cos(a) * WALL_R, y + Math.sin(a) * WALL_R, z], a, j, m });
+    }
+    out.push({ x, y, row, i, main, half, cz, plast });
+  }
+  return out;
+}
+// The front row of cells, which the dots of sunlight fall through (light.js): each cell's middle, its
+// vacuole (r: its radius; z0, z1: of a tall cell, between which heights it is that wide) and its chloroplasts, each p, the middle, q, the way it is turned, and h, its half sizes.
+export function sunLane() {
+  return {
+    tall: tallPlaces().filter((s) => s.row === 0).map((s) => ({ x: s.x, y: s.y, z0: s.cz - (s.half - CELL.vacGap - CELL.vacR), z1: s.cz + (s.half - CELL.vacGap - CELL.vacR), r: CELL.vacR, plast: s.plast.map((c) => ({ p: c.p, q: qaxis([0, 0, 1], c.a), h: CELL.plast })) })),
+    loose: loosePlaces().filter((c) => c.j === 0).map((c) => ({ x: c.cx, y: c.cy, z: c.cz, r: c.rad - 0.6, plast: loosePlast(c).map((v) => ({ p: v.p, q: qmul(c.q, qalong(v.d)), h: LOOSE_PLAST })) })),
+  };
 }
 // The two skins, each one layer of flat cells that fit together with no gaps: where each cell ends along the cut (x) and into the leaf (y), in
 // micrometres. low: the lower skin, where pairs of small cells round a pore take the place of a flat cell.
@@ -182,20 +216,15 @@ export function makeWorld(gl) {
   const toneOf = (x, low) => Math.round(clamp(1 - Math.abs(x - veinNear(x)) / 75) * 3) + (low ? 4 : 0);   // cells beside a vein run a few days behind; loose cells make little anthocyanin
   const WALL = [0.86, 0.94, 0.82, 0.035], rotZ = (a) => qaxis([0, 0, 1], a), toX = qaxis([0, 1, 0], Math.PI / 2);
   // where cells are: behind the wall of the window, and behind its two side walls. Each gives a place and how many cells deep it is from a cut face.
-  const lane = { tall: [], loose: [] };                   // the front row of cells, for the dots of sunlight: each cell's middle and the chloroplasts on its near side
-  const sites = [], EDGE_I = Math.floor((CUT.half + 35) / SEC.pitch);     // the cells drawn reach a little way past the window; the leaf's surface hides the rest
-  for (let r = 0; r < 4; r++) for (let i = -EDGE_I; i <= EDGE_I; i++) sites.push({ x: i * SEC.pitch + (r & 1) * 6.2, y: CELL_Y + r * 10.8, row: r, i });
-  for (const s of sites) {
-    const main = s.row === 0 && s.i === 0 && s.y === CELL_Y, half = main ? SEC.tall / 2 : SEC.tall / 2 - 1.5 * hash(s.i, 77 + s.row), cz = SEC.tall / 2 - half, tone = toneOf(s.x, false), pos = [s.x, s.y, cz];
-    const cellRec = s.row === 0 && Math.abs(s.i) < 500 ? { x: s.x, y: s.y, z0: cz - half + 3, z1: cz + half - 3, plast: [] } : null; if (cellRec) lane.tall.push(cellRec);
+  const lane = sunLane();
+  for (const s of tallPlaces()) {
+    const { main, half, cz } = s, tone = toneOf(s.x, false), pos = [s.x, s.y, cz];
     const close = s.row < 2 && Math.abs(s.i) <= 3, fine = s.row < 2 && Math.abs(s.x) < NEAR_X;          // the cells the zoom passes close to are built from finer shapes
     (fine ? cells.glassCapsFine : cells.glassCaps).add(pos, ID, [SEC.r * 0.97, SEC.r * 0.97, half], WALL, [1, 0, 0]);
     (fine ? cells.vacCapsFine : cells.vacCaps).add(pos, ID, [CELL.vacR, CELL.vacR, half - CELL.vacGap], [0, 0, 0, 1], [2, 0, tone]);
-    const rings = s.row < 2 ? 7 : 4, per = s.row < 2 ? 5 : 3, big = s.row < 2 ? 1 : 1.45;
-    for (let j = 0; j < rings; j++) for (let m = 0; m < per; m++) {
-      const a = -Math.PI / 2 + (m + ((main ? j + 1 : j) & 1) * 0.5) * 2 * Math.PI / per + (main ? 0 : (hash(s.i * 7 + j, m + s.row * 3) - 0.5) * 0.5), z = cz + (j - (rings - 1) / 2) * (2 * half - 5) / rings + (main ? 0 : (hash(s.i * 9 + j, m) - 0.5) * 1.2);
-      const p = [s.x + Math.cos(a) * WALL_R, s.y + Math.sin(a) * WALL_R, z], q = rotZ(a), sc = [CELL.plast[0], CELL.plast[1] * big, CELL.plast[2] * big];
-      if (cellRec && Math.sin(a) < -0.25) cellRec.plast.push(p);
+    const big = s.row < 2 ? 1 : 1.45;
+    for (const { p, a, j, m } of s.plast) {
+      const q = rotZ(a), sc = [CELL.plast[0], CELL.plast[1] * big, CELL.plast[2] * big];
       if (!main) { (close ? cells.ball3 : cells['ball' + splits(sc[2], s.x)]).add(p, q, sc, [0, 0, 0, 1], [4, 0, tone]); continue; }
       // the followed cell's chloroplasts are built in full: a clear envelope round stacks of membrane
       const followed = j === 3 && m === 0, rnd = rng(1000 + j * 10 + m);
@@ -219,15 +248,11 @@ export function makeWorld(gl) {
   }
   // loose cells with air between them, below the tall ones
   for (const c of loosePlaces()) {
-    const { cx, cy, cz, i, j, r, rad, q, sc } = c, tone = toneOf(cx, true);
+    const { cx, cy, cz, rad, q, sc } = c, tone = toneOf(cx, true);
     const close = cy < 16 && Math.abs(cx) < 170;          // these are seen from close by: finer shapes
     (close ? cells.glassFine : cells.glassBall).add([cx, cy, cz], q, sc, WALL, [1, 0, 0]);
     cells['vac' + splits(rad - 0.6, cx)].add([cx, cy, cz], q, sc.map((v) => v - 0.6), [0, 0, 0, 1], [2, 0, tone]);       // the vacuole fills the cell inside a thin layer that holds the chloroplasts
-    const rec = j === 0 ? { x: cx, y: cy, z0: cz, z1: cz, plast: [] } : null; if (rec) lane.loose.push(rec);
-    for (let k = 0; k < 7; k++) {                          // chloroplasts lie flat against the wall, spread over it: seven places a golden angle apart, a little shifted
-      const u = 1 - 2 * (k + 0.5) / 7 + (hash(i * 5 + k, j + r * 9) - 0.5) * 0.14, a = k * 2.39996 + (hash(i + k * 3, j * 5 + r) - 0.5) * 0.5, w = Math.sqrt(Math.max(1 - u * u, 0)), d = [w * Math.cos(a), w * Math.sin(a), u];
-      const cp = add([cx, cy, cz], qrot(q, mul(d, rad - 0.95))); if (rec) rec.plast.push(cp); (close ? cells.ball3 : cells['ball' + splits(2.1, cx)]).add(cp, qmul(q, qalong(d)), [1.75, 2.1, 0.7], [0, 0, 0, 1], [4, 0, tone]);
-    }
+    for (const { p, d } of loosePlast(c)) (close ? cells.ball3 : cells['ball' + splits(2.1, cx)]).add(p, qmul(q, qalong(d)), LOOSE_PLAST, [0, 0, 0, 1], [4, 0, tone]);
   }
   // the two skins: one layer of clear cells each, with pores in the lower one
   for (const low of [false, true]) for (const c of skinCells(low)) (c.at[1] < 20 && Math.abs(c.at[0]) < 110 ? cells.skinFine : cells.skin).add(c.at, ID, c.half, [0.9, 0.95, 0.88, 0.08], [1, 0, 0]);

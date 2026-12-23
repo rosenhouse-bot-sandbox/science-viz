@@ -84,6 +84,15 @@ for (const phi of [350, 360]) {
   console.log(`at ${phi}°: ${now.nb} burned dots; burned gas ${(1 / d).toFixed(2)} times thinner than unburned (model ${R.E.toFixed(2)})`);
 }
 
+// a dot burns where the drawn front is at that moment, not before it comes and not after it has passed
+{
+  let worst = 0, n = 0; const at = [0, 0, 0];
+  for (let i = 0; i < P.n; i++) for (let b = 0; b < F.BURNS; b++) {
+    const t = P.burn[i * F.BURNS + b]; if (t > 1e8 || !F.at(P, i, t, at)) continue;
+    n++; worst = Math.max(worst, Math.abs(Math.hypot(at[0], at[1] - M.PLUG_GAP[1], at[2]) - Math.min(M.flameR(t), M.FAR)));
+  }
+  ok(n > 500 && worst < 0.001, `a dot burns ${(worst * 1000).toFixed(2)} mm from the flame front`);
+}
 // one burn: the share of the cylinder's dots that the flame has reached is the share of the mass that the model's pressure has burned
 { let worst = 0, worstAt = 0;
   for (let phi = M.SPARK + 5; phi <= 400; phi += 5) {
