@@ -1,0 +1,81 @@
+{
+  "page": "jet",
+  "query": "?res=1",
+  "about": "About a second a frame in software. __jet.set(z, t) poses the page: z is the zoom, 0 to 4, and t the seconds gone by in the engine. __jet.step(dt) lets dt seconds pass on the screen. Wait for __jet.paths (the dots' paths).",
+  "ready": "window.__jet && window.__jet.paths",
+  "settle": "__jet.redraw()",
+  "text": "#panel",
+  "sizes": [
+    "desktop",
+    "phone"
+  ],
+  "sets": [
+    {
+      "name": "zoom",
+      "note": "From the airplane to a turbine blade with time held. Expect one camera move into one engine: nothing swings, changes size or appears at one place, the cover fades where it is, and more dots come in everywhere at once.",
+      "js": "__jet.set({v}, 0.0212)",
+      "values": [
+        0,
+        0.25,
+        0.42,
+        0.5,
+        0.6,
+        0.7,
+        0.8,
+        0.9,
+        1,
+        1.2,
+        1.4,
+        1.6,
+        1.8,
+        2,
+        2.2,
+        2.4,
+        2.6,
+        2.8,
+        3,
+        3.2,
+        3.4,
+        3.6,
+        3.8,
+        4
+      ]
+    },
+    {
+      "name": "play-engine",
+      "note": "The Engine stop, played. Expect the fan and the air to move together, no dot through a blade, and air leaving faster than it came.",
+      "hash": "z=1",
+      "play": {
+        "from": 0.6,
+        "frames": 6
+      }
+    },
+    {
+      "name": "play-compressor",
+      "note": "The Compressor stop, played. Expect the violet rings to turn and the gray ones to stand still, with the air sliding along both.",
+      "hash": "z=2",
+      "play": {
+        "from": 0.6,
+        "frames": 6
+      }
+    },
+    {
+      "name": "play-burner",
+      "note": "The Burner stop, played. Expect fuel only between a nozzle and its flame, and white air coming in only through the holes.",
+      "hash": "z=3",
+      "play": {
+        "from": 0.6,
+        "frames": 6
+      }
+    },
+    {
+      "name": "play-turbine",
+      "note": "The Turbine stop, played. Expect the gas to turn in the vanes, meet the blades along their front edges and leave turned back.",
+      "hash": "z=4",
+      "play": {
+        "from": 0.6,
+        "frames": 6
+      }
+    }
+  ]
+}

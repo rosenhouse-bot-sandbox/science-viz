@@ -69,6 +69,10 @@ const PAGES = {
     look: () => { const e = window.__sky.app.eye[0]; return [e.az, ...e.orbit, e.coast].join(); }, zoom: () => window.__sky.st.z, settle: () => window.__sky.settle(), idle: () => !window.__sky.busy,
     stage: () => (window.__sky.busy ? null : Math.round(window.__sky.st.z * 1000) / 1000),
   },
+  jet: {
+    path: 'jet/?res=0.2#z=1', keys: ALL.filter((k) => k !== 'rs'), ready: () => !!window.__jet && !!window.__jet.paths, before: () => { window.__jet.st.play = false; },
+    zoom: () => window.__jet.st.z, settle: () => window.__jet.settle(), idle: () => !window.__jet.busy, stage: () => (window.__jet.busy ? null : Math.round(window.__jet.st.z * 1000) / 1000),
+  },
   gears: {
     path: 'gears/?res=0.4&look=0#s=cube4', keys: ALL, ready: () => !!(window.__gears && window.__gears.drawn.shape), before: () => window.__gears.settle(),
     look: () => window.__gears.st.yaw, zoom: () => window.__gears.st.t, settle: () => window.__gears.settle(), idle: () => !window.__gears.busy,

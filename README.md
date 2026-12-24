@@ -339,7 +339,7 @@ Nothing is added to a page until a controller connects.
 | A | Press the ringed control |
 | B | Close what is open (the picture of the pad, a dialog, a picked node), else back to the landing page |
 | Right stick | Rainbows, Vesicle fusion and Shoulder: turn the camera. Graph layout: pick out a node. |
-| Triggers | Zoom, as hard as they are pressed (Rainbows, Vesicle fusion, Japanese maple, Engine, Shoulder) |
+| Triggers | Zoom, as hard as they are pressed (Rainbows, Vesicle fusion, Japanese maple, Engine, Jet engine, Shoulder) |
 | Bumpers | The scale, stage, challenge or step before and after |
 | View | Show or hide a picture of the pad that says what each part does on this page |
 | Menu | Back to the Deck, on a visit that started there |
@@ -349,7 +349,7 @@ Nothing is added to a page until a controller connects.
 - A visit "started at the Deck" when the address it came in by ends `?from=deck`. The site then
   remembers the page the browser says it came from, for as long as the tab is open, and Menu goes
   back to it from any page. Otherwise Menu does nothing and the picture leaves it unlit.
-- The Optics workshop and Graph layout have no camera, and Japanese maple's and Engine's are not turned by hand,
+- The Optics workshop and Graph layout have no camera, and Japanese maple's, Engine's and Jet engine's are not turned by hand,
   so the right stick or the triggers do nothing there, and the picture says so by leaving them unlit.
 
 `js/gamepad/gamepad.js` is the one module every page shares: it reads the pad each frame, moves the
@@ -412,6 +412,7 @@ every push to `main`. In the repository settings, set Pages → Source to
   `main.js` controls).
 - `maple/index.html`, `css/maple.css`, `js/maple/*.js`: Japanese maple (see its section below).
 - `engine/index.html`, `css/engine.css`, `js/engine/*.js`: Engine (see its section below).
+- `jet/index.html`, `css/jet.css`, `js/jet/*.js`: Jet engine (see its section below).
 - `shoulder/index.html`, `css/shoulder.css`, `js/shoulder/*.js`, `shoulder/data/`: Shoulder (see its section below).
 - `gears/index.html`, `css/gears.css`, `js/gears/*.js`: Gear fidget (see its section below).
 - `sky/index.html`, `sky/beaches.html`, `css/sky.css`, `js/sky/*.js`, `sky/data/`: Sun, Earth and Moon, two pages (see their section below).
@@ -972,6 +973,63 @@ controls. `css/engine.css` is the stylesheet. `node tests/engine/model.mjs` chec
 browser, and `node tests/engine/flow.mjs` the gas dots' paths; `node tests/engine/solids.mjs` runs the shader's own shapes
 and checks that no two parts share space and that every part is held; `node tests/engine/page.mjs` presses every control in a real one and steps both sliders end
 to end looking for jumps.
+
+## Jet engine
+
+A page at `jet/`: a turbofan at cruise, from the whole airplane down to one blade of its turbine. The one slider, "Zoom, and
+slow down time", does both. The closer the picture, the slower time runs, and the panel says what one second on the
+screen is in the engine.
+
+| Stop | One second here is | What you see |
+| --- | --- | --- |
+| Plane | one second | The airplane at 35,000 feet, with clouds going by at its real speed |
+| Engine | 10 milliseconds | The near half of the engine's cover fades away. Air goes in at the fan. Most of it goes around the core and the rest through it |
+| Compressor | 1 millisecond | Nine spinning rings and the vanes between them squeeze the air to a narrower and narrower ring |
+| Burner | 0.5 milliseconds | Fuel sprays from twenty nozzles and burns. Cooler air comes in through the holes |
+| Turbine | 0.1 milliseconds | Hot gas is turned by the vanes and pushes the blades |
+
+- It is one 3D world. Nothing is swapped for another picture. The cover and the casing fade where they are.
+- Time waits while the zoom moves. Play and Pause stop everything together. With reduced motion the page starts paused, and a press on a stop goes there at once.
+- **Dots** each stand for the same mass of air, so they are close together where the air is dense. The color is the temperature, from blue through white and orange to red in the flame. Closer in, more dots come in, each for less air: 1 g, then 0.045 g, 0.016 g and 0.0075 g. A dot is a mark, not a thing with a size. Fuel is drawn in pink, with more dots than its mass would give.
+- **Green** turns with the fan, **violet** turns with the core, **gray** stands still. The colors are the page's. Real blades are bare or coated metal.
+- **The chart** is the top half of the engine cut down the middle, with the pressure behind each ring of the core under it. A yellow box marks what the picture shows.
+
+### The model
+
+`js/jet/model.js`. The size, the counts of rings and the speeds are those of a CFM56-7B, the engine of a Boeing 737-800.
+The page's engine is not a copy of it: where no published number was found, the page chose one.
+
+- **The cycle** gives the pressure and the temperature after each part, from the pressure ratios, the losses in each part and the heat that air takes up at each temperature. The fuel is set by the push: 19.3 kN (4,340 lb) from each engine, which is what a 65-tonne airplane needs. The two turbines give the power that the fan and the compressors take. This gives 1,760 °F at the turbine, 780 °F after the compressor and 27 times the pressure at the front.
+- **The speed of the air** at each point comes from the mass that must pass there and the room there is.
+- **The blades** are worked out from the air. The work of a ring is its speed times the change it makes in the air's sideways speed (Euler). At every radius a blade follows the air as the blade sees it.
+- **The dots** follow 52 paths through all of this. They are never inside a blade, a vane, a stem or a wall. Tests check that in small steps of time.
+- **The burner**: a third of the core's air goes in round the nozzles and burns all of the fuel. The rest goes along the outside and the inside of the liner and in through its holes.
+
+Published numbers: 1 fan, 3 + 9 rings of compressor blades, 1 + 4 rings of turbine blades, the length and the shafts' speeds
+([EASA type certificate E.004](https://www.easa.europa.eu/en/downloads/7795/en)); the counts of blades and vanes at the
+front of the compressor, their heights and the pressure ratios ([arXiv 2609.05029](https://arxiv.org/abs/2609.05029)); 24
+fan blades and the blades in the nine rings (a bearing maker's guide to the engine); 80 turbine blades
+([Aircraft Commerce 120](https://www.aircraft-commerce.com/sample_article_folder/120_MTCE_B.pdf)).
+
+The page's choices: the small compressor behind the fan, the vanes of the later compressor rings, 42 vanes before the first
+turbine, the blade counts of the fan's turbine, 20 fuel nozzles, how the air divides in the burner, the holes in the liner,
+and shaft speeds of 90% and 94% at cruise.
+
+### What is simplified
+
+- Each layer of air keeps its place between the hub and the casing. There is no layer of slow air at the walls, no leak past the blades' tips and no shock wave.
+- A real turbine's vanes and blades are hollow and cooled by air from the compressor. That air is left out, and the page says so.
+- The flame is a soft glow behind each nozzle. A real one flickers, and its gas swirls in far finer eddies.
+- The fuel pump, the gearbox, the bearings, the pipes round the core and the ice protection are not drawn.
+- The airplane is a plain one of a 737-800's size, 39.5 m long and 35.8 m across, without its doors, engines' strakes or control surfaces. The clouds are made up.
+
+### Files and tests
+
+- `model.js` the air, the blades and the paths; `shape.js` the solids; `look.js` the shaders; `scene.js` draws; `words.js` every sentence and number; `main.js` the camera, the clock, the labels and the panel.
+- `node tests/jet/model.mjs` (no browser, a few seconds) checks the engine's sizes, that mass and energy are kept, that no two blades touch, that no dot enters metal, jumps or goes into the burner away from a hole, and every number in the words.
+- `node tests/jet/page.mjs` presses every control at a desktop and a phone size, checks the labels, and compares each picture with the one before through the whole zoom and through half a second at seven zooms. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
+- After changing any file under `js/jet/` or `css/jet.css`, run `node tests/stamp.mjs jet`.
+- `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.
 
 ## Shoulder
 
