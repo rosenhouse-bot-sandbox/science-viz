@@ -34,6 +34,7 @@ const PAGES = {
   saccade: { url: 'saccade/?res=0.3', ready: () => !!window.__saccade && !!window.__saccade.frame, own: { zoom: '__saccade' } },
   sky: { url: 'sky/?res=0.2', ready: () => !!window.__sky && window.__sky.st.ready, own: { zoom: '__sky' } },
   skybeaches: { url: 'sky/beaches.html?res=0.2', ready: () => !!window.__sky && window.__sky.st.ready, own: { zoom: '__sky' } },
+  jet: { url: 'jet/?res=0.2', ready: () => !!window.__jet && !!window.__jet.st, own: { zoom: '__jet' } },
   gears: { url: 'gears/', ready: () => document.querySelectorAll('input[type=range]').length > 0 },
   gearsmake: { url: 'gears/make.html', ready: () => !!document.getElementById('timeV')?.textContent },
 };
