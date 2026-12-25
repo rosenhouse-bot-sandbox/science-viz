@@ -1,15 +1,15 @@
 // Plasma globe: the controller. One number, the zoom, sets both how close the picture is and how much slower than real it runs:
 // 0 is the globe in real time, 3 is one atom with a second drawn out of three femtoseconds. While the zoom moves, time waits.
 // A finger on the glass (the visitor's own, the mouse, or the drawn one that the button puts there) pulls a streamer over.
-import * as M from './model.js?v=3e9b39e8';
-import { scene, show, CORE } from './scene.js?v=3e9b39e8';
-import { OUT, TOP, lie } from './shape.js?v=3e9b39e8';
-import { globe, curve } from './streamers.js?v=3e9b39e8';
-import { atoms, balls, moment, pair, tryOf, FS } from './close.js?v=3e9b39e8';
-import { chart } from './chart.js?v=3e9b39e8';
-import { STOPS as NAMES, TRIES, KEYS, SKIPS, caption, numbers, note, chartWords, timeText, slowText } from './words.js?v=3e9b39e8';
-import { gamepad } from '../gamepad/gamepad.js?v=3e9b39e8';
-import { touchSliders } from '../touch/slider.js?v=3e9b39e8';
+import * as M from './model.js?v=e6b8b63f';
+import { scene, show, CORE } from './scene.js?v=e6b8b63f';
+import { OUT, TOP, lie } from './shape.js?v=e6b8b63f';
+import { globe, curve } from './streamers.js?v=e6b8b63f';
+import { atoms, balls, moment, pair, tryOf, FS } from './close.js?v=e6b8b63f';
+import { chart } from './chart.js?v=e6b8b63f';
+import { STOPS as NAMES, TRIES, KEYS, SKIPS, caption, numbers, note, chartWords, timeText, slowText } from './words.js?v=e6b8b63f';
+import { gamepad } from '../gamepad/gamepad.js?v=e6b8b63f';
+import { touchSliders } from '../touch/slider.js?v=e6b8b63f';
 
 const { clamp, mix, smooth } = M;
 const $ = (id) => document.getElementById(id);
@@ -130,7 +130,7 @@ function run(dt) {
     if (out > 0) { const quick = dt * 11 * on * clamp(Math.min(out, rel > b ? (rel - b) * 1.5 + 0.02 : 9) / 0.9, 0.01, 1); if (quick > base) { go = Math.min(quick, rel < a ? out + base : 1e9); if (on > 0.5 && quick > base * 6) skipping = 'pulse'; } }
   }
   st.ph = (st.ph + go) % M.PERIOD; rate = go / dt;
-  if (z > 2.4) { st.q += dt * Math.min(40, SLOW[LAST] / s); m1 = moment(run1, st.q); if (m1.done) { st.q = 0; run1 = tryOf(st.eV); m1 = moment(run1, 0); } if (m1.skipping && z > 2.8) skipping = run1.kind; }
+  if (z > 2.4) { st.q += dt * Math.min(40, SLOW[LAST] / s); m1 = moment(run1, st.q); if (m1.done) { st.q = 0; run1 = tryOf(st.eV); m1 = moment(run1, 0); } if (z > 2.8) skipping = m1.skipping; }
 }
 function frame(now) {
   raf = 0; if (broken) return;
@@ -213,5 +213,5 @@ measure(); setTimeout(atoms, 300);      // the atoms are placed while the globe 
 // for the tests: a coarser picture, a flight ended at once, a redraw that waits for the graphics card
 window.__plasma = { st, view, drawn, stops: STOPS, model: M, S, F, slowAt, instAt, show, tryOf, moment, pair, balls, free: () => free, hold, setDir, under, get spot() { return spot; }, get hero() { return hero; }, get skipping() { return skipping; }, get info() { return picture.info; },
   redraw() { if (broken) return; draw(); sync(); gl.finish(); }, get busy() { return !!(fly || st.play); },
-  settle() { if (fly) { st.z = fly.to; fly = null; } zoomAt = -1e9; touch(); }, set(z, o = {}) { if (broken) return; st.z = z; fly = null; rate = 0; for (const k in o) st[k] = o[k]; if ('eV' in o || 'q' in o) { run1 = tryOf(st.eV); m1 = moment(run1, st.q); } if ('at' in o) { findSpot(); if (!spot) pickHero(), findSpot(); aim(z); st.ph = ((spot.t + o.at) % M.PERIOD + M.PERIOD) % M.PERIOD; } draw(); sync(); gl.finish(); },
+  settle() { if (fly) { st.z = fly.to; fly = null; } zoomAt = -1e9; touch(); }, set(z, o = {}) { if (broken) return; st.z = z; fly = null; rate = 0; for (const k in o) st[k] = o[k]; if ('eV' in o || 'q' in o) { run1 = tryOf(st.eV); m1 = moment(run1, st.q); skipping = z > 2.8 ? m1.skipping : ''; } else skipping = ''; if ('at' in o) { findSpot(); if (!spot) pickHero(), findSpot(); aim(z); st.ph = ((spot.t + o.at) % M.PERIOD + M.PERIOD) % M.PERIOD; } draw(); sync(); gl.finish(); },
   step(dt) { run(dt); draw(); sync(); gl.finish(); }, get scale() { return fixedScale || scale; } };

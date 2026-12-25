@@ -1,10 +1,10 @@
 // Plasma globe: draws the room, the globe, its streamers and, close in, the electrons and atoms, at one moment from one camera.
-import * as M from './model.js?v=3e9b39e8';
-import * as K from './look.js?v=3e9b39e8';
-import { stand, ball, glass, finger, LONG, OUT } from './shape.js?v=3e9b39e8';
-import { curve, N, FORK } from './streamers.js?v=3e9b39e8';
-import { beside, balls, ION, ELECTRON } from './close.js?v=3e9b39e8';
-import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=3e9b39e8';
+import * as M from './model.js?v=e6b8b63f';
+import * as K from './look.js?v=e6b8b63f';
+import { stand, ball, glass, finger, LONG, OUT } from './shape.js?v=e6b8b63f';
+import { curve, N, FORK } from './streamers.js?v=e6b8b63f';
+import { beside, balls, ION, ELECTRON } from './close.js?v=e6b8b63f';
+import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=e6b8b63f';
 const { clamp, mix, smooth, R_GLASS, R_BALL, XE_LIGHT, NE_LIGHT } = M;
 
 export const CORE = 0.055;                         // cm: the width of the glow of a streamer, for a bright line about 1 mm wide
@@ -14,7 +14,8 @@ export const widthAt = (s, left) => CORE + 0.03 * Math.exp(-s / 0.15) + 0.30 * c
 const strength = (s, long, w) => (1 - 0.30 * clamp(s / long, 0, 1)) * (CORE / w) ** 1.1;
 const GAIN = [1.7, 1.5, 0.30];                     // how strongly the camera takes up the streamers' light at the first three stops
 // How much each thing shows at each zoom. As time slows, less of the room's light reaches the camera in each picture, so the room goes dark.
-export const show = (z) => ({ room: mix(1, 0.40, smooth(0.2, 1, z)) * (1 - smooth(1.15, 1.9, z)), glow: 1 - smooth(2.05, 2.4, z), whole: smooth(1.45, 1.85, z), pairs: smooth(1.45, 1.8, z), atoms: smooth(2.835, 2.93, z), gain: Math.exp(mix(Math.log(GAIN[0]), Math.log(GAIN[1]), smooth(0.7, 1, z)) + (Math.log(GAIN[2]) - Math.log(GAIN[1])) * smooth(1.05, 1.95, z)) });
+export const ballGlow = (ph) => 1.15 * M.light(ph - M.LAUNCH, 0.25);      // the glow on the ball, ph µs into the cycle
+export const show = (z) => ({ room: mix(1, 0.40, smooth(0.2, 1, z)) * (1 - smooth(1.15, 1.9, z)), glow: 1 - smooth(2.05, 2.4, z), whole: smooth(1.45, 1.85, z) * (1 - smooth(2.84, 2.90, z)), pairs: smooth(1.45, 1.8, z), atoms: smooth(2.81, 2.90, z), gain: Math.exp(mix(Math.log(GAIN[0]), Math.log(GAIN[1]), smooth(0.7, 1, z)) + (Math.log(GAIN[2]) - Math.log(GAIN[1])) * smooth(1.05, 1.95, z)) });
 
 export function scene(gl) {
   const hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear');
@@ -47,7 +48,7 @@ export function scene(gl) {
   }
 
   // ---- the streamers, cut into pieces. hero: the one that the view goes into (its id and how far along it, 0 to 1).
-  const even = (n) => Array.from({ length: n + 1 }, (_, i) => i / n), U = even(56), V = even(20), COARSE = [0, 0.015, 0.035, 0.06, 0.095, 0.14, 0.20, 0.29, 0.43, 0.68, 1];
+  const even = (n) => Array.from({ length: n + 1 }, (_, i) => i / n), U = even(56), V = even(20), COARSE = [0, 0.012, 0.027, 0.045, 0.068, 0.095, 0.13, 0.17, 0.22, 0.29, 0.38, 0.50, 0.65, 0.82, 1];
   function lines(S, hero, h) {
     const out = [];
     for (const f of S.list) {
@@ -81,7 +82,7 @@ export function scene(gl) {
       // a few coarse pieces, for the mirrors and for the light that falls on things
       const pick = l.fork ? [0, 0.2, 0.45, 0.72, 1] : COARSE; if (k + pick.length + 1 <= K.SEGS) for (let i = 0; i <= pick.length; i++) {      // an odd number of places and one spare, so that pairs of pieces start on even numbers
         const at = (u) => { let j = 0; while (j < c.length - 1 && (c[j][3] - s0) < u * (long - s0) - 1e-9) j++; return c[j]; }, last = i >= pick.length - 1, a = at(pick[Math.min(i, pick.length - 1)]), b = last ? a : at(pick[i + 1]), m = last ? a : at((pick[i] + pick[i + 1]) / 2), nn = M.neonAt(m[3] / long);
-        const lit = l.power * (1 - 0.3 * m[3] / long) * mix(1, (M.light(o.ph - a[4], 0.2) + M.light(o.ph - b[4], 0.2) + M.light(o.ph - m[4], 0.2)) / 3, o.inst) * gain;
+        const lit = l.power * (1 - 0.3 * m[3] / long) * mix(1, (M.light(o.ph - a[4], 0.2) + M.light(o.ph - b[4], 0.2) + M.light(o.ph - m[4], 0.2)) / 3, o.inst) * gain * (l.f.held && !l.fork ? 1 + 2 * smooth(0.6, 1, (m[3] - s0) / (long - s0)) : 1);      // under a finger the end is the brightest
         for (let q = 0; q < 3; q++) { coarse[4 * k + q] = a[q] - cam[q]; coarse[4 * (K.SEGS + k) + q] = mix(XE_LIGHT[q], NE_LIGHT[q], nn) * lit; } coarse[4 * k + 3] = CORE * 1.2; coarse[4 * (K.SEGS + k) + 3] = last ? 0 : 1; k++;
       }
       // where it stands on the ball and where it ends on the glass
@@ -101,11 +102,11 @@ export function scene(gl) {
     const wall = (front) => { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(front ? gl.FRONT : gl.BACK); common(P.glass); gl.uniform1f(P.glass.u.uFront, front ? 1 : 0); mesh(G.glass); gl.disable(gl.CULL_FACE); };
     if (big && on.room > 0.002 || (big && on.glow > 0.01)) wall(false);
     gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE);
-    if (gain > 0.001 && n) {
+    if (gain > 0.001 && L.length) {
       if (sn) { gl.useProgram(P.spot.p); gl.uniformMatrix4fv(P.spot.u.uVP, false, VP); gl.uniform3fv(P.spot.u.uCam, cam); cards(spots, sn); }
       const p = P.seg, u = p.u; gl.useProgram(p.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform2f(u.uPx, v.w, v.h); gl.uniform1f(u.uNear, near); gl.uniform3fv(u.uRt, v.rt); gl.uniform3fv(u.uUp, v.up); gl.uniform3fv(u.uFw, v.fw); gl.uniform2fv(u.uLens, lens); gl.uniform2fv(u.uMid, mid);
-      gl.uniform3fv(u.uXe, XE_LIGHT); gl.uniform3fv(u.uNe, NE_LIGHT); gl.uniform1f(u.uInst, o.inst); gl.uniform1f(u.uRise, o.rise); gl.uniform1f(u.uGain, gain); gl.uniform1f(u.uLag, 0.9 / 1.35); cards(segs, n);
-      if (big) { const s = P.skin.u, hum = mix(1, 0.16 + 1.1 * M.light(o.ph - M.LAUNCH + 0.2, 0.5), o.inst); gl.useProgram(P.skin.p); gl.uniformMatrix4fv(s.uVP, false, VP); gl.uniform3fv(s.uCam, cam); gl.uniform3fv(s.uUp, v.up); gl.uniform1f(s.uR, R_BALL); gl.uniform3fv(s.uTint, [0, 1, 2].map((q) => mix(XE_LIGHT[q], NE_LIGHT[q], 0.42))); gl.uniform1f(s.uAmp, hum * 0.42); gl.uniform1f(s.uGain, gain); gl.uniform4fv(s.uFeet, feet); gl.uniform1i(s.uFn, fn); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+      gl.uniform3fv(u.uXe, XE_LIGHT); gl.uniform3fv(u.uNe, NE_LIGHT); gl.uniform1f(u.uInst, o.inst); gl.uniform1f(u.uRise, o.rise); gl.uniform1f(u.uGain, gain); gl.uniform1f(u.uLag, 0.9 / 1.35); if (n) cards(segs, n);
+      if (big) { const s = P.skin.u, hum = mix(1, ballGlow(o.ph), o.inst); gl.useProgram(P.skin.p); gl.uniformMatrix4fv(s.uVP, false, VP); gl.uniform3fv(s.uCam, cam); gl.uniform3fv(s.uUp, v.up); gl.uniform1f(s.uR, R_BALL); gl.uniform3fv(s.uTint, [0, 1, 2].map((q) => mix(XE_LIGHT[q], NE_LIGHT[q], 0.42))); gl.uniform1f(s.uAmp, hum * 0.42); gl.uniform1f(s.uGain, gain); gl.uniform4fv(s.uFeet, feet); gl.uniform1i(s.uFn, fn); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     }
     if (big && on.room > 0.002 || (big && on.glow > 0.01)) wall(true);
     if (hand) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(true); common(P.solid, F.turn, F.off, OUT + 0.008); gl.uniform1f(P.solid.u.uLong, LONG); gl.colorMask(false, false, false, false); mesh(G.finger); gl.colorMask(true, true, true, true); gl.depthMask(false); mesh(G.finger); }

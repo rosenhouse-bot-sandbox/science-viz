@@ -5,8 +5,8 @@
 // row of small round glows. Seen along any line of sight, one round glow at a distance b gives 1 / (1 + b²/a²)^(5/2), and the sum of
 // that along a straight piece has a closed form. So a streamer looks right from every side, joins have no seams, and it costs
 // about the same as drawing a flat ribbon.
-import { R_GLASS, LIGHT } from './model.js?v=3e9b39e8';
-import { TOP, SEAT, EDGE, OUT } from './shape.js?v=3e9b39e8';
+import { R_GLASS, LIGHT } from './model.js?v=e6b8b63f';
+import { TOP, SEAT, EDGE, OUT } from './shape.js?v=e6b8b63f';
 const RIM = Math.sqrt(1 - (R_GLASS / OUT) ** 2);      // how square to the glass a line of sight must be to get inside
 export const SEGS = 192;      // how many coarse places along the streamers there can be, for the light that falls on things and for the mirrors
 
@@ -37,10 +37,10 @@ float piece(vec3 o, vec3 d, vec3 p, vec3 q, float a, out float y, out float near
 const LIGHTS = `
 uniform highp sampler2D uS; uniform int uSn;      // coarse places along the streamers. Row 0: the place and the width. Row 1: the light of the piece from it to the next; its fourth number is 0 where a streamer ends
 vec4 at(int i) { return texelFetch(uS, ivec2(i, 0), 0); } vec4 lit(int i) { return texelFetch(uS, ivec2(i, 1), 0); }
-vec3 mirrored(vec3 o, vec3 d, int by) {      // the streamers as seen from o along d, in fine pieces (by = 1) or coarser ones (by = 2)
+vec3 mirrored(vec3 o, vec3 d, int by, float spread) {      // the streamers as seen from o along d, in fine pieces (by = 1) or coarser ones (by = 2). spread: how far the mirror, or one dot of the screen, spreads what it shows, as an angle
   vec3 s = vec3(0.0); float y, b;
   for (int i = 0; i + by < uSn; i += by) { vec4 c = lit(i); if (c.a < 0.5) continue; vec4 p = at(i), q = at(i + by); if (dot(p.xyz - o, d) < 0.0 && dot(q.xyz - o, d) < 0.0) continue;
-    float w = by == 1 ? p.w : length(vec2(p.w, 0.10 * length(p.xyz + q.xyz - 2.0 * o))); s += c.rgb * piece(o, d, p.xyz, q.xyz, w, y, b) * p.w / w; }      // blown glass is a poorer mirror than the polished ball: it spreads the light a little
+    float w = length(vec2(p.w, spread * 0.5 * length(p.xyz + q.xyz - 2.0 * o))); s += c.rgb * piece(o, d, p.xyz, q.xyz, w, y, b) * p.w / w; }
   return s;
 }
 vec3 fall(vec3 p, vec3 n, float wrap) {      // the light the streamers throw on a surface
@@ -80,21 +80,21 @@ void main() {
   else if (m == 2) { base = vec3(0.86, 0.60, 0.24); metal = 0.85; rough = 0.36; }
   else if (m == 3) { base = vec3(0.022, 0.022, 0.027); rough = 0.55; }
   else if (m == 4) { base = vec3(0.80, 0.81, 0.84); metal = 1.0; rough = 0.04; }
-  else {      // the finger: s runs back from its tip, side goes from the middle of the nail to its edge
-    float s = vM.z, side = sqrt(max(0.0, 1.0 - open * open)) / 0.72, back = 1.18 - 0.20 * side * side, tip = 0.15 + 0.10 * side * side, nail = step(0.0, open) * smoothstep(back + 0.02, back - 0.02, s) * smoothstep(tip - 0.015, tip + 0.015, s) * smoothstep(1.02, 0.97, side), fold = nail * (1.0 - nail) * 4.0; open = 1.0;
+  else {      // the finger: s runs back from its tip, open is the angle round it from the middle of the nail, side goes from there to the nail's edge
+    float s = vM.z, side = sin(min(abs(open), 1.5708)) / 0.72, back = 1.18 - 0.20 * side * side, tip = 0.15 + 0.10 * side * side, nail = step(abs(open), 1.5708) * smoothstep(back + 0.02, back - 0.02, s) * smoothstep(tip - 0.015, tip + 0.015, s) * smoothstep(1.02, 0.97, side), fold = nail * (1.0 - nail) * 4.0; open = 1.0;
     float g = noise(vL * 26.0), f = noise(vL * 7.0); base = mix(vec3(0.56, 0.30, 0.20), vec3(0.68, 0.40, 0.29), 0.35 + 0.4 * f + 0.25 * g); base = mix(base, vec3(0.66, 0.27, 0.20), smoothstep(1.6, 0.0, s) * 0.55);
     vec3 plate = mix(vec3(0.74, 0.40, 0.33), vec3(0.82, 0.58, 0.50), smoothstep(back - 0.30, back - 0.18, s) * (1.0 - side * side)); plate = mix(plate, vec3(0.88, 0.76, 0.68), smoothstep(tip + 0.07, tip + 0.04, s));
     base = mix(base, plate, nail) * (1.0 - 0.35 * fold); rough = mix(0.58, 0.26, nail); wrap = 0.35; N = normalize(N + (g - 0.5) * 0.10 * (1.0 - nail));
   }
-  if (m >= 5) { alpha = smoothstep(uLong, uLong - 3.2, vM.z); if (alpha < 0.004) discard; }
+  if (m >= 5) { alpha = smoothstep(uLong, uLong - 2.4, vM.z); if (alpha < 0.004) discard; }
   float hall = mix(0.25, 1.0, open);
   // the lamps, taken together as one soft light from above, and what comes back off the walls and floor
   vec3 KEY = normalize(vec3(-0.15, 0.95, 0.42)); float kd = max(dot(N, KEY) + wrap, 0.0) / (1.0 + wrap);
   vec3 diff = vec3(1.0, 0.82, 0.62) * 0.34 * kd * open * open + mix(vec3(0.020, 0.018, 0.022), vec3(0.035, 0.044, 0.080), 0.5 + 0.5 * N.y) * hall;
   vec3 lit = base * (1.0 - metal) * (diff * uRoom + fall(vP, N, wrap) * 0.34 * mix(0.6, 1.0, open));
-  vec3 R = reflect(-V, N); float nv = max(dot(N, V), 0.0), fr = pow(1.0 - nv, 5.0); vec3 F0 = mix(vec3(0.04), base, metal), F = F0 + (max(vec3(1.0 - rough), F0) - F0) * fr;
+  vec3 R = reflect(-V, N); float foot = 0.8 * length(fwidth(R)), nv = max(dot(N, V), 0.0), fr = pow(1.0 - nv, 5.0); vec3 F0 = mix(vec3(0.04), base, metal), F = F0 + (max(vec3(1.0 - rough), F0) - F0) * fr;
   vec3 sheen = (m == 4 ? around(vL, R, rough) : room(R, rough)) * uRoom * hall;
-  if (m == 4) sheen += mirrored(vP + N * 0.01, R, 1) * 0.9; else if (m <= 3) sheen += fall(vP, R, 0.0) * (0.16 + 0.5 * (1.0 - rough)) * open;
+  if (m == 4) sheen += mirrored(vP + N * 0.01, R, 1, foot) * 0.9; else if (m <= 3) sheen += fall(vP, R, 0.0) * (0.16 + 0.5 * (1.0 - rough)) * open;
   o = vec4(lit + sheen * F, 1.0) * alpha;
 }`;
 // The glass: two thin walls. What it sends back grows toward the rim. It also takes a little of the light that comes through it.
@@ -107,7 +107,7 @@ float fresnel(float c) { float s = 1.0 - c, s2 = s * s; return 0.043 + 0.957 * s
 void main() {
   vec3 N = normalize(vN), V = normalize(-vP); float nv = abs(dot(N, V)); vec3 I = -V; if (dot(N, V) < 0.0) N = -N; vec3 R = reflect(I, N);
   float f = fresnel(nv), sn = sqrt(1.0 - nv * nv), rim = smoothstep(${RIM.toFixed(4)} + 0.012, ${RIM.toFixed(4)} - 0.012, nv);
-  vec3 c = around(vL, R, 0.0) * uRoom; if (uFront < 0.5) { if (rim > 0.99) discard; c = c * (2.0 * f / (1.0 + f)) + mirrored(vP + R * 0.05, R, 2) * f * 1.6; o = vec4(c, 0.02 + 2.0 * f / (1.0 + f) * 0.8) * (1.0 - rim); return; }      // the far wall shows the streamers a second time, faintly
+  vec3 c = around(vL, R, 0.0) * uRoom; if (uFront < 0.5) { if (rim > 0.99) discard; c = c * (2.0 * f / (1.0 + f)) + mirrored(vP + R * 0.05, R, 2, 0.20) * f * 1.6; o = vec4(c, 0.02 + 2.0 * f / (1.0 + f) * 0.8) * (1.0 - rim); return; }      // the far wall shows the streamers a second time, faintly and blurred: blown glass is a poorer mirror than the polished ball
   float turn = 2.0 * (asin(sn) - asin(sn / 1.52)); vec3 T = normalize(I + N * nv), B = normalize(cos(turn) * I - sin(turn) * normalize(N - I * dot(N, I)));      // through the wall and out again
   vec3 through = around(vL, B, 0.05) * uRoom * 0.85; float both = 2.0 * f / (1.0 + f);
   o = vec4(mix(c * both, c * f + through * (1.0 - f) * (1.0 - f), rim), mix(0.03 + both * 0.8, 1.0, rim));
@@ -130,10 +130,10 @@ export const SEG_FS = `#version 300 es
 precision highp float; flat in vec4 vA, vB, vC, vD; in vec3 vR; out vec4 o;
 uniform vec3 uXe, uNe; uniform float uInst, uRise, uGain, uLag;      // uInst: 0 the light averaged over cycles, 1 the light at this instant
 ${GLOW}
-float light(float t) { float s = max(t, 0.0); return (t > 0.0 ? 1.0 - 0.5 * exp(-t / uRise) : 0.5 * exp(t / uRise)) * (${LIGHT.map(([k, tau]) => `${k.toFixed(3)} * exp(-s / ${tau.toFixed(3)})`).join(' + ')}); }
+float light(float t, float rise) { float s = max(t, 0.0); return (t > 0.0 ? 1.0 - 0.5 * exp(-t / rise) : 0.5 * exp(t / rise)) * (${LIGHT.map(([k, tau]) => `${k.toFixed(3)} * exp(-s / ${tau.toFixed(3)})`).join(' + ')}); }
 void main() {
   vec3 d = normalize(vR); float a = max(vA.w, vB.w), y, b; float I = piece(vec3(0.0), d, vA.xyz, vB.xyz, a, y, b); if (b > 25.0) discard; I *= 1.0 - smoothstep(6.0, 25.0, b);
-  float now = mix(1.0, light(mix(vD.x, vD.y, y) - uLag * b * a), uInst), n = mix(vC.z, vC.w, y);
+  float now = mix(1.0, light(mix(vD.x, vD.y, y) - uLag * b * a, uRise + 0.45 * uLag * b * a), uInst), n = mix(vC.z, vC.w, y);
   o = vec4(mix(uXe, uNe, n) * I * mix(vC.x, vC.y, y) * now * uGain, 0.0);
 }`;
 // the thin glow on the ball, strongest where streamers stand
@@ -175,10 +175,10 @@ export const ATOM_FS = `#version 300 es
 precision highp float; in vec2 q; in vec4 vC; flat in float vS; out vec4 o;
 void main() {
   float r2 = dot(q, q); if (r2 > 1.0) discard; float z = sqrt(1.0 - r2);
-  if (vC.a > 3.5) { float k = (vC.a - 4.0) * (exp(-r2 * 5.0) - 0.0067) * 0.9; o = vec4(vC.rgb * k, 0.0); return; }      // light on its way out
+  if (vC.a > 3.5) { float k = (vC.a - 4.0) * (0.65 * exp(-r2 * 3.0) + 0.35 * exp(-r2 * 60.0)) * smoothstep(1.0, 0.7, r2); o = vec4(vC.rgb * k, 0.0); return; }      // light on its way out
   if (vS > 0.5) { float r = sqrt(r2), k = (vC.a - 2.0) * (0.16 * z + 0.55 * exp(-(r - 0.78) * (r - 0.78) * 38.0) * z + 0.10 * exp(-r2 * 30.0)); o = vec4(vC.rgb * k * 1.5, k * 0.45); return; }
   vec3 n = vec3(q, z); float key = max(dot(n, normalize(vec3(-0.45, 0.65, 0.62))), 0.0), rim = pow(1.0 - z, 2.0); float a = smoothstep(0.0, 0.34, z);
-  vec3 c = vC.rgb * (0.20 + 0.85 * key + 0.35 * rim) + vec3(0.9) * pow(max(dot(reflect(vec3(0, 0, -1), n), normalize(vec3(-0.45, 0.65, 0.62))), 0.0), 26.0) * 0.22;
+  vec3 c = vC.rgb * (0.20 + 0.85 * key + 0.35 * rim) + vec3(0.9) * pow(max(dot(reflect(vec3(0, 0, -1), n), normalize(vec3(-0.45, 0.65, 0.62))), 0.0), 26.0) * 0.22 * min(1.0, max(vC.r, vC.b) * 1.2);
   o = vec4(c, 1.0) * a * vC.a;
 }`;
 

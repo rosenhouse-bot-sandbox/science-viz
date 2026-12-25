@@ -1,6 +1,6 @@
 // Plasma globe: the solid parts. All but the finger are turned shapes: a profile (distance from the axis, height) spun round it.
 // Each corner carries its place (3), which way it faces (3), its material, how open it is to the room's light, and a spare.
-import { R_GLASS, WALL, R_BALL, mix, smooth } from './model.js?v=3e9b39e8';
+import { R_GLASS, WALL, R_BALL, mix, smooth } from './model.js?v=e6b8b63f';
 
 export const M = { paint: 0, well: 1, brass: 2, stem: 3, ball: 4, skin: 5, glass: 6 };
 export const OUT = R_GLASS + WALL, SEAT = 3.7, TOP = -Math.sqrt(OUT * OUT - SEAT * SEAT);      // the globe rests in a round hole in the table: the hole's radius and the table's height
@@ -59,9 +59,9 @@ export function finger() {
   const v = [], idx = [], n = 40, rows = []; for (let i = 0; i <= 14; i++) rows.push(0.72 * (1 - Math.cos(i / 14 * Math.PI / 2))); for (let i = 1; i <= 44; i++) rows.push(0.72 + (LONG - 0.72) * i / 44);
   const at = (s, a) => { const c = line(s), r = girth(s), y = Math.cos(a), z = Math.sin(a), nail = smooth(0.13, 0.20, s) * (1 - smooth(1.12, 1.2, s)) * smooth(0.66, 0.74, y), fold = -0.012 * Math.exp(-(((s - 2.45) / 0.07) ** 2)) * smooth(0.2, 0.7, -y) - 0.014 * Math.exp(-(((s - 5.0) / 0.08) ** 2)) * smooth(0.2, 0.7, -y) - 0.010 * smooth(0.3, 0.8, y) * (Math.exp(-(((s - 2.35) / 0.05) ** 2)) + Math.exp(-(((s - 2.6) / 0.05) ** 2))); const q = r * (y > 0 ? 0.90 : 1) + fold + 0.022 * nail; return [c[0], c[1] + q * y, r * z * (1 + 0.02 * nail)]; };
   for (const s of rows) for (let k = 0; k <= n; k++) {
-    const a = 2 * Math.PI * k / n, p = at(s, a), e = 0.01, s0 = Math.max(0.004, s), du = at(s0 + e, a).map((q, i) => q - at(s0 - 0.003, a)[i]), dv = at(Math.max(s0, 0.02), a + e).map((q, i) => q - at(Math.max(s0, 0.02), a - e)[i]);
+    const a = 2 * Math.PI * k / n - Math.PI, p = at(s, a), e = 0.01, s0 = Math.max(0.004, s), du = at(s0 + e, a).map((q, i) => q - at(s0 - 0.003, a)[i]), dv = at(Math.max(s0, 0.02), a + e).map((q, i) => q - at(Math.max(s0, 0.02), a - e)[i]);
     let N = [dv[1] * du[2] - dv[2] * du[1], dv[2] * du[0] - dv[0] * du[2], dv[0] * du[1] - dv[1] * du[0]]; const l = Math.hypot(...N) || 1; N = N.map((q) => q / l); const c = line(s); if (N[0] * (p[0] - c[0] - (s < 0.72 ? 0.72 - s : 0)) + N[1] * (p[1] - c[1]) + N[2] * p[2] < 0) N = N.map((q) => -q);
-    v.push(...p, ...N, M.skin, Math.cos(a), s);      // the shader finds the nail from these last two
+    v.push(...p, ...N, M.skin, a, s);      // the shader finds the nail from these last two
   }
   for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < n; k++) { const o = i * (n + 1) + k, u = o + n + 1; idx.push(o, u, o + 1, o + 1, u, u + 1); }
   return { v: new Float32Array(v), i: new Uint32Array(idx) };

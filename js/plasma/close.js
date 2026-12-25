@@ -1,6 +1,6 @@
 // Plasma globe: the last two scales. Beside the tip of a streamer: electrons, the atoms they were knocked off, and the atoms that
 // stay whole. Then a single electron that hits a xenon atom. Everything here is worked out from the time alone.
-import * as M from './model.js?v=3e9b39e8';
+import * as M from './model.js?v=e6b8b63f';
 const { clamp, mix, smooth, hash } = M;
 const NM = 1e-7, CELL = M.SPACING_NM * NM, PAIR = CELL * Math.cbrt(M.ONE_IN), F = 8;      // cm: from one atom to the next, and from one free electron to the next
 const h3 = (x, y, z, k) => hash((Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(k, 2654435)) | 0);
@@ -15,11 +15,13 @@ const back = (tau) => (tau >= 0 ? 1 - Math.exp(-tau) : 0);
 // How far an electron has moved toward the ball, cm. now: µs since the tip passed its atom; born: the same at the moment it came free.
 export function moved(now, born, v) {
   const L = NEARBY / v, near = (t) => (t < 0 ? L * Math.exp(t / L) : L * (1 + back(t / L)));      // the integral of the field near the tip, before it and behind it
-  const flow = (t) => { const on = 3.0; return t < 0 ? 0 : on * back(t / on); };                  // the field behind the tip dies with the voltage's jump
+  const flow = (t) => { const on = 3.0; return t < 0 ? 0.15 * t + 0.04 * (Math.exp(t / 0.08) - 1) : on * back(t / on); };      // ahead of the tip the field is weaker, and grows as it comes; behind it the field dies with the voltage's jump
   return DRIFT * (flow(now) - flow(born)) + PULL * 0.2 * (near(now) - near(born));
 }
-// How far the electrons that were left over have moved since the tip came near. The other half of the cycle swings them back.
-const swung = (t, v) => moved(Math.max(t, -1), -1, v) * (1 - smooth(5, 17, t));
+// How far the electrons that were left over have moved since the voltage began to jump, LEAD before the tip came. The other half of the
+// cycle pushes them back, slowly.
+const LEAD = 0.5;
+export const swung = (t, v) => { t -= Math.floor((t + LEAD) / M.PERIOD) * M.PERIOD; return moved(t, -LEAD, v) * (1 - smooth(5, M.PERIOD - LEAD, t)); };
 // The atom and electron with this id: null if the two are together now, as a whole atom. ds: how far along the streamer the atom is from
 // the middle of the view. now: µs since the tip passed the middle of the view.
 export function pair(id, now, v, ds) {
@@ -32,34 +34,34 @@ const STREAM = 0.006;      // cm. Where dots are closer together than this, an e
 export function beside(b, at, max, V, o) {
   let n = at; const { h, cam, F0, W, H, fw, rt, up, sizeAtom, sizeE } = V, D = h * 0.75, put = (x, y, z, k, c, a) => { if (n >= max) return; const q = n * F; b[q] = x; b[q + 1] = y; b[q + 2] = z; b[q + 3] = k; b[q + 4] = c[0]; b[q + 5] = c[1]; b[q + 6] = c[2]; b[q + 7] = a; n++; };
   const off = [F0[0] - cam[0], F0[1] - cam[1], F0[2] - cam[2]], see = (x, y, z) => { const e = x * fw[0] + y * fw[1] + z * fw[2]; if (Math.abs(e) > D) return 0; const s = V.dist / (V.dist + e); return Math.abs((x * rt[0] + y * rt[1] + z * rt[2]) * s) < W && Math.abs((x * up[0] + y * up[1] + z * up[2]) * s) < H ? 1 - smooth(0.6 * D, D, Math.abs(e)) : 0; };
-  const reach = (c) => Math.min(9, Math.ceil(Math.max(W, H, D) / c) + 1);
+  const reach = (c) => Math.ceil(1.05 * Math.hypot(W, H) / c) + 1;
   if (o.whole > 0) for (const [k, c, s] of steps(CELL, h, 0.11, 0.38)) {
     if (k === 0) continue; const m = reach(c);      // the last step in is the atoms themselves
     for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) for (let l = -m; l <= m; l++) { const x = (i + h3(i, j, l, k * 3)) * c, y = (j + h3(i, j, l, k * 3 + 1)) * c, z = (l + h3(i, j, l, k * 3 + 2)) * c, q = see(x, y, z); if (q > 0) put(off[0] + x, off[1] + y, off[2] + z, sizeAtom, WHOLE, (0.55 + 0.45 * smooth(1e-4, 1e-5, h)) * q * s * o.whole); }
   }
   if (!(o.pairs > 0)) return n;
-  const { T, A, B, v } = o, free = [], fine = 1 - smooth(0.3, 3.4, h / o.a);      // fewer dots where the view is all inside the streamer
+  const { T, A, B, v } = o, free = [], apart = 0.205 * Math.min(1, (1.35 * o.a / h) ** (2 / 3));      // from one dot to the next, as a share of the view, so that about as many are in it when it is wider than the streamer as when it is all inside
   const on = (d, p, r) => { const P = o.path(d); return [P[0] + A[0] * p + B[0] * r, P[1] + A[1] * p + B[1] * r, P[2] + A[2] * p + B[2] * r]; };
   const ion = (P, a) => { const q = see(P[0], P[1], P[2]) * a * o.pairs; if (q > 0) put(off[0] + P[0], off[1] + P[1], off[2] + P[2], 200 + sizeE, ION, q); }, electron = (P, a) => { const q = see(P[0], P[1], P[2]) * a * o.pairs; if (q > 0) free.push([off[0] + P[0], off[1] + P[1], off[2] + P[2], q]); };
   const thin = (id, p, r) => { const q = (p * p + r * r) / (o.a * o.a); return hash(id + 9) > 1 / ((1 + q) * (1 + q)) ? -1 : q; };      // the streamer thins out sideways
-  for (const [k, c, s] of steps(PAIR, h, mix(0.050, 0.17, fine), mix(0.17, 0.55, fine))) {
-    const m = reach(c);
+  for (const [k, c, s] of steps(PAIR, h, 0.63 * apart, 2.0 * apart)) {
+    const m = reach(c), w = Math.min(m, Math.ceil(3.2 * o.a / c) + 1);      // w: how far the streamer goes sideways
     if (c < STREAM) {
       // too quick to follow while time is hurried on: the dots thin out rather than jump about
       const X = swung(o.now, v), i0 = Math.round(X / c), rush = Math.abs(swung(o.now + o.rate / 60, v) - X) / c, calm = 1 - smooth(0.25, 0.6, rush);
-      for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) for (let l = -m; l <= m; l++) {
+      for (let i = -m; i <= m; i++) for (let j = -w; j <= w; j++) for (let l = -w; l <= w; l++) {
         const one = (row, kind, back, draw) => { const id = Math.floor(h3(row, j, l, k * 7 + 50 + kind) * 1e8), d = (row + h3(row, j, l, k * 7 + 51)) * c - back, p = (j + h3(row, j, l, k * 7 + 52 + kind)) * c, r = (l + h3(row, j, l, k * 7 + 53 + kind)) * c; if (thin(id, p, r) < 0) return; const e = pair(id, o.now, v, 0); if (e) draw(on(d, p, r), s * e.a * (kind ? calm : 1)); };
         one(i, 0, 0, ion); one(i + i0, 300, X, electron);
       }
       continue;
     }
-    // atoms outside the picture count too: their electrons drift in
-    const far = Math.min(70, Math.ceil(Math.max(0, moved(Math.max(o.now + 1.2 * h / v, -1), -1, v) * (o.now > 17 ? 0 : 1)) / c));
-    for (let i = -m; i <= m + far; i++) for (let j = -m; j <= m; j++) for (let l = -m; l <= m; l++) {
-      const id = Math.floor(h3(i, j, l, k * 7 + 50) * 1e8), ds = (i + h3(i, j, l, k * 7 + 51)) * c, p = (j + h3(i, j, l, k * 7 + 52)) * c, r = (l + h3(i, j, l, k * 7 + 53)) * c, q2 = thin(id, p, r); if (q2 < 0) continue;
+    // atoms outside the picture count too: their electrons drift in. Slices of the streamer that neither lie in the picture nor send electrons into it are passed over
+    const far = Math.ceil(Math.max(0, swung(o.now, v), swung(o.now + 1.2 * h / v, v)) / c), round = (3.2 * o.a / c + 1) ** 2;
+    for (let i = -m; i <= m + far; i++) { if (i > m + 1) { const at = i * c - swung(o.now - i * c / v, v); if (at > (m + 2) * c || at + 0.08 < -(m + 2) * c) continue; } for (let j = -w; j <= w; j++) for (let l = -w; l <= w; l++) {
+      if (j * j + l * l > round) continue; const p = (j + h3(i, j, l, k * 7 + 52)) * c, r = (l + h3(i, j, l, k * 7 + 53)) * c, id = Math.floor(h3(i, j, l, k * 7 + 50) * 1e8), q2 = thin(id, p, r); if (q2 < 0) continue; const ds = (i + h3(i, j, l, k * 7 + 51)) * c;
       const e = pair(id, o.now - q2 * o.a * o.lag, v, ds); if (!e) continue; const g = e.stays ? 0.55 * c : 0;
-      ion(on(ds, p, r), s * e.a); electron(on(ds - e.x + g * (hash(id + 4) - 0.5), p + g * (hash(id + 5) < 0.5 ? -1 : 1), r + g * (hash(id + 6) - 0.5)), s * e.a);
-    }
+      if (i <= m + 1) ion(on(ds, p, r), s * e.a); electron(on(ds - e.x + g * (hash(id + 4) - 0.5), p + g * (hash(id + 5) < 0.5 ? -1 : 1), r + g * (hash(id + 6) - 0.5)), s * e.a);
+    } }
   }
   for (const p of free) put(p[0], p[1], p[2], 100 + sizeE, ELECTRON, p[3]);      // electrons on top
   return n;
@@ -72,6 +74,7 @@ const GUARD = [-2.35, -1.55, 0], START = [-6.6, 1.9, 0];      // the neon atom t
 const TURN = (() => { const n = unit(add(unit(add(START, GUARD, -1)), unit(add([0, 0, 0], GUARD, -1)), 1)); return add(GUARD, n, M.NE.r); })(), IN = unit(add([0, 0, 0], TURN, -1)), HIT = IN.map((q) => -q * M.XE.r);
 export const PLACES = { GUARD, START, TURN, HIT };
 export const BIG = 0.90;                                      // nm: how far out the lifted electron is found, from the energy that still holds it: 1.5 x 0.0529 nm x 13.6 eV / (12.13 - 11.05 eV)
+const LOW = 1.5 * 0.0529 * 13.606 / (M.XE.free - M.XE.low);      // nm: the same, after it has fallen part of the way back
 let gas = null;
 export function atoms() {      // the gas round it: one atom to a cell, xenon and neon mixed at random
   if (gas) return gas; gas = [{ p: [0, 0, 0], xe: true, hit: true }, { p: GUARD, xe: false }]; const d = M.SPACING_NM, R = 13;      // the rows of cells are turned from the view, so that they do not show as rows
@@ -81,19 +84,20 @@ export function atoms() {      // the gas round it: one atom to a cell, xenon an
 }
 // One try, played over seconds on the screen. The clock runs at FS femtoseconds a second, except while it skips ahead.
 export const FS = 3; const OUT_BOUNCE = unit([0.35, -0.93, 0.1]), OUT_LIGHT = unit([0.80, 0.58, 0.1]), OUT_A = unit([0.86, 0.36, 0.1]), OUT_B = unit([0.52, -0.82, -0.1]);
+const NEXT = 0.6;      // s on the screen: the skip to the next electron
 export function tryOf(eV) {
   const kind = M.outcome(eV), v = M.speedOf(eV), d1 = len(add(TURN, START, -1)), d2 = len(add(HIT, TURN, -1)), hit = (d1 + d2) / v / FS, rest = kind === 'light' ? eV - M.XE.lit : kind === 'free' ? (eV - M.XE.free) / 2 : eV, v2 = M.speedOf(rest), away = 7.5 / v2 / FS;
   const skipAt = hit + (kind === 'light' ? 1.8 : away), skip = kind === 'bounce' ? 0 : 1.5;
-  return { eV, kind, v, v2, hit, rest, skipAt, skip, end: skipAt + skip + (kind === 'bounce' ? 0.4 : 1.6), d1, d2 };
+  return { eV, kind, v, v2, hit, rest, skipAt, skip, end: skipAt + skip + (kind === 'bounce' ? 0.4 : 1.6) + NEXT, d1, d2 };
 }
 const along = (r, d) => (d < r.d1 ? add(START, unit(add(TURN, START, -1)), d) : add(TURN, IN, Math.min(r.d2, d - r.d1)));
 export function moment(r, q) {
-  const e = [], xe = { ion: 0, big: 0, glow: 0 }, ago = q - r.hit; let skipping = q > r.skipAt && q < r.skipAt + r.skip, k = clamp((q - r.skipAt) / (r.skip || 1), 0, 1);
+  const e = [], xe = { ion: 0, big: 0, glow: 0, size: M.XE.r }, ago = q - r.hit, last = clamp((q - r.end + NEXT) / NEXT, 0, 1); let skipping = q > r.skipAt && q < r.skipAt + r.skip ? r.kind : last > 0 ? 'next' : '', k = r.skip ? clamp((q - r.skipAt) / r.skip, 0, 1) : 0;
   if (ago < 0) { const d = q * FS * r.v; for (let i = 0; i < 9; i++) if (d - i * 0.13 > 0) e.push([along(r, d - i * 0.13), i]); }
   else {
-    const hurry = skipping || k >= 1 ? 1 + 60 * k * k : 1, d = ago * FS * r.v2 * hurry, dirs = r.kind === 'bounce' ? [OUT_BOUNCE] : r.kind === 'light' ? [OUT_LIGHT] : [OUT_A, OUT_B];
+    const hurry = 1 + 60 * k * k + 40 * last, d = ago * FS * r.v2 * hurry, dirs = r.kind === 'bounce' ? [OUT_BOUNCE] : r.kind === 'light' ? [OUT_LIGHT] : [OUT_A, OUT_B];
     if (d < 14) for (const u of dirs) for (let i = 0; i < 9; i++) { const g = i * 0.13 * Math.min(1, r.v2 / 1.2); if (d - g > 0) e.push([add(HIT, u, d - g + (len(add(HIT, u, 0.4)) < M.XE.r ? 0.45 * Math.min(1, d) : 0)), i]); }
-    if (r.kind === 'light') { xe.big = smooth(0, 0.18, ago) * (1 - smooth(0.62, 0.86, k)); xe.glow = smooth(0.62, 0.72, k) * (1 - smooth(0.80, 1, k)); }
+    if (r.kind === 'light') { const fall = smooth(0.62, 0.86, k); xe.big = smooth(0, 0.10, ago) * (1 - smooth(0.3, 0.9, last)); xe.size = mix(mix(M.XE.r, BIG, smooth(0, 0.18, ago)), mix(LOW, M.XE.r, smooth(0.3, 0.9, last)), fall); xe.glow = smooth(0.62, 0.72, k) * (1 - smooth(0.80, 1, k)); }
     if (r.kind === 'free') { xe.ion = 1 - smooth(0.90, 0.94, k); if (k > 0.25 && k < 0.94) { const c = (k - 0.25) / 0.69, p = add([0, 0, 0], unit([-0.5, 0.85, 0.05]), 6.5 * (1 - c) ** 1.6); for (let i = 0; i < 5; i++) e.push([add(p, unit([-0.5, 0.85, 0.05]), i * 0.12), i]); } }
   }
   return { e, xe, skipping, done: q > r.end };
@@ -106,6 +110,6 @@ export function balls(b, max, V, m, on) {
     const fog = a.hit ? 1 : z > 0 ? (1 - smooth(-0.1 * D, D, z)) ** 1.5 * 0.75 : 0.75, seen = z > 0 ? 1 : 1 - smooth(0.25 * dist, 0.6 * dist, -z), P = [0, 1, 2].map((c) => off[c] + rt[c] * x + up[c] * y + fw[c] * z), c = (a.xe ? XENON : NEON).map((q) => q * fog); list.push([z, P, (a.xe ? M.XE.r : M.NE.r) * NM, c, seen * on, a.hit]);
   }
   list.sort((p, q) => q[0] - p[0]); let n = 0; const put = (P, r, c, a) => { if (n >= max) return; const q = n++ * F; b[q] = P[0]; b[q + 1] = P[1]; b[q + 2] = P[2]; b[q + 3] = r; b[q + 4] = c[0]; b[q + 5] = c[1]; b[q + 6] = c[2]; b[q + 7] = a; };
-  for (const [, P, r, c, a, hit] of list) { if (hit && m.xe.big > 0.01) put(P, mix(M.XE.r, BIG, m.xe.big) * NM, XENON.map((q) => q * (1 + 1.5 * m.xe.glow)), 2 + m.xe.big * a); put(P, hit ? r * (1 - 0.10 * m.xe.ion) : r, hit ? c.map((q) => q * (1 + 3 * m.xe.glow)) : c, Math.min(1, a)); if (hit && m.xe.glow > 0.01) put(P, 5 * NM, M.XE_LIGHT, 4 + 0.9 * m.xe.glow * a); }
+  for (const [, P, r, c, a, hit] of list) { if (hit && m.xe.big > 0.01) put(P, m.xe.size * NM / 0.78, XENON.map((q) => q * (1 + 1.5 * m.xe.glow)), 2 + m.xe.big * a); put(P, hit ? r * (1 - 0.10 * m.xe.ion) : r, hit ? c.map((q) => q * (1 + 3 * m.xe.glow)) : c, Math.min(1, a)); if (hit && m.xe.glow > 0.01) put(P, 26 * NM, M.XE_LIGHT, 4 + 0.42 * m.xe.glow * a); }
   return n;
 }

@@ -5,7 +5,7 @@
 //  - Most begin low on the ball and end near the top. A new one takes the emptiest place.
 //  - A finger on the glass takes charge more easily than the air does, so the nearest streamer goes to it and carries more current.
 // The gas's slow swirling is made up. The sums run in fixed steps, so the same start gives the same run.
-import { R_GLASS as RG, R_BALL as RB, GAP, clamp, mix, smooth, tipSpeed, LAUNCH } from './model.js?v=3e9b39e8';
+import { R_GLASS as RG, R_BALL as RB, GAP, clamp, mix, smooth, tipSpeed, LAUNCH } from './model.js?v=e6b8b63f';
 
 export const N = 26, FORK = 12, COUNT = 9, WITH_FINGER = 6, RISE = 1.5;      // points in a streamer and in its fork; streamers at once; the pull upward, cm/s
 const STEP = 1 / 60, TAU = 2 * Math.PI, NECK = Math.cos(0.72);                // NECK: no streamer ends on the neck of the globe, this close to straight down
@@ -48,6 +48,9 @@ export function globe(seed = 5) {
     }
     for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) p[i][c] = next[i][c];
     if (f.held) { for (let i = 1; i < n - 1; i++) for (let c = 0; c < 3; c++) next[i][c] = p[i][c] + 0.30 * (p[i - 1][c] + p[i + 1][c] - 2 * p[i][c]); for (let i = 1; i < n - 1; i++) for (let c = 0; c < 3; c++) p[i][c] = next[i][c]; }      // more current pulls straighter
+    for (let turn = 0; turn < 2; turn++) for (let i = 1; i < n - 1; i++) {      // a sharp bend is the first thing to straighten: there the current has a much shorter way
+      const a = p[i - 1], b = p[i + 1], q = p[i], d = [(a[0] + b[0]) / 2 - q[0], (a[1] + b[1]) / 2 - q[1], (a[2] + b[2]) / 2 - q[2]], l = len(d), most = 0.075 * Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (l > most) for (let c = 0; c < 3; c++) q[c] += d[c] * 0.5 * (1 - most / l);
+    }
   }
   const onto = (p, r) => { const l = len(p) || 1; for (let c = 0; c < 3; c++) p[c] *= r / l; };
   function even(p, n) {      // the points stay evenly spaced along the streamer
@@ -70,7 +73,7 @@ export function globe(seed = 5) {
       if (!held || near > 1.0) { if (held && S.list.length >= COUNT) held.dying = 1e-6; held = born(F.dir, footOf(F.dir)); }
       held.held = true;
     }
-    if (held && held.long > 1.65 * GAP) { held.dying = 1e-6; held = born(F.dir, footOf(F.dir)); held.held = true; }      // drawn out too long, it goes out, and a new one takes the short way
+    if (held && (held.long > 1.65 * GAP || (held.age > 0.1 && dot(unit(held.p[0]), F.dir) < 0.25))) { held.dying = 1e-6; held = born(F.dir, footOf(F.dir)); held.held = true; }      // drawn out too long, it goes out, and a new one takes the short way
     if (!F.on && held) { held.held = false; held.life = Math.max(held.life, held.age + 3); held = null; }
     moveAll(dt); apart(dt);
     for (const f of S.list) {
@@ -78,6 +81,7 @@ export function globe(seed = 5) {
       if (f.held) {      // its end slides over the glass to the finger, quickly
         const d = unit(p[N - 1]), a = Math.acos(clamp(dot(d, F.dir), -1, 1)), go = a < 0.004 ? 1 : Math.min(1, (6 + 9 / Math.max(0.2, a)) * dt); const q = unit([0, 1, 2].map((c) => mix(d[c], F.dir[c], go))); for (let c = 0; c < 3; c++) { const m = q[c] * RG - p[N - 1][c]; for (let i = N >> 1; i < N; i++) { const w = (i - (N >> 1)) / (N - 1 - (N >> 1)); p[i][c] += m * w * w; } }
       }
+      if (f.held) for (let c = 0; c < 3; c++) p[0][c] += (F.dir[c] * RB - p[0][c]) * Math.min(1, 1.6 * dt);      // the foot comes after the finger, slowly
       onto(p[0], RB); onto(p[N - 1], RG); if (p[0][1] < -0.8 * RB) { p[0][1] = -0.8 * RB; onto(p[0], RB); }
       const out = p[0].map((q) => q / RB), gap = GAP / (N - 1); for (let i = 1; i < 5; i++) for (let c = 0; c < 3; c++) p[i][c] = mix(p[i][c], p[0][c] + out[c] * gap * i, 0.70 / i);
       for (let i = 1; i < N - 1; i++) { const r = len(p[i]), lo = RB + 0.10, hi = RG - 0.12; if (r < lo) onto(p[i], lo); if (r > hi) onto(p[i], hi); const q = Math.hypot(p[i][0], p[i][2]); if (p[i][1] < 0 && q < 0.75) { p[i][0] *= 0.75 / (q || 1); p[i][2] *= 0.75 / (q || 1); } }      // never through the ball, the glass or the stem

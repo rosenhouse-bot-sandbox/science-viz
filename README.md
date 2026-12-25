@@ -1060,8 +1060,8 @@ touched, and 6 cm from the ball to the glass.
 
 - **The voltage** is read off the report's printed trace. The tip sets out 2 µs after the voltage starts to jump. It crosses the gap at 13 km/s on average and slows on the way, as the report's light sensors show.
 - **The light** at each place is brightest as the tip passes and then dies away in about 2.3 µs.
-- **The streamers** are chains of 26 points. The warm gas carries them up. They leave the ball at a right angle, pull themselves straighter, keep apart, fork now and then, and go out when they reach the top or get too long. They drift at about 1 cm/s, which is what was measured.
-- **The number of free electrons** comes from the current, the speed at which electrons drift and the streamer's width. It gives one atom in 24 million.
+- **The streamers** are chains of 26 points. The warm gas carries them up at about 1 cm/s, which is what was measured. They leave the ball at a right angle, pull themselves straighter, keep apart and fork now and then. A streamer goes out when it reaches the top or gets too long. So does one that a finger has drawn out too far, and a new one then takes the short way.
+- **The number of free electrons** comes from the current, the speed at which electrons drift and the streamer's width. It gives one atom in 24 million. While the current runs, the electrons drift away from the atoms that lost them, so a streamer has about 10 electrons for each 14 such atoms.
 - **The colors** come from the wavelengths and strengths of xenon's and neon's lines, through the eye's response. A screen cannot show a pure line, so the nearest color that it can show is drawn.
 - **The atom's energies** are measured levels. Xenon takes in 11.1 eV and gives off light at 473 nm, and it loses an electron at 12.1 eV.
 
@@ -1090,7 +1090,7 @@ better: work out where the discharge runs first and draw its glow afterward
 ### Files and tests
 
 - `model.js` the numbers, the voltage, the tip, the light and the levels; `streamers.js` where the streamers run; `close.js` the dots beside the tip and the atom scale; `shape.js` the solids; `look.js` the shaders; `scene.js` draws; `chart.js` the chart; `words.js` every sentence and number; `main.js` the camera, the clock, the finger and the panel.
-- `node tests/plasma/model.mjs` (no browser, a few seconds) checks the numbers against the report, that no streamer goes through a solid or has a kink, that a finger gets a streamer, that electrons and atoms that lost one come in equal numbers, that energy is kept at the atom, and every number in the words.
+- `node tests/plasma/model.mjs` (no browser, a few seconds) checks the numbers against the report, that no streamer goes through a solid or has a kink, and that a finger gets a streamer. It also checks that no electron is made or lost, that energy is kept at the atom, and every number in the words.
 - `node tests/plasma/page.mjs` presses every control at a desktop and a phone size, puts a finger on the glass, checks the glow's formula on the graphics card against a plain sum, and compares each picture with the one before through the whole zoom and through half a second at seven zooms. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
 - After changing any file under `js/plasma/` or `css/plasma.css`, run `node tests/stamp.mjs plasma`.
 - `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.

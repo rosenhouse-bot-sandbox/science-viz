@@ -15,7 +15,7 @@ import * as C from '../../js/plasma/close.js';
 import * as W from '../../js/plasma/words.js';
 import { globe, curve, N, FORK, COUNT, WITH_FINGER } from '../../js/plasma/streamers.js';
 import { OUT, SEAT, TOP, LONG, finger, lie, stand } from '../../js/plasma/shape.js';
-import { widthAt, show } from '../../js/plasma/scene.js';
+import { widthAt, show, ballGlow } from '../../js/plasma/scene.js';
 import { staleStamp } from '../stamp.mjs';
 
 let fails = 0; const seen = new Set();
@@ -48,6 +48,9 @@ ok(M.XE.first < M.XE.lit && M.XE.lit < M.XE.free && M.XE.free < M.NE.first && M.
 { const area = Math.PI * (M.WIDE / 2) ** 2, amps = M.FREE_CM3 * 1.602177e-19 * M.DRIFT_KMS * 1e5 * area; ok(near(amps, M.MILLIAMPS * 1e-3 / 2, 1e-6), `the electrons carry ${(amps * 1e3).toFixed(2)} mA`); ok(near(M.PER_CM3, 2.38e19, 0.01), 'the gas has the atoms its pressure asks for'); ok(M.ONE_IN > 1e7 && M.ONE_IN < 5e7, `one atom in ${(M.ONE_IN / 1e6).toFixed(0)} million has lost an electron`); ok(near(M.SPACING_NM, 3.48, 0.01), 'the atoms are 3.5 nm apart'); }
 ok(M.DRIFT_KMS < M.SPEED_KMS / 2, 'electrons drift much slower than the tip moves');
 { const v = 1.3; let was = 0; for (const t of steps(-0.05, 4, 800)) { const x = C.moved(t, -0.06, v); ok(x >= was - 1e-12, 'electrons only move toward the ball while the tip passes'); was = x; } }
+// the ones left over from the last flash: they drift toward the ball while the voltage is up, ahead of the tip too, and go back in the other half of the cycle
+{ const v = 1.3, speed = (t) => (C.swung(t + 1e-3, v) - C.swung(t - 1e-3, v)) / 2e-3, top = M.DRIFT_KMS * 0.1; for (const t of steps(-0.45, -0.05, 20)) ok(speed(t) > 0.1 * top && speed(t) < 2.5 * top, `ahead of the tip an electron moves at ${(speed(t) / top).toFixed(2)} of its speed in the streamer`);
+  for (const t of steps(10, 35, 50)) ok(speed(t) < 0, 'in the other half of the cycle an electron is pushed back'); let was = C.swung(-19, v), least = 9, most = -9; for (const t of steps(-19, 60, 60000)) { const x = C.swung(t, v); ok(Math.abs(x - was) < 0.02, `a left-over electron jumps ${Math.abs(x - was).toFixed(2)} cm`); was = x; least = Math.min(least, x); most = Math.max(most, x); } ok(least > -1e-6 && most < 1.4, `it swings ${most.toFixed(2)} cm`); }
 { let n = 0, out = 0; for (let id = 1; id < 60000; id += 7) for (const t of [-0.5, -0.02, 0, 0.02, 0.3, 2, 9, 18]) { const e = C.pair(id, t, 1.3, 0); if (!e) continue; ok(isFinite(e.x) && e.x >= 0 && e.x < 1.4 && e.a >= 0 && e.a <= 1, `an electron is ${e.x.toFixed(2)} cm from its atom`); if (t === -0.5) n++; if (t === 0.3) out++; } ok(out > 7 * n && out < 13 * n, `the tip leaves ${(out / n).toFixed(1)} times as many electrons free as there were`); }
 // what is drawn beside the tip: as many electrons as atoms that lost one, whatever the zoom
 const view = (h, W = h * 0.6) => ({ V: { h, W, H: h / 2, cam: [0, 0, h * 2.08], F0: [0, 0, 0], fw: [0, 0, -1], rt: [1, 0, 0], up: [0, 1, 0], dist: h * 2.08, sizeAtom: 1, sizeE: 4 }, T: [1, 0, 0], A: [0, 1, 0], B: [0, 0, 1], path: (d) => [d, 0, 0], v: 1.3, a: 0.06, lag: 0.67, whole: 1, pairs: 1, rate: 0 });
@@ -56,6 +59,12 @@ const view = (h, W = h * 0.6) => ({ V: { h, W, H: h / 2, cam: [0, 0, h * 2.08], 
     const o = view(h), n = C.beside(b, 0, 9000, o.V, { ...o, now }); let ions = 0, free = 0, whole = 0; for (let i = 0; i < n; i++) { const k = Math.floor(b[8 * i + 3] / 100), a = b[8 * i + 7]; if (k === 2) ions += a; else if (k === 1) free += a; else whole += a; ok(b.subarray(8 * i, 8 * i + 8).every(isFinite), 'every dot has a place'); }
     ok(n < 9000, `the dots fit (${n} at ${h} cm)`); ok(whole > 5, `atoms are drawn at ${h} cm`); ok(Math.abs(ions - free) < 0.20 * (ions + free) + 9, `${ions.toFixed(0)} atoms that lost an electron and ${free.toFixed(0)} electrons, ${h} cm across, ${now} µs after the tip`);
   } }
+
+// about as many dots at every zoom, and in the streamer a few more atoms that lost an electron than electrons, because it is charged: the current has left (current / tip speed) of charge on each centimeter
+{ const b = new Float32Array(8 * 9000), got = [], share = 1 / (1 + M.DRIFT_KMS * 0.1 / 1.3); let ions = 0, free = 0;
+  for (let i = 0; i <= 40; i++) { const h = 0.5 * 0.88 ** i, o = view(h), n = C.beside(b, 0, 9000, o.V, { ...o, now: 0.6, whole: 0 }); let a = 0, e = 0; for (let k = 0; k < n; k++) { if (Math.floor(b[8 * k + 3] / 100) === 2) a += b[8 * k + 7]; else e += b[8 * k + 7]; } if (h > 0.003) got.push(a + e); ions += a; free += e; }
+  ok(Math.max(...got) < 6 * Math.min(...got), `from ${Math.min(...got).toFixed(0)} to ${Math.max(...got).toFixed(0)} dots as the view narrows`); ok(free / ions > share - 0.15 && free / ions < 1.05, `${(free / ions).toFixed(2)} electrons for each atom that lost one; ${share.toFixed(2)} to 1 is right while the current runs`); }
+ok(ballGlow(4) > 0.5 && steps(16, M.PERIOD, 50).every((t) => ballGlow(t) < 0.02) && ballGlow(0) < 0.02, 'the glow on the ball goes out with the streamers');
 
 // ---- the streamers, for two minutes with nobody there and then with a finger
 const stem = 0.41, stats = { mid: [], rise: [], count: [] };
@@ -114,18 +123,18 @@ for (const speed of [0.3, 1, 3, 8]) { S.finger.on = true; const used = new Set()
   ok(M.ENERGIES.map(M.outcome).join() === 'bounce,light,free', 'the three energies do three different things');
   for (const eV of M.ENERGIES) {
     const r = C.tryOf(eV), used = r.kind === 'light' ? M.XE.lit : r.kind === 'free' ? M.XE.free : 0, left = (r.kind === 'free' ? 2 : 1) * 0.5 * 9.109384e-31 * (r.v2 * 1e6) ** 2 / 1.602177e-19; ok(near(left + used, eV, 1e-6), `${eV} eV came in and ${(left + used).toFixed(2)} went out`); ok(near(r.hit * C.FS * r.v, r.d1 + r.d2, 1e-9), 'the electron comes in at its own speed');
-    let was = null; for (let q = 0; q < r.end; q += 1 / 120) { const m = C.moment(r, q), e = m.e.filter(([, i]) => i === 0); ok(e.length <= (r.kind === 'free' ? 2 : 1), 'no more electrons than there should be'); if (q > 0.05 && q < r.hit - 0.02) ok(e.length === 1, 'the electron is there all the way in'); ok(m.xe.big * m.xe.ion === 0, 'an atom is lit or has lost an electron, not both'); if (was && e.length === 1 && was.length === 1 && !m.skipping && Math.abs(q - r.hit) > 0.02) ok(len(sub(e[0][0], was[0][0])) < 0.12, `the electron jumps ${len(sub(e[0][0], was[0][0])).toFixed(2)} nm`); was = e.length ? e : null; }
+    let was = null; for (let q = 0; q < r.end; q += 1 / 120) { const m = C.moment(r, q), e = m.e.filter(([, i]) => i === 0); ok(e.length <= (r.kind === 'free' ? 2 : 1), 'no more electrons than there should be'); if (q > 0.05 && q < r.hit - 0.02) ok(e.length === 1, 'the electron is there all the way in'); ok(m.xe.big * m.xe.ion === 0, 'an atom is lit or has lost an electron, not both'); if (was && e.length && was.length === e.length && q - r.hit > 0.05) { const go = Math.max(...e.map((p, j) => len(sub(p[0], was[j][0])))) * 120 / C.FS; ok(m.skipping || go < 1.5 * r.v2, `an electron goes ${(go / r.v2).toFixed(1)} times its speed and the page does not say that it skips ahead`); } if (r.kind === 'light' && q > r.hit + 0.3 && q < r.end - 0.61) ok(m.xe.size > 1.25 * M.XE.r && m.xe.big > 0.9, 'the atom stays larger until its electron has fallen all the way'); if (was && e.length === 1 && was.length === 1 && !m.skipping && Math.abs(q - r.hit) > 0.02) ok(len(sub(e[0][0], was[0][0])) < 0.12, `the electron jumps ${len(sub(e[0][0], was[0][0])).toFixed(2)} nm`); was = e.length ? e : null; }
     ok(C.moment(r, r.end + 0.01).done, 'a try ends');
   } }
 
 // ---- what shows at each zoom: something always does, and nothing pops
-{ let was = show(0); for (const z of steps(0, 3, 3000)) { const s = show(z); for (const k in s) ok(Math.abs(s[k] - was[k]) < 0.03, `${k} steps at zoom ${z.toFixed(2)}`); ok(s.room > 0.02 || s.glow > 0.02 || s.whole > 0.5, `something is drawn at zoom ${z.toFixed(2)}`); was = s; } }
+{ let was = show(0); for (const z of steps(0, 3, 3000)) { const s = show(z); for (const k in s) ok(Math.abs(s[k] - was[k]) < 0.03, `${k} steps at zoom ${z.toFixed(2)}`); ok(s.room > 0.02 || s.glow > 0.02 || s.whole > 0.5 || s.atoms > 0.5, `something is drawn at zoom ${z.toFixed(2)}`); was = s; } }
 
 // ---- the page's words
 const all = [0, 1, 2, 3].flatMap((i) => M.ENERGIES.flatMap((eV) => [true, false].map((finger) => [i, [...W.caption(i, { eV, finger }), ...W.numbers(i, { eV, finger }).flat(), W.note(i), W.chartWords(i)].join(' ')]))), text = all.map((q) => q[1]).join(' ') + Object.values(W.SKIPS).join(' ') + W.KEYS.flat(2).join(' ');
 ok(!/[—–]|NaN|undefined|Infinity/.test(text), 'no dash, gap or broken number in the words'); ok(!/colour|centre|metre|neighbour/.test(text), 'American spelling');
 const has = (i, s) => ok(all.some(([k, t]) => k === i && t.includes(s)), `scale ${i} says "${s}"`);
-has(0, '5,000 V'); has(0, '26,000'); has(0, '1 mA'); has(1, '38 µs'); has(1, `${Math.round(M.CROSS)} µs`); has(1, '29,000 mph'); has(2, '1 mm'); has(2, `1 in ${Math.round(M.ONE_IN / 1e6)} million`); has(2, '8,900 mph'); has(3, '8.3 eV'); has(3, '11.1 eV'); has(3, '12.1 eV'); has(3, '473 nanometers');
+has(0, '5,000 V'); has(0, '26,000'); has(0, '1 mA'); has(1, '38 µs'); has(1, `${Math.round(M.CROSS)} µs`); has(1, '29,000 mph'); has(2, '1 mm'); has(2, `1 in ${Math.round(M.ONE_IN / 1e6)} million`); has(2, '8,900 mph'); has(3, '11.1 eV'); has(3, '12.1 eV'); has(3, '473 nanometers');
 ok(Math.abs(M.SPEED_KMS * 2236.936 - 29000) < 500 && Math.abs(M.DRIFT_KMS * 2236.936 - 8900) < 60, 'the speeds in mph');
 ok([1, 2e5, 2.5e7, 1e15 / 3].map(W.timeText).join() === 'one second, real time,5 microseconds,40 nanoseconds,3 femtoseconds', `one second is ${[1, 2e5, 2.5e7, 1e15 / 3].map(W.timeText).join()}`);
 

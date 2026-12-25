@@ -7,7 +7,7 @@
   --display:'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;
   --body:'Source Sans 3','Segoe UI',Roboto,sans-serif;
   --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
-  --xe:#5b93ff; --ne:#ff5f3f; --e:#ffd34d; --ion:#ff5e4d; --whole:#7f93c0; --neon:#f0a04f;
+  --xe:#5b93ff; --ne:#cf5bb5; --e:#ffd34d; --ion:#ff5e4d; --whole:#7f93c0; --neon:#f0a04f;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
