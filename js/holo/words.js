@@ -1,5 +1,5 @@
 // Holotheater: every sentence and number on the page. Numbers come from the model.
-import * as M from './model.js?v=2403aeb2';
+import * as M from './model.js?v=0e514b18';
 export const { STOPS } = M;
 const num = (v) => Math.round(v).toLocaleString('en-US'), feet = (v) => `${num(v)} feet`;
 export const WAY_NAMES = { patent: 'Floor and ceiling', floor: 'Floor only', booth: 'Back of the room' };
@@ -14,17 +14,17 @@ export function caption(i, st) {
   if (!st.top && !st.bottom) return ['The dinosaur is off', jungle ? 'You can see the jungle right through the cloth.' : 'Now everything is dark.'];
   if (i === 3) return ['Mostly holes', `Some of the projectors’ light hits a thread and bounces to your eyes. The rest goes through the holes.${jungle ? ' The jungle’s light comes out through the same holes.' : ''}`];
   if (way === 'booth') return ['Now there are two dinosaurs', 'Most of the light goes straight through the cloth. It lands on the jungle screen and makes a second dinosaur, brighter than the first.'];
-  if (way === 'floor' && (st.bottom || !leak)) return leak ? ['Now there are two dinosaurs', 'One projector draws the whole picture. The low part of its light goes through the cloth and lands on the jungle screen.'] : ['This half misses the jungle', 'The high part of the light goes up to the ceiling. Only the low part lands on the jungle screen.'];
+  if (way === 'floor' && (st.bottom || !leak)) return leak ? ['Now there are two dinosaurs', 'One projector draws the whole picture. The low part of its light goes through the cloth and lands on the jungle screen.'] : ['This half misses the screen', 'The high part of the light goes up to the ceiling. Only the low part lands on the jungle screen.'];
   if (leak && (i < 2 || way === 'floor')) return ['Too close', 'Light that gets through the cloth now lands on the jungle screen. Farther apart, it misses.'];
   return [
-    ['Leftover light misses the jungle', 'One projector on the floor draws the top half. One near the ceiling draws the bottom half. Light that gets through the cloth lands on the ceiling and the floor.'],
+    ['Leftover light misses the screen', 'One projector on the floor draws the top half. One near the ceiling draws the bottom half. Light that gets through goes mostly to the ceiling and the floor.'],
     [`Two flat pictures, ${feet(gap)} apart`, 'The dinosaur is on see-through cloth. The jungle is on a screen behind it. Move left and right, and the dinosaur moves against the trees.'],
     ['The two halves meet here', 'The neck above the middle of this picture is lit from the floor. Everything below is lit from the ceiling. Turn off a half to see the line.'],
   ][i];
 }
 export const numbers = (st) => [
-  [`${num(st.gap)} ft`, 'from the cloth to the jungle'],
-  [st.top || st.bottom ? percent(strayOf(st)) : 'none', 'of the leftover light lands on the jungle'],
+  [`${num(st.gap)} ft`, 'from the cloth to the jungle screen'],
+  [st.top || st.bottom ? percent(strayOf(st)) : 'none', 'of the leftover light lands on that screen'],
   [`${num(M.disparity(st.gap) / M.ACUITY)}×`, 'the smallest gap in depth your two eyes can see, from this row'],
 ];
 export const note = (i, st) => [

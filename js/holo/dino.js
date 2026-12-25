@@ -34,9 +34,9 @@ export const JOINTS = SPINE.length + 1;                    // and one more for t
 export function joints(p, out = new Float32Array(JOINTS * 12)) {
   const R = [], P = []; for (let k = TAIL; k <= NECK; k++) { R[k] = I; P[k] = at(k); }
   const put = (k, from, turn) => { const a = at(k), b = at(from), m = ap(R[from], a.map((v, i) => v - b[i])); P[k] = P[from].map((v, i) => v + m[i]); R[k] = mul(R[from], turn); };
-  for (let k = NECK + 1; k <= TOP; k++) { const f = (k - NECK) / (TOP - NECK); put(k, k - 1, mul(yaw(p.turn * 0.155), pitch(-p.down * (0.15 + 0.20 * f) + p.nod * 0.35))); }
+  for (let k = NECK + 1; k <= TOP; k++) { const f = (k - NECK) / (TOP - NECK); put(k, k - 1, mul(yaw(p.turn * 0.155), pitch(-p.down * (0.13 + 0.26 * f - 0.62 * Math.max(0, f - 0.55)) + p.nod * 0.35))); }
   for (let k = TAIL - 1; k >= 0; k--) { const f = (TAIL - k) / TAIL; put(k, k + 1, yaw(p.tail * (0.05 + 0.07 * f))); }
-  R[TOP + 1] = mul(R[TOP], mul(yaw(p.turn * 0.16), pitch(p.down * 1.28 + p.nod))); P[TOP + 1] = P[TOP];      // the head stays nearly level
+  R[TOP + 1] = mul(R[TOP], mul(yaw(p.turn * 0.12), pitch(p.down * 0.62 + p.nod))); P[TOP + 1] = P[TOP];      // the head stays nearly level
   for (let k = 0; k < JOINTS; k++) { const a = at(Math.min(k, TOP)), m = ap(R[k], a); for (let r = 0; r < 3; r++) { out[k * 12 + r * 4] = R[k][r][0]; out[k * 12 + r * 4 + 1] = R[k][r][1]; out[k * 12 + r * 4 + 2] = R[k][r][2]; out[k * 12 + r * 4 + 3] = P[k][r] - m[r]; } }
   return out;
 }

@@ -71,7 +71,7 @@ The jungle on three screens is one world seen from the middle of the eighth row.
 
 - There is a faint neck on the ceiling. It is the part of the top half that went through the cloth.
 - With the cloth 7 feet from the screen, a strip of neck shows at the top of the trees and another at the dinosaur's feet. They are the ends of the two beams that still reach the screen.
-- With the light from the back of the room, the second dinosaur stands lower and is larger. The booth is above it and looks down.
+- With the light from the back of the room, the second dinosaur stands lower than the first. The booth is high up, so its light goes on down behind the cloth.
 - The two beams are bright near the lens and dim at the cloth. The same light fills a larger space there.
 - The dinosaur turns into a thin line when the theater is seen from the side. It is a flat picture.
 - The threads are all one color at the gauze stop. The whole view is a few millimeters of one patch of neck.

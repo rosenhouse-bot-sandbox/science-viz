@@ -1,9 +1,9 @@
 // Holotheater: draws the film (the dinosaur and the jungle) and the theater that shows it, from one camera.
-import * as M from './model.js?v=2403aeb2';
-import * as D from './dino.js?v=2403aeb2';
-import * as K from './look.js?v=2403aeb2';
-import * as S from './shape.js?v=2403aeb2';
-import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=2403aeb2';
+import * as M from './model.js?v=0e514b18';
+import * as D from './dino.js?v=0e514b18';
+import * as K from './look.js?v=0e514b18';
+import * as S from './shape.js?v=0e514b18';
+import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=0e514b18';
 const { SCRIM, SCREEN, SIDE, ROWS, wallX, screenZ, rowZ, mix, smooth, clamp } = M;
 export const SWEET = [0, M.SEAT.y, M.SEAT.z];              // the film is drawn to line up from the middle of the eighth row
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
@@ -82,7 +82,7 @@ export function scene(gl, skin) {
   G.quad = (() => { const m = new S.Mesh(); m.quad([-SCRIM.hw, SCRIM.y0, 0], [SCRIM.hw, SCRIM.y0, 0], [SCRIM.hw, SCRIM.y1, 0], [-SCRIM.hw, SCRIM.y1, 0], 0); return load(m.data()); })();
   { // seats and the people in them. Three seats in the middle of the first row are taken out for the projector.
     let h = 7; const rnd = () => { h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0; h = Math.imul(h ^ (h >>> 12), 0x297a2d39); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
-    const seats = [], cloth = [], skinT = [], hair = [], tones = [[0.55, 0.36, 0.25], [0.32, 0.19, 0.12], [0.62, 0.44, 0.33], [0.16, 0.09, 0.06], [0.45, 0.28, 0.18]], hairs = [[0.02, 0.015, 0.012], [0.09, 0.05, 0.03], [0.30, 0.20, 0.09], [0.05, 0.03, 0.02], [0.35, 0.34, 0.33]], cl = [[0.16, 0.19, 0.30], [0.32, 0.31, 0.29], [0.30, 0.09, 0.08], [0.08, 0.19, 0.17], [0.05, 0.05, 0.06], [0.34, 0.25, 0.10], [0.19, 0.12, 0.24]];
+    const seats = [], cloth = [], skinT = [], hair = [], tones = [[0.55, 0.36, 0.25], [0.32, 0.19, 0.12], [0.62, 0.44, 0.33], [0.16, 0.09, 0.06], [0.45, 0.28, 0.18]], hairs = [[0.02, 0.015, 0.012], [0.09, 0.05, 0.03], [0.30, 0.20, 0.09], [0.05, 0.03, 0.02], [0.15, 0.145, 0.14]], cl = [[0.16, 0.19, 0.30], [0.32, 0.31, 0.29], [0.30, 0.09, 0.08], [0.08, 0.19, 0.17], [0.05, 0.05, 0.06], [0.34, 0.25, 0.10], [0.19, 0.12, 0.24]];
     for (const r of ROWS) {
       const n = Math.floor(r.hw * 2 / 2.05), odd = n % 2 ? n : n - 1;
       for (let i = 0; i < odd; i++) {

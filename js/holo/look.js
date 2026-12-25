@@ -1,7 +1,7 @@
 // Holotheater: the shaders. Brightness is counted in one unit everywhere: 1 is a white patch of the film on the scrim, seen from a seat.
 // A surface that catches light E (1: what the scrim catches there) sends back E x its whiteness / 0.15, because the gauze sends back only 0.15.
-import * as M from './model.js?v=2403aeb2';
-import { STAND, GROUND, JOINTS, HEAD } from './dino.js?v=2403aeb2';
+import * as M from './model.js?v=0e514b18';
+import { STAND, GROUND, JOINTS, HEAD } from './dino.js?v=0e514b18';
 const f = (v) => { const t = Number.isInteger(v) ? v + '.0' : String(v); return v < 0 ? `(${t})` : t; }, v3 = (a) => `vec3(${a.map(f).join(', ')})`;
 const HEAD0 = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
@@ -163,7 +163,7 @@ void main() {
   o = vec4(tone(c * uExpo) * uAlpha, uAlpha);
 }`;
 
-// The scrim. Far off, a pixel covers many threads and shows their average. Close up, each thread is found by following the line of sight to it.
+// The scrim. A pixel shows how much of it is thread and how much is hole. Close up, each thread is found by following the line of sight to it, and is shaded round.
 export const SCRIM_VS = HEAD0 + `
 layout(location = 0) in vec3 aP; uniform mat4 uVP; uniform float uZs; void main() { gl_Position = uVP * vec4(aP.xy, uZs, 1.0); }`;
 export const SCRIM_FS = HEAD0 + `
@@ -180,10 +180,12 @@ vec3 light(vec2 q, vec3 n, float even, vec3 V) {      // what a thread at q send
   for (int i = 0; i < uN; i++) { float w = part(i, q.y); if (w <= 0.0) continue; vec3 l = normalize(uLensAt[i] - vec3(q, uZs)), h = normalize(l + V); float s = max(dot(n, l), 0.0) * 1.5 + pow(max(dot(n, h), 0.0), 14.0) * 1.3 + 0.12; c += pic * w * mix(s, 1.0, even); }
   return c;
 }
+float covered(float x, float r) { float k = floor(x / P + 0.5); return k * 2.0 * r + clamp(x - k * P, -r, r); }      // how much of the way from 0 to x is behind threads that look r wide on each side
+float clear(float x, float w, float slant) { float r = R * sqrt(1.0 + slant * slant), h = w * 0.6; return clamp(1.0 - (covered(x + h, r) - covered(x - h, r)) / (2.0 * h), 0.0, 1.0); }      // the open part of what a pixel w wide covers
 void main() {
   vec2 s = (gl_FragCoord.xy / uPx * 2.0 - 1.0 - uMid) * vec2(uPx.x / uPx.y, 1.0) * uTan; vec3 d = uFw + uRt * s.x + uUp * s.y; float t = -uNet.z / d.z; if (t <= 0.0) discard;
-  vec2 rel = uNet.xy + d.xy * t, q = rel + uPhase; float foot = 2.0 * uTan / uPx.y * t, close = smoothstep(0.75, 0.22, foot / P);      // foot: a pixel's width on the cloth
-  float T = passes(d), front = uCam.z > uZs ? 1.0 : 0.75; vec3 V = -normalize(d);
+  vec2 rel = uNet.xy + d.xy * t, q = rel + uPhase, w = max(fwidth(rel), vec2(1e-7)); float foot = max(w.x, w.y) / P, close = smoothstep(0.16, 0.07, foot);      // w: a pixel's width on the cloth
+  float T = mix(passes(d), clear(rel.x, w.x, d.x / d.z) * clear(rel.y, w.y, d.y / d.z), smoothstep(0.52, 0.30, foot)), front = uCam.z > uZs ? 1.0 : 0.75; vec3 V = -normalize(d);
   vec3 c = light(q, vec3(0.0, 0.0, 1.0), 1.0, V) * front * (1.0 - T) / ${f(1 - M.NET.open)}; float a = T;
   if (close > 0.0) {      // four lines of sight to a pixel, so that a thread's edge is smooth
     vec3 cc = vec3(0.0); float aa = 0.0; vec3 du = uRt * (uTan * 2.0 / uPx.y), dv = uUp * (uTan * 2.0 / uPx.y);

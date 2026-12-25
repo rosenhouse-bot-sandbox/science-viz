@@ -1,12 +1,12 @@
 // Holotheater: the controller. The zoom goes from the whole theater to your seat, up to the cloth and down to its threads.
 // While the zoom moves, time waits. The picture is redrawn only when something changes.
-import * as M from './model.js?v=2403aeb2';
-import { unpack } from './dino.js?v=2403aeb2';
-import { scene, HZ } from './scene.js?v=2403aeb2';
-import { STOPS as NAMES, caption, numbers, note, sideText, strayOf } from './words.js?v=2403aeb2';
-import { gamepad } from '../gamepad/gamepad.js?v=2403aeb2';
-import { touchSliders } from '../touch/slider.js?v=2403aeb2';
-const STAMP = '2403aeb2';
+import * as M from './model.js?v=0e514b18';
+import { unpack } from './dino.js?v=0e514b18';
+import { scene, HZ } from './scene.js?v=0e514b18';
+import { STOPS as NAMES, caption, numbers, note, sideText, strayOf } from './words.js?v=0e514b18';
+import { gamepad } from '../gamepad/gamepad.js?v=0e514b18';
+import { touchSliders } from '../touch/slider.js?v=0e514b18';
+const STAMP = '0e514b18';
 
 const { clamp, mix, smooth, LAST, SEAT, JOIN, NECK_X } = M;
 const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,7 +58,7 @@ function dots(buf, max, behind) {
 }
 
 function sizeCanvas() { const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (W * H))) * (fixedScale || scale), w = Math.max(2, Math.round(W * dpr)), h = Math.max(2, Math.round(H * dpr)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
-function draw() { if (!picture) return; sizeCanvas(); aim(st.z); picture.draw({ ...view, at: view.at }, { z: st.z, t: st.t, ...beamsNow(), near: near(), dots }); drawn.z = st.z; drawn.t = st.t; }
+function draw() { if (!picture) return; sizeCanvas(); aim(st.z); picture.draw({ ...view, at: view.at }, { z: st.z, t: st.t, ...beamsNow(), near: near(), dots }); drawn.z = st.z; drawn.t = Math.floor(st.t * HZ) / HZ + st.light; }      // the film stands still between two of its pictures
 
 // ---- the panel
 const shown = {}, set = (id, text) => { if (shown[id] !== text) { shown[id] = text; $(id).textContent = text; } };

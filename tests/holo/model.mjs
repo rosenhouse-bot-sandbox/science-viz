@@ -62,7 +62,7 @@ ok(new Set(W.STOPS).size === 4, 'four stops');
 for (const way of M.WAYS) for (let gap = 6; gap <= 16; gap += 1) for (const top of [true, false]) for (const bottom of [true, false]) for (const jungle of [true, false]) for (let i = 0; i < 4; i++) {
   const st = { way, gap, top, bottom, jungle }, [head, body] = W.caption(i, st), leak = W.strayOf(st), said = JSON.stringify(st);
   ok(head && body && !/undefined|NaN/.test(head + body + W.note(i, st) + W.numbers(st).flat().join()), `words at stop ${i} for ${said}`);
-  if (/two dinosaurs/.test(head)) ok(leak > 0.05 || way === 'booth', `"${head}" at ${said}, with ${leak} on the screen`); if (/misses the jungle$/.test(head)) ok(!leak, `"${head}" at ${said}, with ${leak} on the screen`);
+  if (/two dinosaurs/.test(head)) ok(leak > 0.05 || way === 'booth', `"${head}" at ${said}, with ${leak} on the screen`); if (/misses the screen$/.test(head)) ok(!leak, `"${head}" at ${said}, with ${leak} on the screen`);
   if (/Too close/.test(head)) ok(leak > 0, `"${head}" at ${said}`); if (/apart/.test(head)) ok(head.includes(`${Math.round(gap)} feet`), `"${head}" at ${said}`);
   ok(body.split(/(?<=[.?!]) /).length <= 4, `at most four sentences at stop ${i}`);
 }
