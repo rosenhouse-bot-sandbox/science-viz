@@ -7,7 +7,7 @@ import { root } from './serve.mjs';
 export const PAGES = {
   home: '', rainbows: 'rainbows/', vesicle: 'vesicle/', optics: 'optics/', graph: 'dag/', maple: 'maple/',
   engine: 'engine/', shoulder: 'shoulder/', saccade: 'saccade/', gears: 'gears/', gearsmake: 'gears/make.html',
-  sky: 'sky/', skybeaches: 'sky/beaches.html', jet: 'jet/',
+  sky: 'sky/', skybeaches: 'sky/beaches.html', jet: 'jet/', plasma: 'plasma/',
 };
 
 // Pages on disk that are not in PAGES: a folder with an index.html, or another .html beside one. drafts/ is not part of the site.

@@ -35,6 +35,7 @@ const PAGES = {
   sky: { url: 'sky/?res=0.2', ready: () => !!window.__sky && window.__sky.st.ready, own: { zoom: '__sky' } },
   skybeaches: { url: 'sky/beaches.html?res=0.2', ready: () => !!window.__sky && window.__sky.st.ready, own: { zoom: '__sky' } },
   jet: { url: 'jet/?res=0.2', ready: () => !!window.__jet && !!window.__jet.st, own: { zoom: '__jet' } },
+  plasma: { url: 'plasma/?res=0.2', ready: () => !!window.__plasma && !!window.__plasma.st, own: { zoom: '__plasma' } },
   gears: { url: 'gears/', ready: () => document.querySelectorAll('input[type=range]').length > 0 },
   gearsmake: { url: 'gears/make.html', ready: () => !!document.getElementById('timeV')?.textContent },
 };

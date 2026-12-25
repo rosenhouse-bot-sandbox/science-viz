@@ -73,6 +73,10 @@ const PAGES = {
     path: 'jet/?res=0.2#z=1', keys: ALL.filter((k) => k !== 'rs'), ready: () => !!window.__jet && !!window.__jet.paths, before: () => { window.__jet.st.play = false; },
     zoom: () => window.__jet.st.z, settle: () => window.__jet.settle(), idle: () => !window.__jet.busy, stage: () => (window.__jet.busy ? null : Math.round(window.__jet.st.z * 1000) / 1000),
   },
+  plasma: {
+    path: 'plasma/?res=0.2', keys: ALL, ready: () => !!window.__plasma, before: () => { window.__plasma.st.play = false; },      // the right stick moves the finger on the glass, which is there only at the Globe scale
+    look: () => { if (window.__plasma.st.z > 0) window.__plasma.set(0); return window.__plasma.F.dir.join(); }, zoom: () => window.__plasma.st.z, settle: () => { window.__plasma.st.play = false; window.__plasma.settle(); }, idle: () => !window.__plasma.busy, stage: () => (window.__plasma.busy ? null : Math.round(window.__plasma.st.z * 1000) / 1000),
+  },
   gears: {
     path: 'gears/?res=0.4&look=0#s=cube4', keys: ALL, ready: () => !!(window.__gears && window.__gears.drawn.shape), before: () => window.__gears.settle(),
     look: () => window.__gears.st.yaw, zoom: () => window.__gears.st.t, settle: () => window.__gears.settle(), idle: () => !window.__gears.busy,
