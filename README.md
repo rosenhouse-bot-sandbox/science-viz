@@ -413,6 +413,7 @@ every push to `main`. In the repository settings, set Pages → Source to
 - `maple/index.html`, `css/maple.css`, `js/maple/*.js`: Japanese maple (see its section below).
 - `engine/index.html`, `css/engine.css`, `js/engine/*.js`: Engine (see its section below).
 - `jet/index.html`, `css/jet.css`, `js/jet/*.js`: Jet engine (see its section below).
+- `holo/index.html`, `css/holo.css`, `js/holo/*.js`, `holo/data/`: Holotheater (see its section below).
 - `shoulder/index.html`, `css/shoulder.css`, `js/shoulder/*.js`, `shoulder/data/`: Shoulder (see its section below).
 - `gears/index.html`, `css/gears.css`, `js/gears/*.js`: Gear fidget (see its section below).
 - `sky/index.html`, `sky/beaches.html`, `css/sky.css`, `js/sky/*.js`, `sky/data/`: Sun, Earth and Moon, two pages (see their section below).
@@ -1029,6 +1030,52 @@ and shaft speeds of 90% and 94% at cruise.
 - `node tests/jet/model.mjs` (no browser, a few seconds) checks the engine's sizes, that mass and energy are kept, that no two blades touch, that no dot enters metal, jumps or goes into the burner away from a hole, and every number in the words.
 - `node tests/jet/page.mjs` presses every control at a desktop and a phone size, checks the labels, and compares each picture with the one before through the whole zoom and through half a second at seven zooms. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
 - After changing any file under `js/jet/` or `css/jet.css`, run `node tests/stamp.mjs jet`.
+- `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.
+
+## Holotheater
+
+A page at `holo/`: how patent application [US 2026/0059078 A1](https://patents.google.com/patent/US20260059078A1/en) (Base
+Xperiential LLC, published February 26, 2026) puts a dinosaur on a stage with ordinary projectors and no glasses. The dinosaur
+is a flat picture on see-through cloth, 15 feet in front of a screen that shows a jungle.
+
+| Stop | What you see |
+| --- | --- |
+| Theater | The room with its near wall left out, and the beams |
+| Your seat | The show from the eighth row. Move left and right, and the dinosaur shifts against the trees |
+| The join | The line where the two halves of the dinosaur meet |
+| The gauze | The cloth's threads, 10 to the centimeter, and light slowed about 70 billion times |
+
+- **Why two projectors.** Gauze lets most of the light through. One projector on the floor draws the top half and one near the ceiling draws the bottom half, so both beams are steep. In the 15 feet behind the cloth, the light that got through climbs to the ceiling or drops to the stage floor. None of it lands on the jungle screen. The application asks for the 15 feet and the two projectors. That the light then misses the screen is what the page's model finds: the smallest gap that does it is 13.5 feet.
+- **What you can change.** Light the dinosaur from the floor alone or from the back of the room, or bring the cloth closer to the screen, and a second dinosaur shows up on the trees. Each half, the jungle and the side screens can be turned off.
+- It is one 3D world. Nothing is swapped for another picture. The near wall fades where it is. Time waits while the zoom moves. With reduced motion the film starts paused.
+
+### The model
+
+`js/holo/model.js`. Lengths are in feet, as in the application.
+
+- **From its words and its marked sizes**: 15 feet from cloth to screen; cloth 62 feet wide, 37 feet of gauze over 10 feet of black cloth; which half each projector draws; three projectors on the stage for the jungle and two in the booth for the side screens; lenses with a throw ratio under 0.45. The page's projectors need 0.39 and 0.34.
+- **Measured off its scale drawings** (Figs. 2A, 2B, 2C and 9): the room, the screens, the rows of seats, and where each lens is.
+- **The gauze.** The maker of HOLOGAUZE gives a front gain of 0.15 ([Gerriets](https://www.gerriets.us/us/produtos/projection-screens/projection-fabrics/special-3d-projection-gauze-holo-gauzec-28500)). Shops that sell gauze like it give 78% of the light let through and about 10 holes to the centimeter. The threads are as thick as that takes.
+- **The leftover light** is worked out for every point of every surface: a line is drawn back from there through the cloth to the lens. What went through the cloth is dimmed by the slant of the holes, by distance and by the slant of the surface.
+- **The depth you can see.** Two eyes 63 mm apart, in the eighth row, get two views in which cloth and screen are shifted by 6.4 minutes of arc. Half of people aged 11 to 49 can still tell 20 seconds of arc ([Frisby test](https://pmc.ncbi.nlm.nih.gov/articles/PMC3861460/)), which is 19 times less. At this distance the page's flat screen cannot show that to your eyes, so the page gives the number.
+
+### What is simplified
+
+- The dinosaur is a Giraffatitan, 39 feet tall and 73 feet long, made for this page. The application's own drawing shows a meat-eater. The colors, the jungle and the people are made up.
+- The net is drawn square and even, with round threads. Real gauze is knitted. Light is not spread by the holes, and it bounces off a thread any way the thread faces.
+- The hazy air that shows the beams is the page's. It is drawn near the Theater stop only.
+- Gold dots are the projectors' light and green dots are the jungle's. The colors are only the page's, and so is how many there are.
+- The application's gauze is sewn from two pieces, with a seam. The seam is not drawn.
+- Light that has bounced twice is left out, apart from a little even light.
+- With the cloth closer to the screen, its two projectors move with it, as if the whole rig were moved.
+- It is an application. As of December 2026 it has not been granted.
+
+### Files and tests
+
+- `model.js` the room, the light paths and the net; `dino.js` how the dinosaur stands and moves; `shape.js` the solids; `look.js` the shaders; `scene.js` draws the film and then the theater that shows it; `words.js` every sentence and number; `main.js` the camera, the clock and the panel. `node tests/holo/bake.mjs` makes the dinosaur's skin, `holo/data/dino.bin`, from `dino.js`.
+- `node tests/holo/model.mjs` (no browser, under a second) checks the sizes, where the light lands, the net, that the dinosaur stays on the cloth, and every sentence at every setting.
+- `node tests/holo/page.mjs` presses every control at a desktop and a phone size and compares each picture with the one before through every slider. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
+- After changing any file under `js/holo/`, `css/holo.css` or `holo/data/`, run `node tests/stamp.mjs holo`.
 - `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.
 
 ## Shoulder

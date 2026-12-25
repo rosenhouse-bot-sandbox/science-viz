@@ -1,0 +1,91 @@
+{
+  "page": "holo",
+  "query": "?res=1",
+  "about": "Half a second a frame in software from zoom 0.92 on, and about ten seconds below it, where the hazy beams are drawn. __holo.set({z, t, side, gap, way, top, bottom, jungle, sides}) poses the page: z is the zoom, 0 to 3, and t the seconds of film. __holo.step(dt) lets dt seconds pass on the screen.",
+  "ready": "window.__holo && window.__holo.ready",
+  "settle": "__holo.redraw()",
+  "text": "#panel",
+  "sizes": [
+    "desktop",
+    "phone"
+  ],
+  "sets": [
+    {
+      "name": "zoom",
+      "note": "From the whole theater to the gauze with the film held. Expect one camera move: in through the wall that is left out, over the heads, to the seat, to the cloth. No part swings or changes size, and the threads come in everywhere at once.",
+      "js": "__holo.set({ z: {v}, t: 2 })",
+      "values": [
+        0,
+        0.3,
+        0.5,
+        0.65,
+        0.8,
+        0.92,
+        1,
+        1.3,
+        1.6,
+        2,
+        2.2,
+        2.4,
+        2.5,
+        2.6,
+        2.7,
+        2.8,
+        2.9,
+        3
+      ]
+    },
+    {
+      "name": "side",
+      "note": "Moving along the row. Expect the dinosaur to shift against the trees, both to stay flat, and the shape on the ceiling to shift with neither.",
+      "js": "__holo.set({ z: 1, t: 2, side: {v} })",
+      "values": [
+        -1,
+        -0.5,
+        0,
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "gap",
+      "note": "The cloth brought away from the screen. Expect the leftover light to climb off the top of the jungle and slide off its foot, and to be gone from it before 15 feet.",
+      "js": "__holo.set({ z: 1, t: 2, gap: {v} })",
+      "values": [
+        6,
+        8,
+        10,
+        12,
+        13,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "name": "film",
+      "note": "One round of the film from the seat. Expect feet that stand still, a neck with no kink, a head inside the cloth, and the shape on the ceiling to do what the head does.",
+      "js": "__holo.set({ z: 1, t: {v} })",
+      "values": [
+        0,
+        4,
+        8,
+        12,
+        16,
+        20,
+        24,
+        28,
+        32
+      ]
+    },
+    {
+      "name": "play-gauze",
+      "note": "The gauze, played. Expect dots that go straight, turn only on a thread, and come from below above the middle and from above below it.",
+      "hash": "z=3",
+      "play": {
+        "from": 0.6,
+        "frames": 6
+      }
+    }
+  ]
+}

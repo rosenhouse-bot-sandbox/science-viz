@@ -73,6 +73,10 @@ const PAGES = {
     path: 'jet/?res=0.2#z=1', keys: ALL.filter((k) => k !== 'rs'), ready: () => !!window.__jet && !!window.__jet.paths, before: () => { window.__jet.st.play = false; },
     zoom: () => window.__jet.st.z, settle: () => window.__jet.settle(), idle: () => !window.__jet.busy, stage: () => (window.__jet.busy ? null : Math.round(window.__jet.st.z * 1000) / 1000),
   },
+  holo: {
+    path: 'holo/?res=0.2#z=1', keys: ALL, ready: () => !!window.__holo && window.__holo.ready, before: () => { window.__holo.st.play = false; },
+    look: () => window.__holo.st.side, zoom: () => window.__holo.st.z, settle: () => window.__holo.settle(), idle: () => !window.__holo.busy, stage: () => (window.__holo.busy ? null : Math.round(window.__holo.st.z * 1000) / 1000),
+  },
   gears: {
     path: 'gears/?res=0.4&look=0#s=cube4', keys: ALL, ready: () => !!(window.__gears && window.__gears.drawn.shape), before: () => window.__gears.settle(),
     look: () => window.__gears.st.yaw, zoom: () => window.__gears.st.t, settle: () => window.__gears.settle(), idle: () => !window.__gears.busy,
