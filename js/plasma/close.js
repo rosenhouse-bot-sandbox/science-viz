@@ -1,6 +1,6 @@
 // Plasma globe: the last two scales. Beside the tip of a streamer: electrons, the atoms they were knocked off, and the atoms that
 // stay whole. Then a single electron that hits a xenon atom. Everything here is worked out from the time alone.
-import * as M from './model.js?v=00202b2b';
+import * as M from './model.js?v=3e9b39e8';
 const { clamp, mix, smooth, hash } = M;
 const NM = 1e-7, CELL = M.SPACING_NM * NM, PAIR = CELL * Math.cbrt(M.ONE_IN), F = 8;      // cm: from one atom to the next, and from one free electron to the next
 const h3 = (x, y, z, k) => hash((Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(k, 2654435)) | 0);
@@ -38,7 +38,7 @@ export function beside(b, at, max, V, o) {
     for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) for (let l = -m; l <= m; l++) { const x = (i + h3(i, j, l, k * 3)) * c, y = (j + h3(i, j, l, k * 3 + 1)) * c, z = (l + h3(i, j, l, k * 3 + 2)) * c, q = see(x, y, z); if (q > 0) put(off[0] + x, off[1] + y, off[2] + z, sizeAtom, WHOLE, (0.55 + 0.45 * smooth(1e-4, 1e-5, h)) * q * s * o.whole); }
   }
   if (!(o.pairs > 0)) return n;
-  const { T, A, B, v } = o, free = [], fine = 1 - smooth(0.7, 4, h / o.a);      // fewer dots where the view is all inside the streamer
+  const { T, A, B, v } = o, free = [], fine = 1 - smooth(0.3, 3.4, h / o.a);      // fewer dots where the view is all inside the streamer
   const on = (d, p, r) => { const P = o.path(d); return [P[0] + A[0] * p + B[0] * r, P[1] + A[1] * p + B[1] * r, P[2] + A[2] * p + B[2] * r]; };
   const ion = (P, a) => { const q = see(P[0], P[1], P[2]) * a * o.pairs; if (q > 0) put(off[0] + P[0], off[1] + P[1], off[2] + P[2], 200 + sizeE, ION, q); }, electron = (P, a) => { const q = see(P[0], P[1], P[2]) * a * o.pairs; if (q > 0) free.push([off[0] + P[0], off[1] + P[1], off[2] + P[2], q]); };
   const thin = (id, p, r) => { const q = (p * p + r * r) / (o.a * o.a); return hash(id + 9) > 1 / ((1 + q) * (1 + q)) ? -1 : q; };      // the streamer thins out sideways

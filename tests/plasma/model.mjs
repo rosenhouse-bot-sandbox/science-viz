@@ -4,7 +4,8 @@
 //  - the number of free electrons does not follow from the current, or an electron moves the wrong way or faster than the tip;
 //  - an electron is drawn without the atom it came from, or the other way round;
 //  - a streamer goes through the ball, the glass or the stem, does not start on the ball and end on the glass, has a kink, jumps,
-//    sinks, or stands still; or a finger does not get one with more current;
+//    sinks, or stands still; or a finger does not get one with more current, or its streamer folds when it is dragged;
+//  - the drawn finger is in the glass or the table, or swings round while it is dragged;
 //  - the electron at the last scale goes through an atom, or gains or loses energy it should not; or the gas is too thick or thin;
 //  - a sentence or a number on the page is not the model's.
 //
@@ -13,7 +14,7 @@ import * as M from '../../js/plasma/model.js';
 import * as C from '../../js/plasma/close.js';
 import * as W from '../../js/plasma/words.js';
 import { globe, curve, N, FORK, COUNT, WITH_FINGER } from '../../js/plasma/streamers.js';
-import { OUT, SEAT, TOP, stand } from '../../js/plasma/shape.js';
+import { OUT, SEAT, TOP, LONG, finger, lie, stand } from '../../js/plasma/shape.js';
 import { widthAt, show } from '../../js/plasma/scene.js';
 import { staleStamp } from '../stamp.mjs';
 
@@ -86,6 +87,20 @@ for (const dir of [[0.74, 0.3, 0.6], [-0.7, -0.35, 0.6], [0.1, 0.95, 0.3], [0.05
   ok(len(sub(h[0].p[N - 1], dir.map((v) => v * M.R_GLASS))) < 0.05, 'it ends under the finger'); const rest = S.list.filter((f) => !f.held && !f.dying); ok(rest.every((f) => f.power < h[0].power / 3), 'it carries more current than the others'); ok(rest.length <= WITH_FINGER, `${rest.length} others are left`);
   const to = unit(dir.map((v, i) => v + [0.3, 0.2, -0.1][i])); for (let i = 0; i < 60; i++) { S.finger.dir = unit(dir.map((v, c) => M.mix(v, to[c], i / 59))); watch(S, 1 / 60, true); } watch(S, 0.3, true); const g = S.list.find((f) => f.held && !f.dying); ok(g && len(sub(g.p[N - 1], to.map((v) => v * M.R_GLASS))) < 0.1, 'it follows the finger'); S.finger.on = false; watch(S, 2, true); ok(!S.list.some((f) => f.held), 'it lets go');
 }
+
+// a finger dragged round the glass, slowly and fast: its streamer never folds, and goes out for a new one when it is drawn out too long
+for (const speed of [0.3, 1, 3, 8]) { S.finger.on = true; const used = new Set(); for (let i = 0; i < 480; i++) { const a = speed * i / 60; S.finger.dir = unit([Math.cos(a), 0.35 * Math.sin(a * 0.7), Math.sin(a)]); watch(S, 1 / 60, true); const h = S.list.find((f) => f.held && !f.dying); if (!h) continue; used.add(h.id); ok(h.long < 2 * M.GAP, `a streamer is drawn out to ${h.long.toFixed(1)} cm`); if (h.age > 0.1) for (let j = 2; j < N; j++) { const g = Math.acos(Math.min(1, dot(unit(sub(h.p[j], h.p[j - 1])), unit(sub(h.p[j - 1], h.p[j - 2]))))) * 57.3; ok(g < 30, `a streamer folds by ${g.toFixed(0)}° behind a finger that moves`); } } ok(used.size < 9 * speed + 4, `${used.size} streamers in 8 s behind a finger that moves ${speed} rad/s`); S.finger.on = false; watch(S, 1, true); }
+{ S.finger.on = false; watch(S, 3, true); const was = new Map(); for (let i = 0; i < 3600; i++) { S.run(1 / 60 + 1e-9); for (const f of S.list) { const e = f.p[N - 1], o = was.get(f.id); if (o) ok(len(sub(e, o)) < 0.6, `the end of a streamer jumps ${len(sub(e, o)).toFixed(2)} cm over the glass`); was.set(f.id, [...e]); } } }
+
+// ---- the finger, everywhere that it can touch the glass: outside the glass, above the table, nail on top, and it turns smoothly
+{ const cam = unit([0.20, 0.62, 1]), rt = unit([cam[2], 0, -cam[0]]), up = [cam[1] * rt[2] - cam[2] * rt[1], cam[2] * rt[0] - cam[0] * rt[2], cam[0] * rt[1] - cam[1] * rt[0]], { v } = finger(), low = (TOP + 1.3) / OUT;
+  ok(up[1] > 0, 'up is up'); let far = 9;
+  for (let a = -Math.PI; a < Math.PI; a += 0.12) for (let q = low; q < 0.99; q += 0.08) {
+    const n = [Math.sqrt(1 - q * q) * Math.cos(a), q, Math.sqrt(1 - q * q) * Math.sin(a)]; if (dot(n, cam) < -0.1) continue; const F = lie(n, rt, up), put = (i) => [0, 1, 2].map((c) => F.x[c] * v[i] + F.y[c] * v[i + 1] + F.z[c] * v[i + 2] + F.off[c]);
+    ok(near(len(F.x), 1, 1e-6) && near(len(F.y), 1, 1e-6) && Math.abs(dot(F.x, F.y)) < 1e-6, 'the finger keeps its shape'); ok(dot(F.x, n) > 0.4, 'the finger comes from outside'); let least = 99;
+    for (let i = 0; i < v.length; i += 9 * 7) { const p = put(i), r = len(p); least = Math.min(least, r); ok(p[1] > TOP + 0.1, `the finger is ${(TOP - p[1]).toFixed(2)} cm inside the table`); ok(r > OUT - 0.30, `the finger is ${(OUT - r).toFixed(2)} cm inside the glass`); } ok(least < OUT + 0.05, `the finger stops ${(least - OUT).toFixed(2)} cm short of the glass`); far = Math.min(far, least);
+    for (const d of [[0.01, 0, 0], [0, 0.01, 0], [0, 0, 0.01]]) { const G = lie(unit(n.map((u, c) => u + d[c])), rt, up); for (const k of ['x', 'y']) { const g = Math.acos(Math.min(1, dot(F[k], G[k]))) * 57.3; ok(g < 6, `the finger turns ${g.toFixed(0)}° when it moves by less than a millimeter`); } }
+  } }
 
 // ---- the stand: the ball, the stem and the well stay inside or below the glass
 { const { v } = stand(); for (let i = 0; i < v.length; i += 9) { const p = [v[i], v[i + 1], v[i + 2]], r = len(p), m = v[i + 6]; ok(v.subarray(i, i + 9).every(isFinite), 'the stand has a shape'); if (m <= 1 && Math.hypot(p[0], p[2]) > SEAT + 0.04 && p[1] > TOP - 0.05) ok(r > OUT - 0.05, `the table or its ring is ${(OUT - r).toFixed(2)} cm inside the glass`); } ok(near(Math.hypot(SEAT, TOP), OUT, 1e-9), 'the glass rests on the edge of the hole'); }

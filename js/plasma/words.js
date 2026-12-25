@@ -1,5 +1,5 @@
 // Plasma globe: every sentence and number on the page. Numbers come from the model.
-import * as M from './model.js?v=00202b2b';
+import * as M from './model.js?v=3e9b39e8';
 const num = (v) => Math.round(v).toLocaleString('en-US'), about = (v, d = 2) => num(+v.toPrecision(d)), MPH = 2236.936, one = (v) => v.toFixed(1);
 export const FACTS = { volts: M.KILOVOLTS * 1000, cycles: M.KHZ * 1000, mA: M.MILLIAMPS, cycle: M.PERIOD, cross: M.CROSS, tip: M.SPEED_KMS * MPH, drift: M.DRIFT_KMS * MPH, oneIn: M.ONE_IN, lit: M.XE.lit, free: M.XE.free, nm: M.XE.line };
 export const STOPS = ['Globe', 'One flash', 'Tip', 'Atom'];

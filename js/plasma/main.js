@@ -1,15 +1,15 @@
 // Plasma globe: the controller. One number, the zoom, sets both how close the picture is and how much slower than real it runs:
 // 0 is the globe in real time, 3 is one atom with a second drawn out of three femtoseconds. While the zoom moves, time waits.
 // A finger on the glass (the visitor's own, the mouse, or the drawn one that the button puts there) pulls a streamer over.
-import * as M from './model.js?v=00202b2b';
-import { scene, show, CORE } from './scene.js?v=00202b2b';
-import { OUT, TOP } from './shape.js?v=00202b2b';
-import { globe, curve } from './streamers.js?v=00202b2b';
-import { atoms, balls, moment, pair, tryOf, FS } from './close.js?v=00202b2b';
-import { chart } from './chart.js?v=00202b2b';
-import { STOPS as NAMES, TRIES, KEYS, SKIPS, caption, numbers, note, chartWords, timeText, slowText } from './words.js?v=00202b2b';
-import { gamepad } from '../gamepad/gamepad.js?v=00202b2b';
-import { touchSliders } from '../touch/slider.js?v=00202b2b';
+import * as M from './model.js?v=3e9b39e8';
+import { scene, show, CORE } from './scene.js?v=3e9b39e8';
+import { OUT, TOP, lie } from './shape.js?v=3e9b39e8';
+import { globe, curve } from './streamers.js?v=3e9b39e8';
+import { atoms, balls, moment, pair, tryOf, FS } from './close.js?v=3e9b39e8';
+import { chart } from './chart.js?v=3e9b39e8';
+import { STOPS as NAMES, TRIES, KEYS, SKIPS, caption, numbers, note, chartWords, timeText, slowText } from './words.js?v=3e9b39e8';
+import { gamepad } from '../gamepad/gamepad.js?v=3e9b39e8';
+import { touchSliders } from '../touch/slider.js?v=3e9b39e8';
 
 const { clamp, mix, smooth } = M;
 const $ = (id) => document.getElementById(id);
@@ -71,11 +71,9 @@ function sizeCanvas() {
   const dpr = Math.min(devicePixelRatio || 1, 2) * (fixedScale || scale), w = Math.max(2, Math.round(W * dpr)), h = Math.max(2, Math.round(H * dpr));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
 }
-// how the drawn finger lies: its pad on the glass, coming in from the side of the picture that is nearer
 function fingerPose() {
-  if (F.show <= 0) return { show: 0 }; const n = F.dir, right = dot(n, view.rt) >= -0.15 ? 1 : -1, w = unit([0, 1, 2].map((c) => view.rt[c] * right * 0.9 - view.up[c] * 0.42)), t = unit(w.map((v, c) => v - n[c] * dot(w, n)));
-  const x = unit([0, 1, 2].map((c) => t[c] * 0.80 + n[c] * 0.60)), y = unit(n.map((v, c) => v - x[c] * dot(n, x))), z = cross(x, y), lift = OUT + 0.60 + 3.2 * smooth(0, 1, F.gap);
-  return { show: 1, turn: [...x, ...y, ...z], off: [0, 1, 2].map((c) => n[c] * lift - x[c] * 0.42) };
+  if (F.show <= 0) return { show: 0 }; const n = F.dir, { x, y, z, off } = lie(n, view.rt, view.up), gap = 3.2 * smooth(0, 1, F.gap);
+  return { show: 1, turn: [...x, ...y, ...z], off: off.map((v, c) => v + n[c] * gap) };
 }
 const drawn = { z: -1, t: -1 };              // what the picture on the screen shows
 const wrap = (d) => d - Math.round(d / M.PERIOD) * M.PERIOD;
@@ -128,7 +126,7 @@ function run(dt) {
   S.run(dt / s);
   // The cycle. Close to the tip, only the moments around its passing run slowly; the long dark in between is run through quickly, and the panel says so.
   let go = base; if (z > 1.4 && z < 2.6 && spot) {
-    const rel = wrap(st.ph - spot.t), reach = 0.62 * Math.hypot(view.height * free.w / H, view.height * free.h / H) / spot.v, on = smooth(1.4, 1.7, z), a = -reach - 0.06, b = Math.max(0.30, reach * 1.6), out = rel < a ? a - rel : rel > b ? Math.min(rel - b, a + M.PERIOD - rel) : 0;
+    const rel = wrap(st.ph - spot.t), reach = 0.62 * Math.hypot(view.height * free.w / H, view.height * free.h / H) / spot.v, on = smooth(1.4, 1.7, z), enter = Math.min(free.w / Math.abs(dot(spot.T, view.rt)), free.h / Math.abs(dot(spot.T, view.up))) * view.height / H / 2 / spot.v, a = -Math.min(reach, enter) - 0.05, b = Math.max(0.30, reach * 1.6), out = rel < a ? a - rel : rel > b ? Math.min(rel - b, a + M.PERIOD - rel) : 0;
     if (out > 0) { const quick = dt * 11 * on * clamp(Math.min(out, rel > b ? (rel - b) * 1.5 + 0.02 : 9) / 0.9, 0.01, 1); if (quick > base) { go = Math.min(quick, rel < a ? out + base : 1e9); if (on > 0.5 && quick > base * 6) skipping = 'pulse'; } }
   }
   st.ph = (st.ph + go) % M.PERIOD; rate = go / dt;

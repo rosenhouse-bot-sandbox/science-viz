@@ -3,7 +3,7 @@
   "query": "?res=1",
   "about": "About a second a frame in software. __plasma.set(z, o) poses the page: z is the zoom, 0 to 3. o.ph is the time in the cycle in µs (0 to 38.5), o.at the time in µs from when the tip passes the middle of the view (from zoom 1 in), o.eV and o.q the electron's energy (5, 11.5 or 15) and the seconds into its try (at zoom 3). __plasma.step(dt) lets dt seconds pass on the screen. __plasma.S.skip(s) lets s seconds of real time pass for the streamers.",
   "ready": "window.__plasma",
-  "settle": "__plasma.redraw()",
+  "settle": "__plasma.st.play = false; __plasma.redraw()",
   "text": "#panel",
   "sizes": ["desktop", "phone"],
   "sets": [
@@ -17,7 +17,7 @@
     { "name": "try15", "note": "An electron with 15 eV. Expect two electrons to leave and the atom to carry a plus sign until an electron comes back.", "js": "__plasma.set(3, { eV: 15, q: {v} })", "values": [0.3, 0.8, 1.1, 1.25, 1.35, 1.6, 2, 2.6, 3, 3.3, 3.6, 3.9, 4.2, 4.6] },
     { "name": "play-globe", "note": "The Globe stop, played.", "hash": "z=0", "play": { "from": 0.6, "frames": 6 } },
     { "name": "play-flash", "note": "The One flash stop, played.", "hash": "z=1", "play": { "from": 0.6, "frames": 6 } },
-    { "name": "play-tip", "note": "The Tip stop, played.", "hash": "z=2", "play": { "from": 0.6, "frames": 6 } },
+    { "name": "play-tip", "note": "The Tip stop, played.", "hash": "z=2", "play": { "from": 3.4, "frames": 6 } },
     { "name": "play-atom", "note": "The Atom stop, played.", "hash": "z=3", "play": { "from": 0.9, "frames": 6 } }
   ]
 }

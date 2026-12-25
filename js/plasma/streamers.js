@@ -5,7 +5,7 @@
 //  - Most begin low on the ball and end near the top. A new one takes the emptiest place.
 //  - A finger on the glass takes charge more easily than the air does, so the nearest streamer goes to it and carries more current.
 // The gas's slow swirling is made up. The sums run in fixed steps, so the same start gives the same run.
-import { R_GLASS as RG, R_BALL as RB, GAP, clamp, mix, smooth, tipSpeed, LAUNCH } from './model.js?v=00202b2b';
+import { R_GLASS as RG, R_BALL as RB, GAP, clamp, mix, smooth, tipSpeed, LAUNCH } from './model.js?v=3e9b39e8';
 
 export const N = 26, FORK = 12, COUNT = 9, WITH_FINGER = 6, RISE = 1.5;      // points in a streamer and in its fork; streamers at once; the pull upward, cm/s
 const STEP = 1 / 60, TAU = 2 * Math.PI, NECK = Math.cos(0.72);                // NECK: no streamer ends on the neck of the globe, this close to straight down
@@ -70,6 +70,7 @@ export function globe(seed = 5) {
       if (!held || near > 1.0) { if (held && S.list.length >= COUNT) held.dying = 1e-6; held = born(F.dir, footOf(F.dir)); }
       held.held = true;
     }
+    if (held && held.long > 1.65 * GAP) { held.dying = 1e-6; held = born(F.dir, footOf(F.dir)); held.held = true; }      // drawn out too long, it goes out, and a new one takes the short way
     if (!F.on && held) { held.held = false; held.life = Math.max(held.life, held.age + 3); held = null; }
     moveAll(dt); apart(dt);
     for (const f of S.list) {
@@ -78,9 +79,9 @@ export function globe(seed = 5) {
         const d = unit(p[N - 1]), a = Math.acos(clamp(dot(d, F.dir), -1, 1)), go = a < 0.004 ? 1 : Math.min(1, (6 + 9 / Math.max(0.2, a)) * dt); const q = unit([0, 1, 2].map((c) => mix(d[c], F.dir[c], go))); for (let c = 0; c < 3; c++) { const m = q[c] * RG - p[N - 1][c]; for (let i = N >> 1; i < N; i++) { const w = (i - (N >> 1)) / (N - 1 - (N >> 1)); p[i][c] += m * w * w; } }
       }
       onto(p[0], RB); onto(p[N - 1], RG); if (p[0][1] < -0.8 * RB) { p[0][1] = -0.8 * RB; onto(p[0], RB); }
-      const out = p[0].map((q) => q / RB), gap = GAP / (N - 1); for (let i = 1; i < 5; i++) for (let c = 0; c < 3; c++) p[i][c] = mix(p[i][c], p[0][c] + out[c] * gap * i, 0.62 / i);
+      const out = p[0].map((q) => q / RB), gap = GAP / (N - 1); for (let i = 1; i < 5; i++) for (let c = 0; c < 3; c++) p[i][c] = mix(p[i][c], p[0][c] + out[c] * gap * i, 0.70 / i);
       for (let i = 1; i < N - 1; i++) { const r = len(p[i]), lo = RB + 0.10, hi = RG - 0.12; if (r < lo) onto(p[i], lo); if (r > hi) onto(p[i], hi); const q = Math.hypot(p[i][0], p[i][2]); if (p[i][1] < 0 && q < 0.75) { p[i][0] *= 0.75 / (q || 1); p[i][2] *= 0.75 / (q || 1); } }      // never through the ball, the glass or the stem
-      { let i = N >> 1; while (i < N - 2 && len(p[i]) < RG - 0.22) i++; if (i < N - 2 && !f.held) { onto(p[i], RG); const q = chain(p[i], p[i], N); for (let k = 0; k < N; k++) { const x = k / (N - 1) * i, a = Math.min(i - 1, Math.floor(x)); for (let c = 0; c < 3; c++) q[k][c] = mix(p[a][c], p[a + 1][c], x - a); } f.p = q; if (f.fork) f.forkEnd = f.forkEnd || 1e-6; } }      // where it comes against the glass it ends
+      { let i = N >> 1; while (i < N - 2 && len(p[i]) < RG - 0.22) i++; if (i < N - 2 && !f.held) { const e = mix(N - 1, i, 0.2), q = chain(p[i], p[i], N); for (let k = 0; k < N; k++) { const x = k / (N - 1) * e, a = Math.min(N - 2, Math.floor(x)); for (let c = 0; c < 3; c++) q[k][c] = mix(p[a][c], p[a + 1][c], x - a); } onto(q[N - 1], RG); f.p = q; if (f.fork) f.forkEnd = f.forkEnd || 1e-6; } }      // where it comes against the glass it ends: the part beyond that shrinks away in a few hundredths of a second
       p = f.p; f.long = even(p, N); f.age += dt; if (f.dying) f.dying += dt;
       // a fork near the outer end, for a while
       f.forkIn -= dt; if (!f.fork && f.forkIn < 0 && !f.held && !f.dying && f.age > 1) { f.forkAt = 11 + Math.floor(rnd() * 6); const e = unit(p[N - 1]), side = unit([rnd() - 0.5, -0.9, rnd() - 0.5]), d = unit([0, 1, 2].map((c) => e[c] + 0.34 * side[c])); f.fork = chain(p[f.forkAt], d.map((q) => q * RG), FORK); f.forkAge = 0; f.forkLife = 2 + 4 * rnd(); }

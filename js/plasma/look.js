@@ -5,8 +5,8 @@
 // row of small round glows. Seen along any line of sight, one round glow at a distance b gives 1 / (1 + b²/a²)^(5/2), and the sum of
 // that along a straight piece has a closed form. So a streamer looks right from every side, joins have no seams, and it costs
 // about the same as drawing a flat ribbon.
-import { R_GLASS, LIGHT } from './model.js?v=00202b2b';
-import { TOP, SEAT, EDGE, OUT } from './shape.js?v=00202b2b';
+import { R_GLASS, LIGHT } from './model.js?v=3e9b39e8';
+import { TOP, SEAT, EDGE, OUT } from './shape.js?v=3e9b39e8';
 const RIM = Math.sqrt(1 - (R_GLASS / OUT) ** 2);      // how square to the glass a line of sight must be to get inside
 export const SEGS = 192;      // how many coarse places along the streamers there can be, for the light that falls on things and for the mirrors
 
@@ -39,7 +39,8 @@ uniform highp sampler2D uS; uniform int uSn;      // coarse places along the str
 vec4 at(int i) { return texelFetch(uS, ivec2(i, 0), 0); } vec4 lit(int i) { return texelFetch(uS, ivec2(i, 1), 0); }
 vec3 mirrored(vec3 o, vec3 d, int by) {      // the streamers as seen from o along d, in fine pieces (by = 1) or coarser ones (by = 2)
   vec3 s = vec3(0.0); float y, b;
-  for (int i = 0; i + by < uSn; i += by) { vec4 c = lit(i); if (c.a < 0.5) continue; vec4 p = at(i), q = at(i + by); if (dot(p.xyz - o, d) < 0.0 && dot(q.xyz - o, d) < 0.0) continue; s += c.rgb * piece(o, d, p.xyz, q.xyz, p.w, y, b); }
+  for (int i = 0; i + by < uSn; i += by) { vec4 c = lit(i); if (c.a < 0.5) continue; vec4 p = at(i), q = at(i + by); if (dot(p.xyz - o, d) < 0.0 && dot(q.xyz - o, d) < 0.0) continue;
+    float w = by == 1 ? p.w : length(vec2(p.w, 0.10 * length(p.xyz + q.xyz - 2.0 * o))); s += c.rgb * piece(o, d, p.xyz, q.xyz, w, y, b) * p.w / w; }      // blown glass is a poorer mirror than the polished ball: it spreads the light a little
   return s;
 }
 vec3 fall(vec3 p, vec3 n, float wrap) {      // the light the streamers throw on a surface
@@ -73,7 +74,7 @@ precision highp float; in vec3 vP, vN, vL; in vec3 vM; out vec4 o; uniform float
 ${ROOM}${GLOW}${LIGHTS}${NOISE}
 void main() {
   int m = int(vM.x + 0.5); float open = vM.y, rough = 0.5, metal = 0.0, alpha = 1.0, wrap = 0.0, gloss = 1.0; vec3 base = vec3(0.5);
-  vec3 N = normalize(vN), V = normalize(-vP); if (dot(N, V) < 0.0) N = -N; float r = length(vL.xz);
+  vec3 N = normalize(vN), V = normalize(-vP); if (dot(N, V) < 0.0) { if (m >= 5) discard; N = -N; } float r = length(vL.xz);      // the finger is open at the back, where it fades away: its inside is not drawn
   if (m == 0) { float near = smoothstep(0.10, 0.02, fwidth(vL.x) + fwidth(vL.z)), g = 0.5 + (noise(vL * 34.0) - 0.5) * near, f = noise(vL * vec3(0.5, 1.0, 0.7)); base = mix(vec3(0.52, 0.155, 0.185), vec3(0.60, 0.195, 0.215), 0.5 * g + 0.5 * f); rough = 0.46; N = normalize(N + (g - 0.5) * vec3(0.022, 0.0, 0.022)); }
   else if (m == 1) { base = vec3(0.020, 0.022, 0.028); rough = 0.34; }
   else if (m == 2) { base = vec3(0.86, 0.60, 0.24); metal = 0.85; rough = 0.36; }
@@ -85,7 +86,7 @@ void main() {
     vec3 plate = mix(vec3(0.74, 0.40, 0.33), vec3(0.82, 0.58, 0.50), smoothstep(back - 0.30, back - 0.18, s) * (1.0 - side * side)); plate = mix(plate, vec3(0.88, 0.76, 0.68), smoothstep(tip + 0.07, tip + 0.04, s));
     base = mix(base, plate, nail) * (1.0 - 0.35 * fold); rough = mix(0.58, 0.26, nail); wrap = 0.35; N = normalize(N + (g - 0.5) * 0.10 * (1.0 - nail));
   }
-  if (m >= 5) alpha = smoothstep(uLong, uLong - 3.2, vM.z);
+  if (m >= 5) { alpha = smoothstep(uLong, uLong - 3.2, vM.z); if (alpha < 0.004) discard; }
   float hall = mix(0.25, 1.0, open);
   // the lamps, taken together as one soft light from above, and what comes back off the walls and floor
   vec3 KEY = normalize(vec3(-0.15, 0.95, 0.42)); float kd = max(dot(N, KEY) + wrap, 0.0) / (1.0 + wrap);
