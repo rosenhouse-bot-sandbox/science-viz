@@ -1,0 +1,23 @@
+{
+  "page": "plasma",
+  "query": "?res=1",
+  "about": "About a second a frame in software. __plasma.set(z, o) poses the page: z is the zoom, 0 to 3. o.ph is the time in the cycle in µs (0 to 38.5), o.at the time in µs from when the tip passes the middle of the view (from zoom 1 in), o.eV and o.q the electron's energy (5, 11.5 or 15) and the seconds into its try (at zoom 3). __plasma.step(dt) lets dt seconds pass on the screen. __plasma.S.skip(s) lets s seconds of real time pass for the streamers.",
+  "ready": "window.__plasma",
+  "settle": "__plasma.st.play = false; __plasma.redraw()",
+  "text": "#panel",
+  "sizes": ["desktop", "phone"],
+  "sets": [
+    { "name": "zoom", "note": "From the globe to one atom with time held. Expect one camera move into one streamer: nothing swings, changes size or appears at one place, and more dots come in everywhere at once.", "js": "__plasma.set({v}, {v} >= 1 ? { at: 0.02 } : { ph: 5 })", "values": [0, 0.3, 0.6, 0.8, 0.9, 1, 1.15, 1.3, 1.45, 1.6, 1.7, 1.8, 1.9, 2, 2.1, 2.2, 2.3, 2.45, 2.6, 2.75, 2.85, 2.9, 2.95, 3] },
+    { "name": "flash", "note": "One flash at the One flash stop. Expect the tips to leave the ball together, slow down, light the glass when they arrive and leave a light that fades.", "js": "__plasma.set(1, { ph: {v} })", "values": [0.5, 1.8, 2.1, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 12, 16, 24, 36] },
+    { "name": "drift", "note": "The globe in real time, half a second apart. Expect streamers to drift up, keep apart, fork, go out near the top and start again low.", "js": "__plasma.set(0); __plasma.S.skip(0.5); __plasma.redraw()", "values": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+    { "name": "finger", "note": "A finger comes to the glass and moves. Expect the nearest streamer to go to it and stay under it, brighter than the others, with the finger outside the glass.", "before": "__plasma.set(0); __plasma.setDir([0.74, 0.3, 0.6]); __plasma.hold(true, 'button'); __plasma.st.play = false", "js": "for (let i = 0; i < 10; i++) { if ({v} > 5 && {v} < 12) __plasma.setDir(__plasma.F.dir.map((q, c) => q + [-0.02, 0.012, 0.006][c])); __plasma.step(1 / 60); }", "values": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+    { "name": "tip", "note": "The tip passes at the Tip stop. Expect electrons to come free beside the atom they came from, just ahead of the tip, and to drift back toward the ball.", "js": "__plasma.set(2, { at: {v} })", "values": [-0.2, -0.12, -0.06, -0.03, 0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.3, 0.6, 1.5, 4, 10, 18] },
+    { "name": "try5", "note": "An electron with 5 eV. Expect it to bounce off both atoms and keep its speed.", "js": "__plasma.set(3, { eV: 5, q: {v} })", "values": [0.1, 0.5, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4, 2.7, 3] },
+    { "name": "try11", "note": "An electron with 11.5 eV. Expect the atom to swell when it is hit, the electron to leave slowly, then light and a small atom again.", "js": "__plasma.set(3, { eV: 11.5, q: {v} })", "values": [0.3, 0.8, 1.2, 1.4, 1.5, 1.7, 2, 2.6, 3.3, 3.9, 4.2, 4.35, 4.5, 4.7, 5] },
+    { "name": "try15", "note": "An electron with 15 eV. Expect two electrons to leave and the atom to carry a plus sign until an electron comes back.", "js": "__plasma.set(3, { eV: 15, q: {v} })", "values": [0.3, 0.8, 1.1, 1.25, 1.35, 1.6, 2, 2.6, 3, 3.3, 3.6, 3.9, 4.2, 4.6] },
+    { "name": "play-globe", "note": "The Globe stop, played.", "hash": "z=0", "play": { "from": 0.6, "frames": 6 } },
+    { "name": "play-flash", "note": "The One flash stop, played.", "hash": "z=1", "play": { "from": 0.6, "frames": 6 } },
+    { "name": "play-tip", "note": "The Tip stop, played.", "hash": "z=2", "play": { "from": 3.4, "frames": 6 } },
+    { "name": "play-atom", "note": "The Atom stop, played.", "hash": "z=3", "play": { "from": 0.9, "frames": 6 } }
+  ]
+}

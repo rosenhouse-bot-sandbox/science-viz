@@ -25,7 +25,7 @@ import { PAGES as SITE, covers } from '../lib/pages.mjs';
 // A piece of each page's own text to look for once it has loaded.
 const TEXT = {
   home: 'Science visualizations', rainbows: 'Rainbows', vesicle: 'Vesicle', optics: 'Optics', graph: 'Graph layout',
-  maple: 'maple', engine: 'Engine', shoulder: 'Shoulder', saccade: 'saccade', gears: 'Gear', gearsmake: 'Gear', sky: 'one long zoom', skybeaches: 'two beaches', jet: 'Jet engine', holo: 'Holotheater',
+  maple: 'maple', engine: 'Engine', shoulder: 'Shoulder', saccade: 'saccade', gears: 'Gear', gearsmake: 'Gear', sky: 'one long zoom', skybeaches: 'two beaches', jet: 'Jet engine', plasma: 'Plasma globe', holo: 'Holotheater',
 };
 covers(TEXT, 'tests/pwa/run.mjs');
 const PAGES = Object.entries(TEXT).map(([name, text]) => [SITE[name], text]);

@@ -338,8 +338,8 @@ Nothing is added to a page until a controller connects.
 | Left stick, D-pad | Move a gold ring between the page's controls. On a slider, left and right change it: one notch, then faster the longer it is held. With nowhere to go, the panel scrolls. |
 | A | Press the ringed control |
 | B | Close what is open (the picture of the pad, a dialog, a picked node), else back to the landing page |
-| Right stick | Rainbows, Vesicle fusion and Shoulder: turn the camera. Graph layout: pick out a node. |
-| Triggers | Zoom, as hard as they are pressed (Rainbows, Vesicle fusion, Japanese maple, Engine, Jet engine, Shoulder) |
+| Right stick | Rainbows, Vesicle fusion and Shoulder: turn the camera. Graph layout: pick out a node. Plasma globe: move the finger on the glass. |
+| Triggers | Zoom, as hard as they are pressed (Rainbows, Vesicle fusion, Japanese maple, Engine, Jet engine, Plasma globe, Shoulder) |
 | Bumpers | The scale, stage, challenge or step before and after |
 | View | Show or hide a picture of the pad that says what each part does on this page |
 | Menu | Back to the Deck, on a visit that started there |
@@ -413,6 +413,7 @@ every push to `main`. In the repository settings, set Pages → Source to
 - `maple/index.html`, `css/maple.css`, `js/maple/*.js`: Japanese maple (see its section below).
 - `engine/index.html`, `css/engine.css`, `js/engine/*.js`: Engine (see its section below).
 - `jet/index.html`, `css/jet.css`, `js/jet/*.js`: Jet engine (see its section below).
+- `plasma/index.html`, `css/plasma.css`, `js/plasma/*.js`: Plasma globe (see its section below).
 - `holo/index.html`, `css/holo.css`, `js/holo/*.js`, `holo/data/`: Holotheater (see its section below).
 - `shoulder/index.html`, `css/shoulder.css`, `js/shoulder/*.js`, `shoulder/data/`: Shoulder (see its section below).
 - `gears/index.html`, `css/gears.css`, `js/gears/*.js`: Gear fidget (see its section below).
@@ -1031,6 +1032,77 @@ and shaft speeds of 90% and 94% at cruise.
 - `node tests/jet/page.mjs` presses every control at a desktop and a phone size, checks the labels, and compares each picture with the one before through the whole zoom and through half a second at seven zooms. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
 - After changing any file under `js/jet/` or `css/jet.css`, run `node tests/stamp.mjs jet`.
 - `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.
+
+## Plasma globe
+
+A page at `plasma/`: a museum's plasma globe, from a finger on the glass down to one electron hitting one atom. The one
+slider, "Zoom, and slow down time", does both. The closer the picture, the slower time runs, and the panel says what one
+second on the screen is in the globe.
+
+| Stop | One second here is | What you see |
+| --- | --- | --- |
+| Globe | one second | Streamers drift up through the gas. Press on the glass and one goes to your finger |
+| One flash | 5 microseconds | A bright tip runs along every streamer, from the ball to the glass, 26,000 times a second |
+| Tip | 40 nanoseconds | The tip passes. Electrons come off atoms just ahead of it and drift the other way |
+| Atom | 3 femtoseconds | One electron hits a xenon atom. Pick its energy: it bounces off, lights the atom or knocks an electron off |
+
+- It is one 3D world. The view goes into one streamer, and nothing is swapped for another picture.
+- Time waits while the zoom moves. Where there is a long wait, the page runs through it quickly and the panel says "Skipping ahead to".
+- **The finger** can be the visitor's own on a touch screen, a drawn one with a mouse, or the drawn one that "Touch the glass" puts there. The arrow keys and a controller's right stick move it.
+- **The light** is averaged over many flashes, as an eye does it, until fewer than 3 flashes a second would show on the screen. So nothing flickers.
+- **Yellow dots** with a minus sign are free electrons. **Red dots** with a plus sign are atoms that lost one. **Small gray dots** are whole atoms. A dot is a mark, not a thing with a size, and each stands for a great many.
+- **The chart** is one cycle: the voltage on the ball, and the light under it. At the last stop it is the energy that it takes to light up an atom of each gas, or to pull an electron off.
+
+### The model
+
+`js/plasma/model.js` and `js/plasma/streamers.js`. The numbers are those of a tabletop globe that was measured at the Princeton
+Plasma Physics Laboratory: neon with some xenon at 740 Torr, 5,000 V, 26,000 cycles a second, 1 mA through a streamer that is
+touched, and 6 cm from the ball to the glass.
+
+- **The voltage** is read off the report's printed trace. The tip sets out 2 µs after the voltage starts to jump. It crosses the gap at 13 km/s on average and slows on the way, as the report's light sensors show.
+- **The light** at each place is brightest as the tip passes and then dies away in about 2.3 µs.
+- **The streamers** are chains of 26 points. The warm gas carries them up at about 1 cm/s, which is what was measured. They leave the ball at a right angle, pull themselves straighter, keep apart and fork now and then. A streamer goes out when it reaches the top or gets too long. So does one that a finger has drawn out too far, and a new one then takes the short way.
+- **The number of free electrons** comes from the current, the speed at which electrons drift and the streamer's width. It gives one atom in 24 million. While the current runs, the electrons drift away from the atoms that lost them, so a streamer has about 10 electrons for each 14 such atoms.
+- **The colors** come from the wavelengths and strengths of xenon's and neon's lines, through the eye's response. A screen cannot show a pure line, so the nearest color that it can show is drawn.
+- **The atom's energies** are measured levels. Xenon takes in 11.1 eV and gives off light at 473 nm, and it loses an electron at 12.1 eV.
+
+### How it is drawn
+
+The usual way to draw a plasma globe in a browser is to step along each line of sight and add up noise. That costs the most
+where the picture is empty, and the streamers wobble with the noise and not with the gas. Two papers point to something
+better: work out where the discharge runs first and draw its glow afterward
+([Kim and Lin, lightning](https://gamma.cs.unc.edu/LIGHTNING/)), and treat the glow as light given off along a path
+([Sivaram and others 2025](https://doi.org/10.1145/3721238.3730674)).
+
+- A streamer is a chain of straight pieces. Each piece is a row of round glows, and the light that a line of sight gathers from it has an exact formula. So nothing is stepped through, joins do not show, and a streamer looks right from every side at every zoom.
+- The same formula puts the streamers in the mirror of the ball and in the far side of the glass.
+- Light is added up in half floats with four samples a pixel, the brightest parts spill a little as they do in a camera, and one curve fits the result to the screen.
+- The glass sends back light by its angle, on both sides of the wall. Near the edge, where a line of sight never leaves the wall, it is bent round as glass bends it.
+- Places are worked out from the camera, so that the same world holds from 20 cm down to a nanometer.
+
+### What is simplified
+
+- How the gas swirls is made up, and so is where each streamer starts.
+- The share of xenon, the field in a streamer (so the electrons' drift), the gas's temperature and how many electrons are left over for the next flash were not measured. The page picks usual values.
+- The dots move at the electrons' average drift. A real electron also flies about at random, much faster, and is turned by every hit.
+- At the Atom stop the electron meets two atoms within 5 nm. A real one usually passes hundreds of atoms between hits. The atom's cloud is drawn as a ball or a shell, with the size that its energy gives.
+- Light from the glass wall itself, the electrodes' slow wear, and the hand beyond the finger are left out. The room is made up.
+
+### Files and tests
+
+- `model.js` the numbers, the voltage, the tip, the light and the levels; `streamers.js` where the streamers run; `close.js` the dots beside the tip and the atom scale; `shape.js` the solids; `look.js` the shaders; `scene.js` draws; `chart.js` the chart; `words.js` every sentence and number; `main.js` the camera, the clock, the finger and the panel.
+- `node tests/plasma/model.mjs` (no browser, a few seconds) checks the numbers against the report, that no streamer goes through a solid or has a kink, and that a finger gets a streamer. It also checks that no electron is made or lost, that energy is kept at the atom, and every number in the words.
+- `node tests/plasma/page.mjs` presses every control at a desktop and a phone size, puts a finger on the glass, checks the glow's formula on the graphics card against a plain sum, and compares each picture with the one before through the whole zoom and through half a second at seven zooms. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
+- After changing any file under `js/plasma/` or `css/plasma.css`, run `node tests/stamp.mjs plasma`.
+- `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.
+
+### Sources
+
+- [Campanell, Laird, Provost, Vasquez and Zweben 2010, Measurements of the Motion of Plasma Filaments in a Plasma Ball, PPPL-4485](https://doi.org/10.2172/973080): the globe, the voltage, the tip's speed, the light, the drift, forks and touch.
+- [Burin and others 2015, Physics of Plasmas 22, 053509](https://doi.org/10.1063/1.4919939): the tip is faster than the electrons' drift.
+- [Boyle and others 2014, electron transport in neon](https://researchonline.jcu.edu.au/34578/): the drift speed.
+- [NIST Handbook of Basic Atomic Spectroscopic Data](https://www.nist.gov/pml/handbook-basic-atomic-spectroscopic-data) and [Saloman 2004, xenon](https://www.nist.gov/document/jpcrd661pdf): the lines and levels.
+- [Wyman, Sloan and Shirley 2013](https://jcgt.org/published/0002/02/01/): the eye's response as formulas.
 
 ## Holotheater
 
