@@ -1,9 +1,12 @@
-// Holotheater: draws the film (the dinosaur and the jungle) and the theater that shows it, from one camera.
-import * as M from './model.js?v=0e514b18';
-import * as D from './dino.js?v=0e514b18';
-import * as K from './look.js?v=0e514b18';
-import * as S from './shape.js?v=0e514b18';
-import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=0e514b18';
+// Holotheater: draws the films (a dinosaur in a jungle, a whale in the sea) and the theater that shows it, from one camera.
+import * as M from './model.js?v=7de98ed9';
+import * as D from './dino.js?v=7de98ed9';
+import * as Wh from './whale.js?v=7de98ed9';
+import * as B from './bits.js?v=7de98ed9';
+import * as Q from './sea.js?v=7de98ed9';
+import * as K from './look.js?v=7de98ed9';
+import * as S from './shape.js?v=7de98ed9';
+import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=7de98ed9';
 const { SCRIM, SCREEN, SIDE, ROWS, wallX, screenZ, rowZ, mix, smooth, clamp } = M;
 export const SWEET = [0, M.SEAT.y, M.SEAT.z];              // the film is drawn to line up from the middle of the eighth row
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
@@ -17,9 +20,9 @@ export function through(a, b, c, eye, n, f) {
 }
 export const HZ = 24;                                      // the film runs at 24 pictures a second
 
-export function scene(gl, skin) {
+export function scene(gl, skin) {      // skin: the dinosaur's; the whale's comes later, through `whale`
   const P = {}, info = { film: 0, tris: 0 }; const prog = (k, vs, fs) => (P[k] = program(gl, vs, fs));
-  prog('dino', K.DINO_VS, K.DINO_FS); prog('jungle', K.JUNGLE_VS2, K.JUNGLE_FS); prog('sky', K.JUNGLE_SKY_VS, K.JUNGLE_FS); prog('room', K.ROOM_VS, K.ROOM_FS); prog('screen', K.SCREEN_VS, K.SCREEN_FS); prog('scrim', K.SCRIM_VS, K.SCRIM_FS); prog('haze', K.HAZE_VS, K.HAZE_FS); prog('dot', K.DOT_VS, K.DOT_FS); prog('last', K.HAZE_VS, K.LAST_FS);
+  prog('dino', K.DINO_VS, K.DINO_FS); prog('jungle', K.JUNGLE_VS2, K.JUNGLE_FS); prog('sky', K.JUNGLE_SKY_VS, K.JUNGLE_FS); prog('room', K.ROOM_VS, K.ROOM_FS); prog('screen', K.SCREEN_VS, K.SCREEN_FS); prog('scrim', K.SCRIM_VS, K.SCRIM_FS); prog('haze', K.HAZE_VS, K.HAZE_FS); prog('dot', K.DOT_VS, K.DOT_FS); prog('last', K.HAZE_VS, K.LAST_FS); prog('mark', Q.MARK_VS, Q.MARK_FS); prog('leaf', Q.LEAF_VS, Q.LEAF_FS);
   const none = gl.createVertexArray();
   // meshes: 9 numbers a corner; `inst` gives each copy its own numbers
   const load = (d, inst = null, per = 8) => {
@@ -42,11 +45,14 @@ export function scene(gl, skin) {
       end(i = 0, j = 0) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (cuts > 1) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.bindTexture(gl.TEXTURE_2D, tex.t); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, i * w, j * h, 0, 0, w, h); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (tex.mips && i === cuts - 1 && j === cuts - 1) { gl.bindTexture(gl.TEXTURE_2D, tex.t); gl.generateMipmap(gl.TEXTURE_2D); } },
       free() { gl.deleteRenderbuffer(rb); gl.deleteRenderbuffer(db); gl.deleteFramebuffer(ms); gl.deleteFramebuffer(fb); if (cuts > 1) gl.deleteTexture(piece.t); } };
   };
-  const T = { dino: texture(1024, 612), near: texture(1024, 1024, 1), back: texture(4096, 2232), left: texture(1024, 880), right: texture(1024, 880) };
+  const T = { dino: texture(...K.FILM), near: texture(1024, 1024, 1), back: texture(4096, 2232), left: texture(1024, 880), right: texture(1024, 880) };
   const dinoTo = target(T.dino), nearTo = target(T.near);
 
   // ---- the jungle, drawn once. Each screen shows the part of one world that lies behind it.
-  const avg = {};      // the average color of each part of each screen, for the light it throws on the room
+  // the average color of each part of a screen, for the light it throws on the room
+  const average = (tex) => { const lv = Math.max(0, Math.ceil(Math.log2(tex.w / 8))), W = Math.max(1, tex.w >> lv), H = Math.max(1, tex.h >> lv), px = new Uint8Array(W * H * 4), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex.t, lv); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
+    return (u0, u1, v0, v1) => { const c = [0, 0, 0]; let n = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x + 0.5) / W, v = (y + 0.5) / H; if (u < u0 || u > u1 || v < v0 || v > v1) continue; n++; for (let i = 0; i < 3; i++) c[i] += (px[(y * W + x) * 4 + i] / 255) ** 2; } return c.map((q) => q / Math.max(1, n)); }; };
+  let avg = {}; const jungleAvg = avg;
   const corners = { back: [[-40, 8.6, SCREEN.z], [40, 8.6, SCREEN.z], [-40, 52.2, SCREEN.z]], right: [[wallX(SIDE.z0), 6, SIDE.z0], [wallX(SIDE.z1), 6, SIDE.z1], [wallX(SIDE.z0), SIDE.y1, SIDE.z0]], left: [[-wallX(SIDE.z1), 6, SIDE.z1], [-wallX(SIDE.z0), 6, SIDE.z0], [-wallX(SIDE.z1), SIDE.y1, SIDE.z1]] };
   {
     const j = S.jungle(), G = { frond: load(j.frond, j.fronds, 12), trunk: load(j.trunk, j.trunks, 12), ground: load(j.ground, new Float32Array([0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 0]), 12) };
@@ -59,19 +65,45 @@ export function scene(gl, skin) {
       to.end(i, j);
       }
       to.free();
-      const fb = gl.createFramebuffer(), lv = k === 'back' ? 9 : 7, W = Math.max(1, T[k].w >> lv), H = Math.max(1, T[k].h >> lv), px = new Uint8Array(W * H * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T[k].t, lv); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
-      avg[k] = (u0, u1, v0, v1) => { const c = [0, 0, 0]; let n = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x + 0.5) / W, v = (y + 0.5) / H; if (u < u0 || u > u1 || v < v0 || v > v1) continue; n++; for (let i = 0; i < 3; i++) c[i] += (px[(y * W + x) * 4 + i] / 255) ** 2; } return c.map((q) => q / Math.max(1, n)); };
+      avg[k] = average(T[k]);
     }
   }
   const dino = load(skin), J = new Float32Array(D.JOINTS * 12);
-  const window0 = (r) => through([r[0], r[1], 0], [r[2], r[1], 0], [r[0], r[3], 0], SWEET, 4, 200);
-  const whole = window0([-SCRIM.hw, SCRIM.y0, SCRIM.hw, SCRIM.y1]); let filmNo = -1, rect = [0, 0, 0, 0], rectKey = '';
-  function film(t, want) {      // draws the film's picture for time t, and a sharper copy of the part `want` when that is on the screen
-    const no = Math.floor(t * HZ + 1e-6), key = want ? want.map((v) => v.toFixed(3)).join() : ''; if (no === filmNo && key === rectKey) return;
-    const p = D.pose(no / HZ); D.joints(p, J); gl.useProgram(P.dino.p); const u = P.dino.u; gl.uniform4fv(u.uJ, J); gl.uniform1f(u.uBreath, p.breath); gl.uniform1f(u.uBlink, p.blink); gl.uniform3fv(u.uEye, SWEET);
-    if (no !== filmNo) { dinoTo.begin(); gl.uniformMatrix4fv(u.uVP, false, whole.vp); put(dino); dinoTo.end(); }
-    if (want) { rect = want; nearTo.begin(); gl.uniformMatrix4fv(u.uVP, false, window0(want).vp); put(dino); nearTo.end(); } else rect = [0, 0, 0, 0];
-    filmNo = no; rectKey = key; info.film++;
+  const window0 = (r) => through([r[0], r[1], 0], [r[2], r[1], 0], [r[0], r[3], 0], SWEET, 1.2, 200);
+  const whole = window0([-SCRIM.hw, SCRIM.y0, SCRIM.hw, SCRIM.y1]); let filmNo = '', rect = [0, 0, 0, 0], rectKey = '';
+
+  // ---- the small things in the film
+  const SMALL = 8000, marks = new Float32Array(SMALL * 12), sheets = new Float32Array(200 * 12), tubes = []; let nMarks = 0, nSheets = 0;
+  const many = (data, first) => { const b = gl.createBuffer(), v = gl.createVertexArray(); gl.bindVertexArray(v); if (first) { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, first, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); } const k0 = first ? 3 : 0; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW); for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(k0 + k); gl.vertexAttribPointer(k0 + k, 4, gl.FLOAT, false, 48, 16 * k); gl.vertexAttribDivisor(k0 + k, 1); } gl.bindVertexArray(null); return { v, b }; };
+  const sheet = (() => { const N = 6, a = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) a.push((i + u) / N * 2 - 1, (j + v) / N * 2 - 1, 0); return new Float32Array(a); })(), Mk = many(marks), Sh = many(sheets, sheet);
+  function small(w, t, W, H) {      // drawn over the animal, but hidden where they are behind it
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    if (nSheets) { gl.useProgram(P.leaf.p); const u = P.leaf.u; gl.uniformMatrix4fv(u.uVP, false, w.vp); gl.uniform3fv(u.uEye, SWEET); if (u.uT) gl.uniform1f(u.uT, t); gl.bindVertexArray(Sh.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, sheet.length / 3, nSheets); }
+    if (nMarks) { gl.useProgram(P.mark.p); const u = P.mark.u; gl.uniformMatrix4fv(u.uVP, false, w.vp); gl.uniform2f(u.uPx, W, H); gl.bindVertexArray(Mk.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nMarks); }
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+
+  // ---- the sea. Its screens are part of the film too: they are drawn again for each of its pictures.
+  let whale = null, sea = null; const JW = new Float32Array(Wh.JOINTS * 12), JF = new Float32Array(Wh.JOINTS * 12);
+  function openSea() {
+    prog('whale', Q.WHALE_VS, Q.WHALE_FS); prog('sea', Q.SEA_VS, Q.SEA_FS);
+    sea = { avg: {}, back: texture(1536, 836), left: texture(512, 440), right: texture(512, 440) }; for (const k of ['back', 'left', 'right']) { sea[k].to = target(sea[k]); sea[k].w0 = through(...corners[k], SWEET, 8, 700); }
+  }
+  function putWhale(vp, p, J, veil, t) { gl.useProgram(P.whale.p); const u = P.whale.u; gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform4fv(u.uJ, J); gl.uniform4f(u.uFlip, p.left, p.right, p.twist, 0); gl.uniform1f(u.uTip, -0.9 * p.fluke / 0.46); gl.uniform3fv(u.uEye, SWEET); gl.uniform1f(u.uVeil, veil); gl.uniform1f(u.uT, t); put(whale); }
+  function screens(t) {
+    const far = Wh.pose(t + 14); far.at = [-26 + far.at[0], 34 + far.at[1] - 29, -92 + far.at[2]]; Wh.joints(far, JF);      // a second whale, far behind the first, on the back screen
+    for (const k of ['back', 'left', 'right']) { const x = sea[k], w = x.w0, u = P.sea.u; x.to.begin(); gl.disable(gl.DEPTH_TEST); gl.useProgram(P.sea.p); gl.bindVertexArray(none); gl.uniform4fv(u.uLens, w.lens); gl.uniform3fv(u.uRt, w.r); gl.uniform3fv(u.uUp, w.u); gl.uniform3fv(u.uFw, w.f); gl.uniform3fv(u.uEye, SWEET); gl.uniform1f(u.uT, t); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST); if (k === 'back') putWhale(w.vp, far, JF, 1, t); x.to.end(); if (!sea.avg[k]) sea.avg[k] = average(x); }
+  }
+  function film(o, want) {      // draws the film's picture for time o.t, and a sharper copy of the part `want` when that is on the screen
+    const no = Math.floor(o.t * HZ + 1e-6), t = no / HZ, wet = o.scene === 'sea', name = [o.scene, no, o.bits].join(), key = want ? want.map((v) => v.toFixed(3)).join() : ''; if (name === filmNo && key === rectKey) return;
+    let show; if (wet) { if (!sea) openSea(); const p = Wh.pose(t); Wh.joints(p, JW); show = (w) => putWhale(w.vp, p, JW, 0.45, t); }
+    else { const p = D.pose(t); D.joints(p, J); show = (w) => { gl.useProgram(P.dino.p); const u = P.dino.u; gl.uniform4fv(u.uJ, J); gl.uniform1f(u.uBreath, p.breath); gl.uniform1f(u.uBlink, p.blink); gl.uniform1f(u.uWet, +o.bits); gl.uniform3fv(u.uEye, SWEET); gl.uniformMatrix4fv(u.uVP, false, w.vp); put(dino); }; }
+    if (name !== filmNo) {
+      nMarks = nSheets = 0; if (o.bits) { if (wet) { nMarks = B.plankton(t, marks, SMALL); nSheets = B.weed(t, sheets); } else { nMarks = B.rain(t, B.tubes(J, tubes), marks, SMALL); nSheets = B.leaves(t, sheets); } for (const [b, d, n] of [[Mk.b, marks, nMarks], [Sh.b, sheets, nSheets]]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.subarray(0, n * 12)); } }
+      info.marks = nMarks; info.leaves = nSheets; if (wet) screens(t); dinoTo.begin(); show(whole); small(whole, t, T.dino.w, T.dino.h); dinoTo.end();
+    }
+    if (want) { rect = want; const w = window0(want); nearTo.begin(); show(w); small(w, t, T.near.w, T.near.h); nearTo.end(); } else rect = [0, 0, 0, 0];
+    filmNo = name; rectKey = key; info.film++;
   }
 
   // ---- the theater
@@ -114,13 +146,13 @@ export function scene(gl, skin) {
     return (sum = { w, h, rb, ms, fb, t });
   }
 
-  // v: the camera (cam, fw, rt, up, dist, tan, asp, cx, cy, w, h). o: z, t (seconds of film), way, gap, top, bottom (the halves of the dinosaur that are on), jungle, sides (0 or 1), near (the rectangle of the scrim in view, or null), dots
+  // v: the camera (cam, fw, rt, up, dist, tan, asp, cx, cy, w, h). o: z, t (seconds of film), scene ('jungle' or 'sea'), bits (the rain or the plankton), way, gap, top, bottom (the halves of the dinosaur that are on), jungle, sides (0 or 1), near (the rectangle of the scrim in view, or null), dots
   function draw(v, o) {
-    info.tris = 0; const zs = M.scrimZ(o.gap), beams = M.halves(M.projectors(o.way, o.gap), o.top, o.bottom), dinoOn = beams.length ? 1 : 0, open = smooth(1.0, 0.72, o.z); film(o.t, o.near); patches({ ...o, zs });
+    info.tris = 0; const zs = M.scrimZ(o.gap), beams = M.halves(M.projectors(o.way, o.gap), o.top, o.bottom), dinoOn = beams.length ? 1 : 0, open = smooth(1.0, 0.72, o.z); film(o, o.near); const from = o.scene === 'sea' ? sea : T; avg = o.scene === 'sea' ? sea.avg : jungleAvg; patches({ ...o, zs });
     v.near = clamp(v.dist * 0.12, 0.003, 1.2); v.far = 330; const Pm = perspective(2 * Math.atan(v.tan), v.asp, v.near, v.far); Pm[8] = -v.cx; Pm[9] = -v.cy; v.vp = mul4(Pm, lookAt(v.cam, v.cam.map((q, i) => q + v.fw[i]), [0, 1, 0]));
     const expo = mix(1.15, 0.40, smooth(2.2, 2.9, o.z)) * mix(1.4, 1, smooth(0.2, 0.95, o.z)), lit = [0.018, 0.021, 0.030].map((q) => q * mix(1, 4.2, open)), lens = new Float32Array(6), part = new Float32Array(4); beams.forEach((b, i) => { lens.set(b.lens, i * 3); part.set([b.y0, b.y1], i * 2); });
     const wide = sumTo(v.w, v.h);
-    [T.dino, T.near, T.back, T.left, T.right].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.t); });
+    [T.dino, T.near, from.back, from.left, from.right].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.t); });
     const use = (k) => { const { p, u } = P[k]; gl.useProgram(p); gl.uniformMatrix4fv(u.uVP, false, v.vp); if (u.uLinear) gl.uniform1f(u.uLinear, wide ? 1 : 0); if (u.uCam) gl.uniform3fv(u.uCam, v.cam); if (u.uExpo) gl.uniform1f(u.uExpo, expo); if (u.uLit) gl.uniform3fv(u.uLit, lit);
       ['uDino', 'uNear', 'uBack', 'uSideL', 'uSideR'].forEach((n, i) => { if (u[n]) gl.uniform1i(u[n], i); }); if (u.uRect) gl.uniform4fv(u.uRect, rect); if (u.uShow) gl.uniform4f(u.uShow, dinoOn, o.jungle, o.sides, 0); if (u.uN) gl.uniform1i(u.uN, beams.length); if (u.uLensAt) gl.uniform3fv(u.uLensAt, lens); if (u.uPart) gl.uniform2fv(u.uPart, part); if (u.uZs) gl.uniform1f(u.uZs, zs); if (u.uSweet) gl.uniform3fv(u.uSweet, SWEET);
       if (u.uRt) { gl.uniform3fv(u.uRt, v.rt); gl.uniform3fv(u.uUp, v.up); gl.uniform3fv(u.uFw, v.fw); gl.uniform2f(u.uPx, v.w, v.h); gl.uniform2f(u.uMid, v.cx, v.cy); gl.uniform1f(u.uTan, v.tan); } return u; };
@@ -160,5 +192,5 @@ export function scene(gl, skin) {
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.useProgram(P.last.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, wide.t); gl.uniform1i(P.last.u.uPic, 0); gl.uniform1f(P.last.u.uLinear, 0); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
     }
   }
-  return { draw, info, T, film: (t) => film(t, null) };
+  return { draw, info, T, whale: (d) => { whale = load(d); }, get sea() { return sea; }, film };
 }

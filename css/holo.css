@@ -84,12 +84,19 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 .nums dd{margin:0;font-family:var(--mono);font-weight:500;font-size:0.875rem;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .nums dt{font-size:0.6875rem;color:var(--ink3);line-height:1.2;order:2}
 
-/* choices: three ways to light the dinosaur, four lights to turn on */
+/* choices: the scene, four ways to light the animal, five things to turn on */
 fieldset{margin:0;padding:0;border:0;min-width:0;display:grid;gap:6px}
 legend{padding:0;margin-bottom:6px;font-size:0.8125rem;color:var(--ink2)}
 fieldset label{align-items:center;justify-content:flex-start;position:relative;min-block-size:34px;padding:5px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(234,240,255,.05);cursor:pointer;line-height:1.15;color:var(--ink2)}
-.ways{grid-template-columns:1.25fr .85fr 1.2fr}
+.ways{grid-template-columns:1fr 1fr}
+/* the two scenes, beside the way back and above the panel */
+.scenes{position:fixed;top:calc(12px + env(safe-area-inset-top));left:calc(64px + env(safe-area-inset-left));width:min(196px,calc(100% - 188px));z-index:3;gap:0;padding:0}
+@media (min-width:900px){.scenes{width:224px}}
+.scenes label{min-block-size:40px;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.scenes label:first-of-type{border-radius:20px 0 0 20px}.scenes label:last-of-type{border-radius:0 20px 20px 0;border-left:0}
+.scenes legend{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .parts{grid-template-columns:1fr 1fr}
+.parts label:last-of-type{grid-column:1/-1}
 .ways label{justify-content:center;text-align:center;padding:5px 6px}
 .ways input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .ways label:has(input:checked){background:var(--ink);border-color:var(--ink);color:#0A1020;font-weight:600}
@@ -104,3 +111,4 @@ fieldset label{align-items:center;justify-content:flex-start;position:relative;m
 @media (pointer:coarse){.stops{height:44px}.stops button{min-block-size:44px;min-inline-size:44px;padding:12px 6px}.stops button:first-child{text-align:left}.stops button:last-child{text-align:right}}
 /* A tablet held upright, or a wide split view, gets the phone's sheet. Its contents keep to a 640px column in the middle, so lines and controls stay one length. */
 @media (min-width:700px) and (max-width:899px) and (min-height:521px){.panel{padding-left:calc((100% - 640px) / 2);padding-right:calc((100% - 640px) / 2)}}
+@media (pointer:coarse){.scenes label{min-block-size:44px}}

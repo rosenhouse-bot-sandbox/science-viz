@@ -29,13 +29,14 @@ export const SEAT = { row: 7, eye: 3.9, reach: 22, z: ROWS[7].z, y: ROWS[7].y + 
 export const seatAt = (side) => { const x = side * SEAT.reach; return [x, SEAT.y, rowZ(ROWS[SEAT.row], x)]; };
 
 // ---- ways to light the scrim
-export const WAYS = ['patent', 'floor', 'booth'];
+export const WAYS = ['patent', 'floor', 'ceiling', 'booth'];
 export const scrimZ = (gap) => gap - GAP;
 // each projector: where its lens is, and the part of the scrim it draws
 export function projectors(way, gap) {
   const zs = scrimZ(gap), at = (l) => [l[0], l[1], l[2] + zs];
   if (way === 'patent') return [{ id: 'floor', lens: at(LENS.floor), y0: JOIN, y1: SCRIM.y1 }, { id: 'ceiling', lens: at(LENS.ceiling), y0: SCRIM.y0, y1: JOIN }];
   if (way === 'floor') return [{ id: 'floor', lens: at(LENS.floor), y0: SCRIM.y0, y1: SCRIM.y1 }];
+  if (way === 'ceiling') return [{ id: 'ceiling', lens: at(LENS.ceiling), y0: SCRIM.y0, y1: SCRIM.y1 }];
   return [{ id: 'booth', lens: LENS.booth, y0: SCRIM.y0, y1: SCRIM.y1 }];
 }
 

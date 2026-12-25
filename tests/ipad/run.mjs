@@ -59,7 +59,8 @@ function look(minTarget) {
     if (b.width === 0 && b.height === 0) continue;
     const sc = scroller(e), off = b.left < -1 || b.top < -1 || b.right > W + 1 || b.bottom > H + 1;
     if (off && !sc && !(pageScrolls && !fixed(e))) bad.push(`${name(e)} is off the screen at ${[b.left, b.top, b.width, b.height].map(Math.round)}`);
-    if (!off) {
+    const inside = sc && sc.getBoundingClientRect(), mid = b.top + b.height / 2, scrolled = inside && (mid < inside.top || mid > inside.bottom);      // scrolled out of its panel, as `off` is out of the screen
+    if (!off && !scrolled) {
       const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
       const mine = !at || at === e || e.contains(at) || (e.labels && [...e.labels].some((l) => l.contains(at)));
       // a bar that sticks to the foot of a panel scrolls away from what it covers

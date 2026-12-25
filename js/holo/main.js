@@ -1,19 +1,19 @@
 // Holotheater: the controller. The zoom goes from the whole theater to your seat, up to the cloth and down to its threads.
 // While the zoom moves, time waits. The picture is redrawn only when something changes.
-import * as M from './model.js?v=0e514b18';
-import { unpack } from './dino.js?v=0e514b18';
-import { scene, HZ } from './scene.js?v=0e514b18';
-import { STOPS as NAMES, caption, numbers, note, sideText, strayOf } from './words.js?v=0e514b18';
-import { gamepad } from '../gamepad/gamepad.js?v=0e514b18';
-import { touchSliders } from '../touch/slider.js?v=0e514b18';
-const STAMP = '0e514b18';
+import * as M from './model.js?v=7de98ed9';
+import { unpack } from './dino.js?v=7de98ed9';
+import { scene, HZ } from './scene.js?v=7de98ed9';
+import { STOPS as NAMES, SCENES, caption, names, numbers, note, sideText, strayOf } from './words.js?v=7de98ed9';
+import { gamepad } from '../gamepad/gamepad.js?v=7de98ed9';
+import { touchSliders } from '../touch/slider.js?v=7de98ed9';
+const STAMP = '7de98ed9';
 
 const { clamp, mix, smooth, LAST, SEAT, JOIN, NECK_X } = M;
 const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv = $('view'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); }, lerp3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t)), geo = (a, b, t) => Math.exp(mix(Math.log(a), Math.log(b), t));
 
-const st = { z: 1, t: 0, light: 0, play: false, side: 0, gap: M.GAP, way: 'patent', top: true, bottom: true, jungle: true, sides: true };      // t: seconds of film; light: how far light has gone, feet
+const st = { z: 1, t: 0, light: 0, play: false, side: 0, gap: M.GAP, way: 'patent', top: true, bottom: true, jungle: true, sides: true, scene: 'jungle', bits: true, why: false };      // scene: 'jungle' or 'sea'; bits: rain and leaves, or plankton and seaweed; why: say why there is one picture and not two; t: seconds of film; light: how far light has gone, feet
 const HOLD = 450;                               // ms after the zoom last moved before time runs again
 let W = 1, H = 1, free = { x: 0, y: 0, w: 1, h: 1 }, wide = true, picture = null, broken = false;
 let scale = 1, fixedScale = 0, raf = 0, last = 0, dirty = true, fly = null, zoomAt = -1e9, zNew = false, slowFrames = 0, fastFrames = 0;
@@ -38,7 +38,7 @@ function near() {
   if (st.z < 1.15) return null; const h = Math.max(0.5, view.dist * view.tan * 1.25), w = Math.max(0.5, h * free.w / free.h * 1.1 + 0.5), S = M.SCRIM; if (w > 24) return null;
   const r = Math.max(w, h * free.h / H * 1.2), x = clamp(view.at[0], -S.hw + r, S.hw - r), y = clamp(view.at[1], S.y0 + Math.min(r, 18.4), S.y1 - Math.min(r, 18.4)); return [x - r, Math.max(S.y0, y - r), x + r, Math.min(S.y1, y + r)];
 }
-const beamsNow = () => ({ way: st.way, gap: st.gap, top: st.top, bottom: st.bottom, jungle: +st.jungle, sides: +st.sides });
+const beamsNow = () => ({ way: st.way, gap: st.gap, top: st.top, bottom: st.bottom, jungle: +st.jungle, sides: +st.sides, scene: st.scene, bits: st.bits });
 
 // ---- dots of light at the gauze: the same few hundred, in three sizes of swarm, so that they are there all the way in
 const SWARMS = [{ size: M.CLOSE * 9, z: [2.58, 2.68] }, { size: M.CLOSE * 3, z: [2.70, 2.82] }, { size: M.CLOSE, z: [2.84, 2.94] }], EACH = 260, GOLD = [1.0, 0.66, 0.18], GREEN = [0.30, 0.95, 0.42], ways = {};
@@ -73,19 +73,20 @@ function sync() {
   const pl = st.play ? 'Pause' : 'Play'; if (shown.play !== pl) { shown.play = pl; $('play').setAttribute('aria-pressed', String(st.play)); $('play').setAttribute('aria-label', pl); }
   for (const [id, v, lo, hi] of [['side', st.side, -1, 1], ['gap', st.gap, 6, 16]]) { const e = $(id); if (Math.abs(e.value - v) > 0.004) e.value = v; e.style.setProperty('--v', ((v - lo) / (hi - lo) * 100) + '%'); }
   const where = sideText(st.side); if (shown.where !== where) { shown.where = where; $('side').setAttribute('aria-valuetext', where); } set('gapV', `${Math.round(st.gap)} ft`); $('gap').setAttribute('aria-valuetext', `${Math.round(st.gap)} feet`);
-  for (const r of document.getElementsByName('way')) r.checked = r.value === st.way; for (const k of ['top', 'bottom', 'jungle', 'sides']) $(k).checked = st[k];
-  const key = [i, st.way, Math.round(st.gap), strayOf(st) > 0, st.top, st.bottom, st.jungle].join(); if (shown.cap !== key) { shown.cap = key; const [a, b] = caption(i, st); set('capTitle', a); set('capBody', b); set('capScale', NAMES[i]); set('note', note(i, st)); }
-  const nk = [st.way, st.gap.toFixed(2), st.top, st.bottom].join(); if (shown.nk !== nk) { shown.nk = nk; numbers(st).forEach(([v, k], n) => { set(`n${n + 1}v`, v); set(`n${n + 1}k`, k); }); }
+  for (const n of ['way', 'scene']) for (const r of document.getElementsByName(n)) r.checked = r.value === (n === 'scene' && loading ? 'sea' : st[n]); for (const k of ['top', 'bottom', 'jungle', 'sides', 'bits']) $(k).checked = st[k];
+  if (shown.scene !== st.scene) { shown.scene = st.scene; shown.nk = ''; for (const [id, text] of Object.entries(names(st))) set(id, text); }
+  const key = [i, st.scene, st.bits, st.why, st.way, Math.round(st.gap), strayOf(st) > 0, st.top, st.bottom, st.jungle].join(); if (shown.cap !== key) { shown.cap = key; const [a, b] = caption(i, st); set('capTitle', a); set('capBody', b); set('capScale', NAMES[i]); set('note', note(i, st)); }
+  const nk = [st.scene, st.way, st.gap.toFixed(2), st.top, st.bottom].join(); if (shown.nk !== nk) { shown.nk = nk; numbers(st).forEach(([v, k], n) => { set(`n${n + 1}v`, v); set(`n${n + 1}k`, k); }); }
   writeHash();
 }
 let hashAt = 0, hashLate = 0;
 function writeHash() {
   const now = performance.now(); if (now - hashAt < 400) { clearTimeout(hashLate); hashLate = setTimeout(writeHash, 420); return; } hashAt = now;
-  const h = `#z=${st.z.toFixed(3)}` + (st.side ? `&side=${st.side.toFixed(2)}` : '') + (st.gap !== M.GAP ? `&gap=${st.gap.toFixed(1)}` : '') + (st.way !== 'patent' ? `&way=${st.way}` : ''); if (location.hash !== h) history.replaceState(null, '', h);
+  const h = `#z=${st.z.toFixed(3)}` + (st.side ? `&side=${st.side.toFixed(2)}` : '') + (st.gap !== M.GAP ? `&gap=${st.gap.toFixed(1)}` : '') + (st.way !== 'patent' ? `&way=${st.way}` : '') + (st.scene !== 'jungle' ? `&scene=${st.scene}` : ''); if (location.hash !== h) history.replaceState(null, '', h);
 }
 function readHash() {
   const q = new URLSearchParams(location.hash.slice(1)), n = (k, lo, hi) => { const v = parseFloat(q.get(k)); return q.has(k) && isFinite(v) ? clamp(v, lo, hi) : undefined; }; let any = false;
-  for (const [k, p, lo, hi] of [['z', 'z', 0, LAST], ['side', 'side', -1, 1], ['gap', 'gap', 6, 16]]) { const v = n(k, lo, hi); if (v !== undefined) { st[p] = v; any = true; } } if (M.WAYS.includes(q.get('way'))) { st.way = q.get('way'); any = true; } return any;
+  for (const [k, p, lo, hi] of [['z', 'z', 0, LAST], ['side', 'side', -1, 1], ['gap', 'gap', 6, 16]]) { const v = n(k, lo, hi); if (v !== undefined) { st[p] = v; any = true; } } if (M.WAYS.includes(q.get('way'))) { st.way = q.get('way'); any = true; } if (SCENES.includes(q.get('scene'))) { setScene(q.get('scene')); any = true; } return any;
 }
 
 // ---- time
@@ -123,8 +124,9 @@ $('zoom').addEventListener('input', (e) => setZoom(+e.target.value));
 $('zoom').addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return; e.preventDefault(); setZoom(st.z + d * 0.05); });
 $('side').addEventListener('input', (e) => setSide(+e.target.value));
 $('gap').addEventListener('input', (e) => { st.gap = clamp(+e.target.value, 6, 16); touch(); });
-for (const r of document.getElementsByName('way')) r.addEventListener('change', () => { st.way = r.value; touch(); });
-for (const k of ['top', 'bottom', 'jungle', 'sides']) $(k).addEventListener('change', (e) => { st[k] = e.target.checked; touch(); });
+for (const r of document.getElementsByName('way')) r.addEventListener('change', () => { st.way = r.value; st.why = true; touch(); });
+for (const r of document.getElementsByName('scene')) r.addEventListener('change', () => setScene(r.value));
+for (const k of ['top', 'bottom', 'jungle', 'sides', 'bits']) $(k).addEventListener('change', (e) => { st[k] = e.target.checked; touch(); });
 $('play').addEventListener('click', togglePlay);
 cv.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(st.z - e.deltaY * (e.deltaMode ? 0.03 : 0.0012)); }, { passive: false });
 // One finger or the mouse, dragged across the picture, moves you left and right. Two fingers work the Zoom slider. While the
@@ -154,14 +156,22 @@ addEventListener('resize', measure);
 addEventListener('hashchange', () => { if (readHash()) { fly = null; touch(); } });
 document.fonts?.ready.then(measure);
 
+// ---- the two scenes. The whale's skin is fetched the first time she is wanted; until it is here, the jungle stays.
+let loading = null, wants = 'jungle', haveWhale = false;
+const skinOf = async (name) => { const r = await fetch(new URL(`../../holo/data/${name}.bin${STAMP ? `?v=${STAMP}` : ''}`, import.meta.url)); if (!r.ok) throw new Error(`${name}.bin did not load`); return unpack(await r.arrayBuffer()); };
+async function setScene(name) {
+  wants = name; if (name !== 'sea' || haveWhale) { st.scene = name; touch(); return; } if (loading || !picture) return;      // without a picture yet, the start below asks again
+  loading = skinOf('whale'); touch(); try { picture.whale(await loading); haveWhale = true; $('oops').hidden = true; } catch (e) { wants = 'jungle'; $('oopsText').textContent = 'The whale did not load. Check your connection, then load the page again.'; $('oops').hidden = false; }
+  loading = null; st.scene = wants; touch();
+}
+
 readHash();
 { const k = +new URLSearchParams(location.search).get('res'); if (k > 0) fixedScale = k; }
 measure(); aim(st.z); sync();
 try {
   if (!gl) throw new Error('This browser does not offer WebGL 2.');
-  const r = await fetch(new URL(`../../holo/data/dino.bin${STAMP ? `?v=${STAMP}` : ''}`, import.meta.url)); if (!r.ok) throw new Error('the dinosaur did not load');
-  picture = scene(gl, unpack(await r.arrayBuffer())); if (!reduced) st.play = true; touch();
+picture = scene(gl, await skinOf('dino')); if (wants === 'sea') await setScene('sea'); if (!reduced) st.play = true; touch();
 } catch (e) { oops(e); $('oopsText').textContent = gl ? 'The picture could not be drawn. Loading the page again usually fixes it.' : 'The 3D picture could not start on this device.'; }
 // for the tests: a coarser picture, a flight ended at once, a redraw that waits for the graphics card
-window.__holo = { st, view, drawn, model: M, near, aim, get ready() { return !!picture; }, get broken() { return broken; }, get busy() { return !!(fly || st.play); }, get info() { return picture.info; }, free: () => free,
+window.__holo = { setScene, st, view, drawn, model: M, near, aim, get ready() { return !!picture; }, get broken() { return broken; }, get busy() { return !!(fly || st.play); }, get info() { return picture.info; }, get picture() { return picture; }, free: () => free,
   redraw() { if (broken) return; draw(); sync(); gl.finish(); }, settle() { if (fly) { st.z = fly.to; fly = null; } zoomAt = -1e9; touch(); }, set(o) { Object.assign(st, o); fly = null; draw(); sync(); gl.finish(); }, step(dt) { run(dt); draw(); sync(); gl.finish(); }, get scale() { return fixedScale || scale; } };

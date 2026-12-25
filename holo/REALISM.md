@@ -62,6 +62,43 @@ The jungle on three screens is one world seen from the middle of the eighth row.
 - A neck of 28 feet swings slowly. Each part follows the part before it, with no kink.
 - She is life size on the cloth as seen from the seats, about 39 feet tall when she stands behind it.
 
+## A whale pushes water back to go forward
+
+- She bends her tail up and down, not from side to side. The bend runs from head to tail, faster than she swims, and it grows on the way.
+- The flukes tilt with their path, but less than it. Tilted more, they would brake her.
+- Beat, swing and speed go together. Swing times beats a second, divided by speed, lies between 0.2 and 0.4 in animals that swim this way. Hers is 0.3.
+- Her backbone bends and keeps its length. The head hardly moves. The flippers steer and do not row.
+- Water has nowhere to go but around her. A bit of plankton in her way moves out along her side and closes in behind her. It never goes through her.
+
+## The camera swims, so the water goes past
+
+- In open water nothing stands still to measure speed by, except what hangs in the water. All of it goes past at the speed she swims, toward her tail.
+- The pattern of waves above goes past at the same speed.
+- Near bits cross the view faster than far ones, and look larger. One very near the lens is a large, faint blur.
+- The second whale swims too, so she keeps her place.
+
+## Water takes red light first
+
+- Thirty feet down, white skin looks blue-green. Red things look dark or green. Light that also crosses water to the camera loses more.
+- Far things fade into the blue of the water, not into gray or black. The water is lighter above and darker below.
+- Light comes mostly from above, so her back is lit and her belly is lit by what comes back from the water.
+- Seen from below at a low angle, the surface is a mirror. The sky shows only straight up, within 49 degrees, or where a wave tilts the surface that far.
+- Shafts of sunlight all point to the sun. Waves focus sunlight into moving bright lines on what faces up, and never on what faces down.
+
+## Rain and leaves fall as air lets them
+
+- A drop falls as fast as its size allows: 4 millimeters, 8.7 meters a second. Large drops fall faster than small ones.
+- The film's shutter is open for 1/48 of a second. A drop falls about 7 inches in that time, so it is drawn as a line that long.
+- A drop ends on the first thing under it: the ground, or the dinosaur's back. It is dry under her belly. A splash starts where a drop has landed.
+- Wet skin is darker and shines.
+- A leaf falls about 5 feet a second and rocks from side to side. It enters above the picture and leaves below it. None goes through her.
+- The leaves come from plants that grew in the dinosaur's time: ginkgos and ferns. No flowers and no grass.
+
+## What is small is on the cloth too
+
+- Rain, leaves and plankton belong to the cloth's film. They show in its beams and in the light that gets through, go out with the half they are in, and shift against the screen behind as the animal does.
+- All of the cloth's picture is at one distance, the cloth's. A near leaf is larger and faster. It is not closer to your two eyes than a far one.
+
 ## One room at every scale
 
 - The zoom is one camera move. It comes in through the wall that is left out, over people's heads, to your seat, and on to the cloth.
@@ -69,6 +106,9 @@ The jungle on three screens is one world seen from the middle of the eighth row.
 
 ## Looks wrong, is right
 
+- With the light from the ceiling alone, a second head and neck stand low on the jungle, left of her. That is the top half of the picture, carried on down.
+- The whale's back lets the ocean show through. It is dark skin, and projectors cannot draw dark.
+- Bits of plankton are short lines, not dots. They move 1.6 inches while the shutter is open.
 - There is a faint neck on the ceiling. It is the part of the top half that went through the cloth.
 - With the cloth 7 feet from the screen, a strip of neck shows at the top of the trees and another at the dinosaur's feet. They are the ends of the two beams that still reach the screen.
 - With the light from the back of the room, the second dinosaur stands lower than the first. The booth is high up, so its light goes on down behind the cloth.

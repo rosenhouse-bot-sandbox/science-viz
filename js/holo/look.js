@@ -1,15 +1,16 @@
 // Holotheater: the shaders. Brightness is counted in one unit everywhere: 1 is a white patch of the film on the scrim, seen from a seat.
 // A surface that catches light E (1: what the scrim catches there) sends back E x its whiteness / 0.15, because the gauze sends back only 0.15.
-import * as M from './model.js?v=0e514b18';
-import { STAND, GROUND, JOINTS, HEAD } from './dino.js?v=0e514b18';
-const f = (v) => { const t = Number.isInteger(v) ? v + '.0' : String(v); return v < 0 ? `(${t})` : t; }, v3 = (a) => `vec3(${a.map(f).join(', ')})`;
-const HEAD0 = `#version 300 es
+import * as M from './model.js?v=7de98ed9';
+import { STAND, GROUND, JOINTS, HEAD } from './dino.js?v=7de98ed9';
+export const FILM = [1536, 918];      // how many dots the film for the cloth has
+export const f = (v) => { const t = Number.isInteger(v) ? v + '.0' : String(v); return v < 0 ? `(${t})` : t; }, v3 = (a) => `vec3(${a.map(f).join(', ')})`;
+export const HEAD0 = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 `;
 const TONE = `
 uniform float uLinear;      // 1: leave light as it is, to be fitted to the screen once everything has been added up
 vec3 tone(vec3 c) { c = max(c, 0.0); if (uLinear > 0.5) return c; c *= 0.92; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }`;
-const NOISE = `
+export const NOISE = `
 float hash1(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.27, 0.43)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) { vec3 i = floor(x), g = fract(x); g = g * g * (3.0 - 2.0 * g);
   return mix(mix(mix(hash1(i), hash1(i + vec3(1, 0, 0)), g.x), mix(hash1(i + vec3(0, 1, 0)), hash1(i + vec3(1, 1, 0)), g.x), g.y), mix(mix(hash1(i + vec3(0, 0, 1)), hash1(i + vec3(1, 0, 1)), g.x), mix(hash1(i + vec3(0, 1, 1)), hash1(i + vec3(1, 1, 1)), g.x), g.y), g.z); }
@@ -28,7 +29,7 @@ void main() {
 }`;
 export const SUN = [0.52, 0.74, -0.42];
 export const DINO_FS = HEAD0 + `
-in vec3 vR, vP, vN; in float vO; out vec4 o; uniform vec3 uEye; uniform float uBlink;${NOISE}
+in vec3 vR, vP, vN; in float vO; out vec4 o; uniform vec3 uEye; uniform float uBlink, uWet;${NOISE}
 float skin(vec3 p) {      // folds across the neck and legs, and scales
   float folds = noise(vec3(p.x * 0.55 + p.y * 1.5, p.y * 0.5, p.z * 0.6) * 1.5) * 0.65 + noise(p * vec3(1.6, 3.4, 1.6)) * 0.35;
   return folds * 0.30 + noise(p * 6.5) * 0.045 + noise(p * 15.0) * 0.022;
@@ -51,6 +52,7 @@ void main() {
   vec3 amb = mix(vec3(0.17, 0.16, 0.09), vec3(0.62, 0.78, 0.70), 0.5 + 0.5 * N.y) * (0.25 + 0.75 * open), fill = vec3(1.0, 0.93, 0.80) * max(dot(N, normalize(vec3(-0.55, 0.42, 0.72))), 0.0) * (0.35 + 0.65 * open);
   vec3 c = base * (amb * 0.80 + fill * 1.75 + vec3(1.0, 0.88, 0.62) * 3.0 * sun) + vec3(0.85, 0.95, 0.75) * back2 * 0.24 * open;
   vec3 H = normalize(V + L); c += vec3(1.0, 0.95, 0.8) * pow(max(dot(N, H), 0.0), 24.0) * 0.16 * sun + (wet > 0.0 ? vec3(0.9) * pow(max(dot(N, normalize(V + normalize(vec3(-0.4, 0.7, 0.6)))), 0.0), 120.0) : vec3(0.0));
+  c *= mix(1.0, 0.86, uWet); c += uWet * vec3(0.80, 0.95, 0.88) * (0.30 * pow(max(dot(N, normalize(V + vec3(0.1, 1.0, 0.25))), 0.0), 36.0) + 0.05 * pow(1.0 - max(dot(N, V), 0.0), 4.0)) * open;      // rain leaves a dark, shining skin
   c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 1.22); o = vec4(sqrt(clamp(c * 0.62, 0.0, 1.0)), 1.0);
 }`;
 
@@ -157,8 +159,8 @@ layout(location = 0) in vec3 aP; layout(location = 1) in vec3 aN; layout(locatio
 export const SCREEN_FS = HEAD0 + `
 in vec3 vP, vN, vM; out vec4 o; uniform vec3 uCam; uniform float uAlpha, uExpo; uniform vec3 uLit;${TONE}${LIGHT}
 void main() {
-  vec3 N = normalize(vN); bool back = vM.x < 0.5; float px = length(fwidth(vP)) * ${f(4096 / 80)}, lod = max(0.0, log2(max(px, 1.0)) - 0.6);
-  vec3 c = back ? jungleAt(vP, lod) : sideAt(vP.zy, vP.x, max(0.0, lod - 0.6)); c += (back ? 0.90 : 0.40) * (stray(vP, N, 0.0) / ${GAIN} + uLit);
+  vec3 N = normalize(vN); bool back = vM.x < 0.5; float px = length(fwidth(vP)) * float(textureSize(uBack, 0).x) / 80.0, lod = max(0.0, log2(max(px, 1.0)) - 0.6);
+  vec3 c = back ? jungleAt(vP, lod) : sideAt(vP.zy, vP.x, max(0.0, lod - 0.6)); c += (back ? 0.90 : 0.40) * (stray(vP, N, 0.0) / ${GAIN} + uLit * 0.35);
   if (dot(uCam - vP, N) < 0.0) c = vec3(0.012);      // the back of the cloth
   o = vec4(tone(c * uExpo) * uAlpha, uAlpha);
 }`;
@@ -218,7 +220,7 @@ void main() {
   for (int i = 0; i < N; i++) {
     vec3 p = uCam + d * (t.x + h * (float(i) + 0.15 + 0.7 * grain)); float c = max(dot(p - uL, uNn) / D, 0.001); vec2 q = vec2(lu + dot(p - uL, uUu) / c, lv + dot(p - uL, uVv) / c); vec3 at = uO + uUu * q.x + uVv * q.y, pic;
     if (uC.z > 0.5 && p.z < ${f(M.SCREEN.z)} + p.x * p.x / ${f(2 * M.SCREEN.R)}) continue;
-    float lod = clamp(log2(h * L * 1024.0 / 62.0 / c) - 0.5, 0.0, 6.0);
+    float lod = clamp(log2(h * L * ${f(FILM[0])} / 62.0 / c) - 0.5, 0.0, 6.0);
     if (uKind == 0) { pic = filmBlur(at.xy, lod) * part(uI, at.y); if (uC.z > 0.5) pic *= passes(at - uL); } else if (uKind == 1) pic = jungleAt(at, lod) * 0.6; else pic = sideAt(at.zy, at.x, lod) * 0.8;
     c = max(c, 0.05); sum += pic / (c * c);
   }
