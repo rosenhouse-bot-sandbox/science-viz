@@ -13,7 +13,7 @@ experience is and where its code lives.
 - Run it with `python3 -m http.server 8000` from the repository root. ES modules do not load from
   `file://`.
 - Each experience is self-contained: `rainbows/` (Rainbows), `vesicle/`, `optics/` (Optics workshop),
-  `dag/` (Graph layout), `maple/` (Japanese maple), `engine/` (Engine), `jet/` (Jet engine), `shoulder/` (Shoulder), `saccade/` (Overshoot saccades), `gears/` (Gear fidget) and `sky/` (Sun, Earth and Moon, two pages) have their own page, stylesheet (`css/`) and modules (`js/`). Do not change one while working on
+  `dag/` (Graph layout), `maple/` (Japanese maple), `engine/` (Engine), `jet/` (Jet engine), `holo/` (Holotheater), `shoulder/` (Shoulder), `saccade/` (Overshoot saccades), `gears/` (Gear fidget) and `sky/` (Sun, Earth and Moon, two pages) have their own page, stylesheet (`css/`) and modules (`js/`). Do not change one while working on
   another.
   The one thing they share is controller support, `js/gamepad/gamepad.js` and `css/gamepad.css`: each
   page gives it a short mapping onto its own camera, zoom and scale functions.
@@ -34,7 +34,7 @@ experience is and where its code lives.
 - The browser tests share `tests/lib/serve.mjs` (the web server, Playwright and the software-WebGL flags) and
   `tests/lib/pages.mjs` (every page of the site by name). A new page goes in `PAGES` in `pages.mjs`; then the
   iPad, touch, gamepad and Home Screen tests stop and say so until each has an entry for it.
-- Maple, Engine, Jet engine, Shoulder, Overshoot saccades, Gear fidget and Sun, Earth and Moon are version-stamped: every address that loads a
+- Maple, Engine, Jet engine, Holotheater, Shoulder, Overshoot saccades, Gear fidget and Sun, Earth and Moon are version-stamped: every address that loads a
   file of one of these pages ends in `?v=...`, so that a browser never pairs a new file with an old cached copy
   of another. After changing a file one of these pages loads (the page's `js/` folder, stylesheet or `data/`, or a
   shared module the page imports, such as `js/gl/gl.js` or `js/touch/slider.js`), run `node tests/stamp.mjs`.
@@ -200,6 +200,13 @@ Before pushing:
   desktop only; run it in parts, such as `desktop sweep` and `phone press`, to finish sooner). The one slider zooms and slows time
   together, and time waits while it moves. Blades, air, fuel and the airplane share one clock. A cut piece fades where it is. After
   changing any file under `js/jet/` or `css/jet.css`, run `node tests/stamp.mjs jet`.
+- For Holotheater, run `node tests/holo/model.mjs` (no browser, under a second) after changing the room, the projectors, the net, the
+  dinosaur's movement or the text: it fails if leftover light lands on the jungle at 15 feet, light is made or lost, a dot goes through a
+  thread, the dinosaur leaves the cloth, or a sentence does not fit the model at some setting. Then `node tests/holo/page.mjs` (`--quick`
+  for the desktop only; run it in parts, such as `desktop sweep` and `phone press`, to finish sooner). Every picture of leftover light is
+  computed in the shader from the same lines the model uses; do not paint one in. After changing `SPINE`, `LEGS` or `HEAD` in
+  `js/holo/dino.js`, run `node tests/holo/bake.mjs`. After changing any file under `js/holo/`, `css/holo.css` or `holo/data/`, run
+  `node tests/stamp.mjs holo`.
 - For Shoulder, run `node tests/shoulder/model.mjs` (no browser needed) after changing the pose, the muscles
   or how they bend: it samples hundreds of arm positions and fails if a bone enters another, a muscle point is
   pushed into a bone, a muscle folds, the bursa leaves the tendon's outer side, a muscle lengthens or
@@ -238,7 +245,7 @@ Before pushing:
   run `node tests/stamp.mjs sky`.
 - After changing `js/gamepad/`, `css/gamepad.css`, a page's `gamepad({ ... })` mapping, or which
   controls a page has, run `node tests/gamepad/run.mjs` (or with page names: `home`, `rainbows`,
-  `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `shoulder`, `saccade`, `gears`, `gearsmake`, `sky`, `skybeaches`, `deck`). It drives each page with a simulated Xbox
+  `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `holo`, `shoulder`, `saccade`, `gears`, `gearsmake`, `sky`, `skybeaches`, `deck`). It drives each page with a simulated Xbox
   controller at 1280 × 800 and fails if the ring cannot reach a control, a stick, trigger or bumper
   does nothing, or the picture of the pad does not list exactly what the page maps. A new page
   needs a mapping, and an entry in `PAGES` there.
@@ -253,14 +260,14 @@ Before pushing:
   worker does not keep, loads anything from another host but the web fonts, or does not work
   offline. A new page needs an entry in `PAGES` there.
 - After changing `css/slider.css`, `js/touch/slider.js`, or a page's sliders, run `node tests/touch/run.mjs` (or
-  with page names: `home`, `rainbows`, `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `shoulder`, `saccade`, `gears`, `gearsmake`, `sky`, `skybeaches`;
+  with page names: `home`, `rainbows`, `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `holo`, `shoulder`, `saccade`, `gears`, `gearsmake`, `sky`, `skybeaches`;
   `--quick` for one slider a page). It works every slider with a finger at an iPad size, with and without reduced
   motion, and fails if a tap away from the knob does not take hold, jumps, turns back or ends away from the finger,
   a finger on the knob moves it, a drag does not follow or scrolls the panel, letting go does not send one `change`,
   or a mouse press on the line stops working. On every page it also fails if two quick taps can zoom the page, a
   long press can select text, or a `:hover` rule is outside `@media (hover:hover)`. Its touches are Chromium's, not iPad Safari's: look at a real iPad too.
 - After changing a page's layout, its panel or its controls, run `node tests/ipad/run.mjs` (or with page
-  names: `home`, `rainbows`, `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `shoulder`, `saccade`, `gears`,
+  names: `home`, `rainbows`, `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `holo`, `shoulder`, `saccade`, `gears`,
   `gearsmake`, `sky`, `skybeaches`; `--quick` for the iPad Air only; `--shots` writes pictures to `tests/ipad/out/`). It opens the
   page with touch at eight iPad sizes, upright, sideways and in split view, and turns it without a reload. It
   fails if the page is wider than the screen, a control is off the screen or under something, a control is

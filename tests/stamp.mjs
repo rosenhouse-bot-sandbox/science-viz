@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-export const STAMPED = ['maple', 'engine', 'shoulder', 'saccade', 'gears', 'sky', 'jet'];
+export const STAMPED = ['maple', 'engine', 'shoulder', 'saccade', 'gears', 'sky', 'jet', 'holo'];
 
 const bare = (t) => t.replace(/(\.(?:js|css))\?v=[0-9a-f]+/g, '$1');
 const IMPORT = /(from '(?:\.\/\w+|\.\.\/\w+\/\w+)\.js)(?=')/g, SHARED = /from '\.\.\/(\w+\/\w+\.js)(?:\?v=[0-9a-f]+)?'/g;
