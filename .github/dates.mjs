@@ -18,6 +18,7 @@ const PAGES = {
   'engine': ['engine', 'js/engine', 'css/engine.css'],
   'jet': ['jet', 'js/jet', 'css/jet.css'],
   'plasma': ['plasma', 'js/plasma', 'css/plasma.css'],
+  'holo': ['holo', 'js/holo', 'css/holo.css'],
   'shoulder': ['shoulder', 'js/shoulder', 'css/shoulder.css'],
   'saccade': ['saccade', 'js/saccade', 'css/saccade.css'],
   'gears': ['gears', 'js/gears', 'css/gears.css'],

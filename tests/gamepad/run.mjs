@@ -77,6 +77,10 @@ const PAGES = {
     path: 'plasma/?res=0.2', keys: ALL, ready: () => !!window.__plasma, before: () => { window.__plasma.st.play = false; },      // the right stick moves the finger on the glass, which is there only at the Globe scale
     look: () => { if (window.__plasma.st.z > 0) window.__plasma.set(0); return window.__plasma.F.dir.join(); }, zoom: () => window.__plasma.st.z, settle: () => { window.__plasma.st.play = false; window.__plasma.settle(); }, idle: () => !window.__plasma.busy, stage: () => (window.__plasma.busy ? null : Math.round(window.__plasma.st.z * 1000) / 1000),
   },
+  holo: {
+    path: 'holo/?res=0.2#z=1', keys: ALL, ready: () => !!window.__holo && window.__holo.ready, before: () => { window.__holo.st.play = false; },
+    look: () => window.__holo.st.side, zoom: () => window.__holo.st.z, settle: () => window.__holo.settle(), idle: () => !window.__holo.busy, stage: () => (window.__holo.busy ? null : Math.round(window.__holo.st.z * 1000) / 1000),
+  },
   gears: {
     path: 'gears/?res=0.4&look=0#s=cube4', keys: ALL, ready: () => !!(window.__gears && window.__gears.drawn.shape), before: () => window.__gears.settle(),
     look: () => window.__gears.st.yaw, zoom: () => window.__gears.st.t, settle: () => window.__gears.settle(), idle: () => !window.__gears.busy,
