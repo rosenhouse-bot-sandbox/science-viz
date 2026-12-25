@@ -1027,7 +1027,7 @@ and shaft speeds of 90% and 94% at cruise.
 
 ### Files and tests
 
-- `model.js` the air, the blades and the paths; `shape.js` the solids; `look.js` the shaders; `scene.js` draws; `words.js` every sentence and number; `main.js` the camera, the clock, the labels and the panel.
+- `model.js` the air, the blades and the paths; `shape.js` the solids; `look.js` and `sea.js` the shaders; `scene.js` draws; `words.js` every sentence and number; `main.js` the camera, the clock, the labels and the panel.
 - `node tests/jet/model.mjs` (no browser, a few seconds) checks the engine's sizes, that mass and energy are kept, that no two blades touch, that no dot enters metal, jumps or goes into the burner away from a hole, and every number in the words.
 - `node tests/jet/page.mjs` presses every control at a desktop and a phone size, checks the labels, and compares each picture with the one before through the whole zoom and through half a second at seven zooms. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
 - After changing any file under `js/jet/` or `css/jet.css`, run `node tests/stamp.mjs jet`.
@@ -1108,7 +1108,8 @@ better: work out where the discharge runs first and draw its glow afterward
 
 A page at `holo/`: how patent application [US 2026/0059078 A1](https://patents.google.com/patent/US20260059078A1/en) (Base
 Xperiential LLC, published February 26, 2026) puts a dinosaur on a stage with ordinary projectors and no glasses. The dinosaur
-is a flat picture on see-through cloth, 15 feet in front of a screen that shows a jungle.
+is a flat picture on see-through cloth, 15 feet in front of a screen that shows a jungle. A second scene shows a humpback whale in
+front of the open ocean. Rain and leaves fall on the dinosaur's cloth, and plankton and torn seaweed drift past on the whale's.
 
 | Stop | What you see |
 | --- | --- |
@@ -1118,7 +1119,7 @@ is a flat picture on see-through cloth, 15 feet in front of a screen that shows 
 | The gauze | The cloth's threads, 10 to the centimeter, and light slowed about 70 billion times |
 
 - **Why two projectors.** Gauze lets most of the light through. One projector on the floor draws the top half and one near the ceiling draws the bottom half, so both beams are steep. In the 15 feet behind the cloth, the light that got through climbs to the ceiling or drops to the stage floor. None of it lands on the jungle screen. With the whole cloth lit, 78% would land on the ceiling and the stage floor, 15% on the walls and 7% on the side screens. The application asks for the 15 feet and the two projectors. That the light then misses the screen is what the page's model finds: the smallest gap that does it is 13.5 feet.
-- **What you can change.** Light the dinosaur from the floor alone or from the back of the room, or bring the cloth closer to the screen, and a second dinosaur shows up on the trees. Each half, the jungle and the side screens can be turned off.
+- **What you can change.** Light the animal from the floor alone, from the ceiling alone or from the back of the room, or bring the cloth closer to the screen, and a second animal shows up on the screen behind. From the floor alone it is the bottom half that lands there, and from the ceiling alone the top half. That is why each projector draws only the other half. Each half, the background, the side screens and the small things in the air or the water can be turned off.
 - It is one 3D world. Nothing is swapped for another picture. The near wall fades where it is. Time waits while the zoom moves. With reduced motion the film starts paused.
 
 ### The model
@@ -1131,8 +1132,20 @@ is a flat picture on see-through cloth, 15 feet in front of a screen that shows 
 - **The leftover light** is worked out for every point of every surface: a line is drawn back from there through the cloth to the lens. What went through the cloth is dimmed by the slant of the holes, by distance and by the slant of the surface.
 - **The depth you can see.** Two eyes 63 mm apart, in the eighth row, get two views in which cloth and screen are shifted by 6.4 minutes of arc. Half of people aged 11 to 49 can still tell 20 seconds of arc ([Frisby test](https://pmc.ncbi.nlm.nih.gov/articles/PMC3861460/)), which is 19 times less. At this distance the page's flat screen cannot show that to your eyes, so the page gives the number.
 
+### The two films
+
+- **The whale** (`whale.js`) is 45 feet long, with flippers and tail each about a third of that, as humpbacks have ([overview](https://en.wikipedia.org/wiki/Humpback_whale)). She swims at 2 meters a second, the speed measured for whales like her when they are not feeding ([Gough and others 2019](https://cob.silverchair.com/jeb/article/222/20/jeb204172/224449/Scaling-of-swimming-performance-in-baleen-whales)). Her tail swings through a fifth of her length. The 4.5 seconds a beat are chosen so that swing, beat and speed fit together as in other swimmers (Strouhal number 0.3).
+- **The water** is very clear ocean. Each meter takes 35% (red), 7.5% (green) and 5.5% (blue) as an exponential rate, close to the clear ocean types of [Jerlov](https://pubmed.ncbi.nlm.nih.gov/26192839). Her back is about 30 feet down. The film's camera swims beside her, so the plankton goes past at her speed. It parts around her as water must, with none made or lost.
+- **Rain** (`bits.js`) is heavy rain, 20 mm an hour. The number of drops of each size follows Marshall and Palmer (1948), and how fast each falls follows Atlas and Ulbrich (1977). Only drops of 4 mm and more are drawn, about 5,000 at a time.
+- **Leaves** are from ginkgos and tree ferns. Ginkgos are known from about 170 million years ago ([a Jurassic ginkgo](https://en.wikipedia.org/wiki/Ginkgo_yimaensis)), before this dinosaur lived.
+- Both films have 24 pictures a second and a shutter that is open half of the time, so fast things are drawn out into short lines.
+- The application says nothing about rain or drifting bits. Shows in such theaters use them. Here they are on the cloth, so they shift against the background just as the animal does.
+
 ### What is simplified
 
+- The whale's markings are made up, and her film is graded: its colors keep a little more red than a camera there would record. The second whale is the same model.
+- Real water holds many more small bits than are drawn, and real heavy rain many more small drops. Seaweed pieces are 4 to 11 inches long.
+- The jungle on the back screen is a still picture, so no rain is drawn there. Drops that land on the dinosaur's legs are not worked out.
 - The dinosaur is a Giraffatitan, 39 feet tall and 73 feet long, made for this page. The application's own drawing shows a meat-eater. The colors, the jungle and the people are made up.
 - The net is drawn square and even, with round threads. Real gauze is knitted. Light is not spread by the holes, and it bounces off a thread any way the thread faces.
 - The hazy air that shows the beams is the page's. It is drawn near the Theater stop only.
@@ -1144,8 +1157,8 @@ is a flat picture on see-through cloth, 15 feet in front of a screen that shows 
 
 ### Files and tests
 
-- `model.js` the room, the light paths and the net; `dino.js` how the dinosaur stands and moves; `shape.js` the solids; `look.js` the shaders; `scene.js` draws the film and then the theater that shows it; `words.js` every sentence and number; `main.js` the camera, the clock and the panel. `node tests/holo/bake.mjs` makes the dinosaur's skin, `holo/data/dino.bin`, from `dino.js`.
-- `node tests/holo/model.mjs` (no browser, under a second) checks the sizes, where the light lands, the net, that the dinosaur stays on the cloth, and every sentence at every setting.
+- `model.js` the room, the light paths and the net; `dino.js` how the dinosaur stands and moves; `whale.js` how the whale swims and how water goes around her; `bits.js` rain, leaves, plankton and seaweed; `shape.js` the solids; `look.js` and `sea.js` the shaders; `scene.js` draws the films and then the theater that shows it; `words.js` every sentence and number; `main.js` the camera, the clock and the panel. `node tests/holo/bake.mjs` makes the skins, `holo/data/dino.bin` and `holo/data/whale.bin`, from `dino.js` and `whale.js`. The whale's is fetched when she is first chosen.
+- `node tests/holo/model.mjs` (no browser, under a second) checks the sizes, where the light lands, the net, that both animals stay on the cloth, how the whale swims, that no drop, leaf or plankton goes through an animal or appears in view, and every sentence at every setting.
 - `node tests/holo/page.mjs` presses every control at a desktop and a phone size and compares each picture with the one before through every slider. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
 - After changing any file under `js/holo/`, `css/holo.css` or `holo/data/`, run `node tests/stamp.mjs holo`.
 - `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.

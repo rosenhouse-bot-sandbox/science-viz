@@ -207,12 +207,13 @@ Before pushing:
   desktop only; run it in parts, such as `desktop sweep` and `phone press`, to finish sooner). The one slider zooms and slows time together,
   and time waits while it moves. Light is averaged over flashes until fewer than 3 a second would show, so that nothing flickers. After
   changing any file under `js/plasma/` or `css/plasma.css`, run `node tests/stamp.mjs plasma`.
-- For Holotheater, run `node tests/holo/model.mjs` (no browser, under a second) after changing the room, the projectors, the net, the
-  dinosaur's movement or the text: it fails if leftover light lands on the jungle at 15 feet, light is made or lost, a dot goes through a
-  thread, the dinosaur leaves the cloth, or a sentence does not fit the model at some setting. Then `node tests/holo/page.mjs` (`--quick`
-  for the desktop only; run it in parts, such as `desktop sweep` and `phone press`, to finish sooner). Every picture of leftover light is
+- For Holotheater, run `node tests/holo/model.mjs` (no browser, under a second) after changing the room, the projectors, the net, how
+  an animal moves, the rain, leaves or plankton, or the text: it fails if leftover light lands on the jungle at 15 feet, light is made or
+  lost, a dot goes through a thread, an animal leaves the cloth, the whale's tail could not drive her, water goes through her, a drop or leaf
+  goes through the dinosaur or appears in view, or a sentence does not fit the model at some setting. Then `node tests/holo/page.mjs` (`--quick`
+  for the desktop only; run it in parts, such as `desktop sweep`, `phone press` and `phone sea`, to finish sooner). Every picture of leftover light is
   computed in the shader from the same lines the model uses; do not paint one in. After changing `SPINE`, `LEGS` or `HEAD` in
-  `js/holo/dino.js`, run `node tests/holo/bake.mjs`. After changing any file under `js/holo/`, `css/holo.css` or `holo/data/`, run
+  `js/holo/dino.js`, or `SPINE`, `FLIPPER` or `FLUKE` in `js/holo/whale.js`, run `node tests/holo/bake.mjs`. After changing any file under `js/holo/`, `css/holo.css` or `holo/data/`, run
   `node tests/stamp.mjs holo`.
 - For Shoulder, run `node tests/shoulder/model.mjs` (no browser needed) after changing the pose, the muscles
   or how they bend: it samples hundreds of arm positions and fails if a bone enters another, a muscle point is

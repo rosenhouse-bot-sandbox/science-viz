@@ -1,6 +1,6 @@
 // Holotheater: the solids, as triangles. A corner carries its place, the way its surface faces, and three numbers for the shader: the material and two more.
-import * as M from './model.js?v=0e514b18';
-import { GROUND } from './dino.js?v=0e514b18';
+import * as M from './model.js?v=7de98ed9';
+import { GROUND } from './dino.js?v=7de98ed9';
 const TAU = 2 * Math.PI, { ROOM, SCREEN, SIDE, SCRIM, ROWS, wallX, ceilY, screenZ, rowZ } = M;
 export const MAT = { wall: 0, ceil: 1, stage: 2, carpet: 3, seat: 4, metal: 5, black: 6, body: 7, lens: 8, dark: 9, tint: 10 };
 const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
