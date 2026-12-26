@@ -1,12 +1,12 @@
 // Holotheater: draws the films (a dinosaur in a jungle, a whale in the sea) and the theater that shows it, from one camera.
-import * as M from './model.js?v=7de98ed9';
-import * as D from './dino.js?v=7de98ed9';
-import * as Wh from './whale.js?v=7de98ed9';
-import * as B from './bits.js?v=7de98ed9';
-import * as Q from './sea.js?v=7de98ed9';
-import * as K from './look.js?v=7de98ed9';
-import * as S from './shape.js?v=7de98ed9';
-import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=7de98ed9';
+import * as M from './model.js?v=4f13785b';
+import * as D from './dino.js?v=4f13785b';
+import * as Wh from './whale.js?v=4f13785b';
+import * as B from './bits.js?v=4f13785b';
+import * as Q from './sea.js?v=4f13785b';
+import * as K from './look.js?v=4f13785b';
+import * as S from './shape.js?v=4f13785b';
+import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=4f13785b';
 const { SCRIM, SCREEN, SIDE, ROWS, wallX, screenZ, rowZ, mix, smooth, clamp } = M;
 export const SWEET = [0, M.SEAT.y, M.SEAT.z];              // the film is drawn to line up from the middle of the eighth row
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
@@ -73,7 +73,7 @@ export function scene(gl, skin) {      // skin: the dinosaur's; the whale's come
   const whole = window0([-SCRIM.hw, SCRIM.y0, SCRIM.hw, SCRIM.y1]); let filmNo = '', rect = [0, 0, 0, 0], rectKey = '';
 
   // ---- the small things in the film
-  const SMALL = 8000, marks = new Float32Array(SMALL * 12), sheets = new Float32Array(200 * 12), tubes = []; let nMarks = 0, nSheets = 0;
+  const SMALL = 8000, marks = new Float32Array(SMALL * 12), sheets = new Float32Array(B.SHEETS * 12), tubes = []; let nMarks = 0, nSheets = 0;
   const many = (data, first) => { const b = gl.createBuffer(), v = gl.createVertexArray(); gl.bindVertexArray(v); if (first) { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, first, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); } const k0 = first ? 3 : 0; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW); for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(k0 + k); gl.vertexAttribPointer(k0 + k, 4, gl.FLOAT, false, 48, 16 * k); gl.vertexAttribDivisor(k0 + k, 1); } gl.bindVertexArray(null); return { v, b }; };
   const sheet = (() => { const N = 6, a = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) a.push((i + u) / N * 2 - 1, (j + v) / N * 2 - 1, 0); return new Float32Array(a); })(), Mk = many(marks), Sh = many(sheets, sheet);
   function small(w, t, W, H) {      // drawn over the animal, but hidden where they are behind it
@@ -96,7 +96,7 @@ export function scene(gl, skin) {      // skin: the dinosaur's; the whale's come
   }
   function film(o, want) {      // draws the film's picture for time o.t, and a sharper copy of the part `want` when that is on the screen
     const no = Math.floor(o.t * HZ + 1e-6), t = no / HZ, wet = o.scene === 'sea', name = [o.scene, no, o.bits].join(), key = want ? want.map((v) => v.toFixed(3)).join() : ''; if (name === filmNo && key === rectKey) return;
-    let show; if (wet) { if (!sea) openSea(); const p = Wh.pose(t); Wh.joints(p, JW); show = (w) => putWhale(w.vp, p, JW, 0.45, t); }
+    let show; if (wet) { if (!sea) openSea(); const p = Wh.pose(t); Wh.joints(p, JW); show = (w) => putWhale(w.vp, p, JW, 0.30, t); }
     else { const p = D.pose(t); D.joints(p, J); show = (w) => { gl.useProgram(P.dino.p); const u = P.dino.u; gl.uniform4fv(u.uJ, J); gl.uniform1f(u.uBreath, p.breath); gl.uniform1f(u.uBlink, p.blink); gl.uniform1f(u.uWet, +o.bits); gl.uniform3fv(u.uEye, SWEET); gl.uniformMatrix4fv(u.uVP, false, w.vp); put(dino); }; }
     if (name !== filmNo) {
       nMarks = nSheets = 0; if (o.bits) { if (wet) { nMarks = B.plankton(t, marks, SMALL); nSheets = B.weed(t, sheets); } else { nMarks = B.rain(t, B.tubes(J, tubes), marks, SMALL); nSheets = B.leaves(t, sheets); } for (const [b, d, n] of [[Mk.b, marks, nMarks], [Sh.b, sheets, nSheets]]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.subarray(0, n * 12)); } }
@@ -149,7 +149,7 @@ export function scene(gl, skin) {      // skin: the dinosaur's; the whale's come
   // v: the camera (cam, fw, rt, up, dist, tan, asp, cx, cy, w, h). o: z, t (seconds of film), scene ('jungle' or 'sea'), bits (the rain or the plankton), way, gap, top, bottom (the halves of the dinosaur that are on), jungle, sides (0 or 1), near (the rectangle of the scrim in view, or null), dots
   function draw(v, o) {
     info.tris = 0; const zs = M.scrimZ(o.gap), beams = M.halves(M.projectors(o.way, o.gap), o.top, o.bottom), dinoOn = beams.length ? 1 : 0, open = smooth(1.0, 0.72, o.z); film(o, o.near); const from = o.scene === 'sea' ? sea : T; avg = o.scene === 'sea' ? sea.avg : jungleAvg; patches({ ...o, zs });
-    v.near = clamp(v.dist * 0.12, 0.003, 1.2); v.far = 330; const Pm = perspective(2 * Math.atan(v.tan), v.asp, v.near, v.far); Pm[8] = -v.cx; Pm[9] = -v.cy; v.vp = mul4(Pm, lookAt(v.cam, v.cam.map((q, i) => q + v.fw[i]), [0, 1, 0]));
+    v.near = clamp(v.dist * 0.12, 0.003, 1.2); v.far = Math.max(330, v.dist + 90); const Pm = perspective(2 * Math.atan(v.tan), v.asp, v.near, v.far); Pm[8] = -v.cx; Pm[9] = -v.cy; v.vp = mul4(Pm, lookAt(v.cam, v.cam.map((q, i) => q + v.fw[i]), [0, 1, 0]));
     const expo = mix(1.15, 0.40, smooth(2.2, 2.9, o.z)) * mix(1.4, 1, smooth(0.2, 0.95, o.z)), lit = [0.018, 0.021, 0.030].map((q) => q * mix(1, 4.2, open)), lens = new Float32Array(6), part = new Float32Array(4); beams.forEach((b, i) => { lens.set(b.lens, i * 3); part.set([b.y0, b.y1], i * 2); });
     const wide = sumTo(v.w, v.h);
     [T.dino, T.near, from.back, from.left, from.right].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.t); });
@@ -172,9 +172,9 @@ export function scene(gl, skin) {      // skin: the dinosaur's; the whale's come
     const haze = (behind) => {
       if (amount <= 0) return; u = use('haze'); gl.blendFunc(gl.ONE, gl.ONE); gl.uniform2f(u.uDepth, v.near, v.far); gl.bindVertexArray(none);
       const beam = (kind, i, L, O, N, U, V, r, c, k) => { gl.uniform1i(u.uKind, kind); gl.uniform1i(u.uI, i); gl.uniform3fv(u.uL, L); gl.uniform3fv(u.uO, O); gl.uniform3fv(u.uNn, N); gl.uniform3fv(u.uUu, U); gl.uniform3fv(u.uVv, V); gl.uniform4fv(u.uR, r); gl.uniform4fv(u.uC, c); gl.uniform1f(u.uAmount, amount * k); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-      beams.forEach((b, i) => beam(0, i, b.lens, [0, 0, zs], [0, 0, -1], [1, 0, 0], [0, 1, 0], [-SCRIM.hw, b.y0, SCRIM.hw, b.y1], behind ? [1, 60, 1, 0] : [0, 1, 0, 0], b.id === 'booth' ? 0.35 : 1));
-      if (behind && o.jungle) M.REAR.forEach((l, i) => beam(1, 0, l, [0, 0, SCREEN.z + 1], [0, 0, -1], [1, 0, 0], [0, 1, 0], [SCREEN.hw * (2 * i / 3 - 1), SCREEN.y0, SCREEN.hw * (2 * (i + 1) / 3 - 1), SCREEN.y1], [0, 1, 0, 0], 0.06));
-      if (!behind && o.jungle && o.sides) for (const s of M.SIDES) { const z = 9.4, x = s.wall * (wallX(z) - 0.3), al = unit([-s.wall * 0.1974, 0, 1]); beam(2, 0, s.lens, [x, 0, z], unit([s.wall, 0, 0.1974]), al, [0, 1, 0], [-20.2, 12, 20.2, SIDE.y1], [0, 1, 0, 0], 0.016); }
+      beams.forEach((b, i) => beam(0, i, b.lens, [0, 0, zs], [0, 0, -1], [1, 0, 0], [0, 1, 0], [-SCRIM.hw, b.y0, SCRIM.hw, b.y1], behind ? [1, 60, 1, 0] : [0, 1, 0, 0], (b.id === 'booth' ? 0.35 : 1) * (o.scene === 'sea' ? 0.55 : 1)));
+      if (behind && o.jungle) M.REAR.forEach((l, i) => beam(1, 0, l, [0, 0, SCREEN.z + 1], [0, 0, -1], [1, 0, 0], [0, 1, 0], [SCREEN.hw * (2 * i / 3 - 1), SCREEN.y0, SCREEN.hw * (2 * (i + 1) / 3 - 1), SCREEN.y1], [0, 1, 0, 0], 0.035));
+      if (!behind && o.jungle && o.sides) for (const s of M.SIDES) { const z = 9.4, x = s.wall * (wallX(z) - 0.3), al = unit([-s.wall * 0.1974, 0, 1]); beam(2, 0, s.lens, [x, 0, z], unit([s.wall, 0, 0.1974]), al, [0, 1, 0], [-20.2, 12, 20.2, SIDE.y1], [0, 1, 0, 0], 0.006); }
     };
     const dots = (behind) => {
       const n = o.dots ? o.dots(buf, MAX, behind) : 0; info.dots += n; if (!n) return;

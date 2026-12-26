@@ -4,7 +4,8 @@
 //    application's 15 feet, or a smaller gap or another way of lighting does not make a second dinosaur;
 //  - the net does not let through what it should, or a dot of light goes through a thread, or turns where there is none;
 //  - the dinosaur is cut off by the edge of the cloth, her neck leaves the join, or a joint jumps from one picture of the film to the next;
-//  - the whale leaves the cloth or the join, beats her tail in a way that could not drive her, or changes length, or water goes through her;
+//  - the dinosaur does not reach toward the seats, or her head leaves the cloth;
+//  - the whale leaves the cloth or the join, does not swim the way she points, beats her tail in a way that could not drive her, or changes length, or water goes through her;
 //  - rain falls at the wrong speed or in the wrong number, falls through the dinosaur, or a leaf meets her, or anything small appears or
 //    vanishes in view;
 //  - a sentence or a number on the page does not fit the model, at any setting.
@@ -63,6 +64,13 @@ for (const way of M.WAYS) for (let i = 0; i < 600; i++) {
     ok(cross && Math.abs(cross[0] - M.NECK_X) < cross[1] - 0.05, `the neck crosses the join where the page looks (${(n / 24).toFixed(1)} s)`);
     if (last) pts.forEach((p, k) => ok(Math.hypot(p[0] - last[k][0], p[1] - last[k][1]) < 0.45, `joint ${k} moves smoothly at ${(n / 24).toFixed(1)} s`)); last = pts;
   } }
+{ // she reaches her head out over the seats and shows them one eye, then the other
+  let far = 1e9, close = 1e9; const eyes = new Set(); let was = null;
+  for (let n = 0; n < D.PERIOD * 24; n++) { const p = D.pose(n / 24), m = D.joints(p), at = (x, y, z = 0) => D.toWorld([0, 1, 2].map((r) => m[(D.TOP + 1) * 12 + r * 4] * x + m[(D.TOP + 1) * 12 + r * 4 + 1] * y + m[(D.TOP + 1) * 12 + r * 4 + 2] * z + m[(D.TOP + 1) * 12 + r * 4 + 3])), c = at(21.5, 37.6), d = SEAT.z - c[2], f = SEAT.z / d; close = Math.min(close, d); far = Math.min(far, -d);
+    for (const q of [at(23.3, 37.2), at(21.1, 39.1), at(20.2, 37.2)]) { const g = SEAT.z / (SEAT.z - q[2]); ok(Math.abs(q[0] * g) < SCRIM.hw - 1 && SEAT.y + (q[1] - SEAT.y) * g < SCRIM.y1 - 0.5, `her head is on the cloth at ${(n / 24).toFixed(1)} s`); }
+    if (d < 26) for (const s of [-1, 1]) { const e = at(D.HEAD.eye[0], D.HEAD.eye[1], s), i = at(D.HEAD.eye[0], D.HEAD.eye[1], 0), out = e.map((v, k) => v - i[k]), to = [-e[0], SEAT.y - e[1], SEAT.z - e[2]]; if (out.reduce((a, v, k) => a + v * to[k], 0) / Math.hypot(...to) > 0.2) eyes.add(s); }
+    if (was) ok(Math.hypot(...c.map((v, k) => v - was[k])) < 0.35, `her head moves smoothly at ${(n / 24).toFixed(1)} s`); was = c; ok(f < 1.7, 'her head stays in front of the lens'); }
+  ok(close < 25.5 && -far > 31, `she reaches toward the seats, from ${(-far).toFixed(0)} ft away to ${close.toFixed(0)}`); ok(eyes.size === 2, 'she looks at the seats with each eye'); }
 
 // ---- the whale
 const onCloth = (w) => { const f = SEAT.z / (SEAT.z - w[2]); return [w[0] * f, SEAT.y + (w[1] - SEAT.y) * f]; }, dt = 1 / 24;
@@ -77,6 +85,8 @@ const onCloth = (w) => { const f = SEAT.z / (SEAT.z - w[2]); return [w[0] * f, S
     if (n) for (let k = 0; k < Wh.JOINTS; k++) { const q = [Wh.SPINE[k][0], 0, 0], a = Wh.via(m, k, q), b = Wh.via(was, k, q); ok(Math.hypot(...a.map((v, i) => v - b[i])) < 0.6, `her joint ${k} moves smoothly ${at}`); } was.set(m);
     if (n) { const v = (tail[n] - tail[n - 1]) / dt, way = Math.atan2(v, -Wh.SPEED), path = Math.atan(v / Wh.SPEED); if (Math.abs(path) > 0.3) ok(Math.sign(p.fluke) === Math.sign(path) && Math.abs(p.fluke) < Math.abs(path), `her flukes push water back, not forward ${at} (${p.fluke.toFixed(2)}, ${path.toFixed(2)}, ${way.toFixed(2)})`); }
   }
+  { // she goes where she points: coming nearer, she is turned toward the seats by as much as that takes
+    for (let t = 0; t < Wh.PERIOD; t += 0.5) { const a = Wh.pose(t - 0.05), b = Wh.pose(t + 0.05), v = (b.at[2] - a.at[2]) / 0.1, dir = (yaw) => Wh.SPEED * -Math.sin(Wh.HEADING + yaw) - Wh.SPEED * -Math.sin(Wh.HEADING); ok(Math.abs(dir(Wh.pose(t).yaw) - v) < 0.05, `she swims the way she points at ${t} s (${dir(Wh.pose(t).yaw).toFixed(2)}, ${v.toFixed(2)})`); } }
   const swing = Math.max(...tail) - Math.min(...tail), St = swing / Wh.BEAT / Wh.SPEED; ok(near(swing, Wh.LENGTH / 5, 0.08), `the tail swings through a fifth of her length (${swing.toFixed(1)} ft)`); ok(St > 0.2 && St < 0.4, `beat, swing and speed go together as in whales (Strouhal number ${St.toFixed(2)}, 0.2 to 0.4)`);
   ok(near(Wh.SPEED * M.FT, 2, 0.01) && Wh.PERIOD / Wh.BEAT % 1 === 0, 'she swims at 2 meters a second, and her film ends in step'); ok(near(Math.hypot(...Wh.WATER), Wh.SPEED, 1e-9), 'the water goes past as fast as she swims');
   ok(near(Wh.FLIPPER.long, Wh.LENGTH / 3, 0.1) && near(Wh.FLUKE.half * 2, Wh.LENGTH / 3, 0.1), 'flippers and tail are a third of her length'); }
@@ -87,14 +97,14 @@ const onCloth = (w) => { const f = SEAT.z / (SEAT.z - w[2]); return [w[0] * f, S
 // ---- the small things
 ok(near(B.dropSpeed(2) * M.FT, 6.5, 0.05) && near(B.dropSpeed(5) * M.FT, 9.1, 0.05), 'drops fall as fast as measured drops: 6.5 m/s for 2 mm, 9.1 m/s for 5 mm'); ok(B.RAIN.count > 3000 && B.RAIN.count < 8000, `${B.RAIN.count} large drops are in view`);
 { const buf = new Float32Array(9000 * 12), old = new Float32Array(9000 * 12), inView = (o, i, edge = 0) => { const q = onCloth([o[i], o[i + 1], o[i + 2]]); return Math.abs(q[0]) < SCRIM.hw - edge && q[1] < SCRIM.y1 - edge && q[1] > SCRIM.y0 + edge; };
-  const leaf0 = new Float32Array(200 * 12), leaf = new Float32Array(200 * 12); let had = 0, m;
+  const leaf0 = new Float32Array(B.SHEETS * 12), leaf = new Float32Array(B.SHEETS * 12); let had = 0, m;
   for (let n = 0; n < D.PERIOD * 24; n++) {
     const t = n * dt, at = `at ${t.toFixed(1)} s`; m = D.joints(D.pose(t)); const T = B.tubes(m);
     if (n % 24 === 0) { const k = B.rain(t, T, buf, 9000); ok(k < 8000, 'there is room for every drop'); for (let i = 0; i < k; i++) { const x = buf[i * 12], y = buf[i * 12 + 1], z = buf[i * 12 + 2]; if (z < 0) ok(y >= D.GROUND - 0.05, `no drop goes into the ground ${at}`); const v = Math.hypot(buf[i * 12 + 5] - y, buf[i * 12 + 4] - x) / B.SHUTTER; if (z < 0 && v > 20) ok(y > B.roof(T, x, z), `no drop falls through the dinosaur ${at}`); ok(v < 33, `a drop is drawn as long as it falls while the shutter is open ${at}`); } }
     const c = B.leaves(t, leaf); for (let i = 0; i < c; i++) {
       const q = [leaf[i * 12], leaf[i * 12 + 1], leaf[i * 12 + 2]]; for (const [a, b, ra, rb] of T) { const d = b.map((v, k) => v - a[k]), f = M.clamp(d.reduce((s, v, k) => s + v * (q[k] - a[k]), 0) / d.reduce((s, v) => s + v * v, 0), 0, 1), r = Math.hypot(...q.map((v, k) => v - a[k] - d[k] * f)); ok(r > M.mix(Math.max(...ra), Math.max(...rb), f) + leaf[i * 12 + 3], `leaf ${i} stays clear of the dinosaur ${at}`); }
       if (n) { const mv = Math.hypot(q[0] - leaf0[i * 12], q[1] - leaf0[i * 12 + 1], q[2] - leaf0[i * 12 + 2]); if (mv > 0.5) ok(!inView(leaf, i * 12, -0.2) && !inView(leaf0, i * 12, -0.2), `leaf ${i} starts and ends out of view ${at}`); } }
-    ok(!had || c === had, 'as many leaves in every picture'); had = c; leaf0.set(leaf);
+    ok(!had || c === had, 'as many leaves in every picture'); if (n % 12 === 0) { let close = 0; for (let i = 0; i < c; i++) if (SEAT.z - leaf[i * 12 + 2] < 12) close++; ok(close > 5, `some leaves fall close to the lens ${at} (${close})`); } had = c; leaf0.set(leaf);
   }
   // plankton: from one picture to the next, a bit in view moves with the water, and none appears in the open
   for (const t of [1, 9, 20, 31]) { const a = B.plankton(t, old, 8000), b = B.plankton(t + dt, buf, 8000); ok(a > 1000 && a < 8000, `${a} bits of plankton in view`); const cell = new Map(), key = (x, y, z) => `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`; for (let i = 0; i < a; i++) { const k = key(old[i * 12], old[i * 12 + 1], old[i * 12 + 2]); (cell.get(k) || cell.set(k, []).get(k)).push(i); }

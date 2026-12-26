@@ -1,6 +1,6 @@
 // Holotheater: every sentence and number on the page. Numbers come from the model.
-import * as M from './model.js?v=7de98ed9';
-import { LENGTH } from './whale.js?v=7de98ed9';
+import * as M from './model.js?v=4f13785b';
+import { LENGTH } from './whale.js?v=4f13785b';
 export const { STOPS } = M, SCENES = ['jungle', 'sea'];
 const num = (v) => Math.round(v).toLocaleString('en-US'), feet = (v) => `${num(v)} feet`;
 const SAY = { jungle: { animal: 'dinosaur', behind: 'jungle', bits: 'Rain and leaves' }, sea: { animal: 'whale', behind: 'ocean', bits: 'Plankton and seaweed' } };
@@ -36,4 +36,6 @@ export const note = (i, st) => [
   `Projectors can only add light. So where the ${SAY[st.scene].animal} is dark, the ${SAY[st.scene].behind} shows through.`,
   `Time runs ${billions} billion times slower here, so you can see light move. The net is drawn square. Real gauze is knitted.`,
 ][i];
-export const sideText = (x) => (Math.abs(x) < 0.02 ? 'in the middle' : `${num(Math.abs(x) * M.SEAT.reach)} feet to the ${x > 0 ? 'right' : 'left'}`);
+// The side slider: in your seat it moves you along the row, and at the other stops it turns the view by an angle (radians).
+export const sideName = (z) => (z < 0.5 ? 'Turn the view' : 'Move left and right');
+export const sideText = (x, turn) => (Math.abs(x) < 0.02 ? 'in the middle' : `${turn ? `${num(turn * 180 / Math.PI)} degrees` : `${num(Math.abs(x) * M.SEAT.reach)} feet`} to the ${x > 0 ? 'right' : 'left'}`);

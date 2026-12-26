@@ -1,7 +1,7 @@
 // Holotheater: the shaders. Brightness is counted in one unit everywhere: 1 is a white patch of the film on the scrim, seen from a seat.
 // A surface that catches light E (1: what the scrim catches there) sends back E x its whiteness / 0.15, because the gauze sends back only 0.15.
-import * as M from './model.js?v=7de98ed9';
-import { STAND, GROUND, JOINTS, HEAD } from './dino.js?v=7de98ed9';
+import * as M from './model.js?v=4f13785b';
+import { STAND, GROUND, JOINTS, HEAD } from './dino.js?v=4f13785b';
 export const FILM = [1536, 918];      // how many dots the film for the cloth has
 export const f = (v) => { const t = Number.isInteger(v) ? v + '.0' : String(v); return v < 0 ? `(${t})` : t; }, v3 = (a) => `vec3(${a.map(f).join(', ')})`;
 export const HEAD0 = `#version 300 es
@@ -30,30 +30,40 @@ void main() {
 export const SUN = [0.52, 0.74, -0.42];
 export const DINO_FS = HEAD0 + `
 in vec3 vR, vP, vN; in float vO; out vec4 o; uniform vec3 uEye; uniform float uBlink, uWet;${NOISE}
-float skin(vec3 p) {      // folds across the neck and legs, and scales
-  float folds = noise(vec3(p.x * 0.55 + p.y * 1.5, p.y * 0.5, p.z * 0.6) * 1.5) * 0.65 + noise(p * vec3(1.6, 3.4, 1.6)) * 0.35;
-  return folds * 0.30 + noise(p * 6.5) * 0.045 + noise(p * 15.0) * 0.022;
+float skin(vec3 p) {      // folds: rings around the neck, sagging lines on the body, and creases where legs bend
+  vec3 q = p + 0.5 * vec3(noise(p * 0.7), noise(p * 0.7 + 4.0), noise(p * 0.7 + 8.0)); float a = noise(vec3(q.x * 0.9 + q.y * 1.5, q.y * 0.55, q.z * 0.5)), b = noise(vec3(q.x * 0.8, q.y * 2.6, q.z * 0.8) + 3.0), c = 1.0 - abs(2.0 * a - 1.0), e = 1.0 - abs(2.0 * b - 1.0), joint = smoothstep(2.2, 0.4, abs(p.y - 7.9)) + smoothstep(1.6, 0.3, abs(p.y - 3.2));
+  return -0.10 * c * c * c * c - (0.030 + 0.065 * min(joint, 1.0)) * e * e * e * smoothstep(12.0, 10.0, p.y) + noise(p * 1.9) * 0.10;
 }
+vec4 scales(vec3 p, float size, out float tint) {      // skin of many-sided scales: how far in from a scale's edge, and which way that falls off
+  p /= size; vec3 i = floor(p), g = fract(p), c1 = vec3(0.0), c2 = vec3(0.0); float d1 = 9.0, d2 = 9.0; tint = 0.0;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 o = vec3(x, y, z), k = i + o, h = vec3(hash1(k), hash1(k + 17.0), hash1(k + 31.0)), r = o + 0.18 + 0.64 * h - g; float d = dot(r, r); if (d < d1) { d2 = d1; c2 = c1; d1 = d; c1 = r; tint = h.x; } else if (d < d2) { d2 = d; c2 = r; } }
+  d1 = sqrt(d1); d2 = sqrt(d2); return vec4((c1 / max(d1, 1e-3) - c2 / max(d2, 1e-3)), d2 - d1);
+}
+vec3 out3(vec3 g) { return vec3(${f(Math.cos(STAND.turn))} * g.x + ${f(Math.sin(STAND.turn))} * g.z, g.y, -${f(Math.sin(STAND.turn))} * g.x + ${f(Math.cos(STAND.turn))} * g.z); }
 void main() {
   vec3 N = normalize(vN), V = normalize(uEye - vP), R = vR; bool eye = false; float px = length(fwidth(vR));
-  float e = 0.03 + px * 0.5, h = skin(R); vec3 g = (vec3(skin(R + vec3(e, 0, 0)), skin(R + vec3(0, e, 0)), skin(R + vec3(0, 0, e))) - h) / e;
-  { vec3 c = vec3(${f(Math.cos(STAND.turn))} * g.x + ${f(Math.sin(STAND.turn))} * g.z, g.y, -${f(Math.sin(STAND.turn))} * g.x + ${f(Math.cos(STAND.turn))} * g.z); N = normalize(N - (c - N * dot(c, N)) * 0.55); }
-  float belly = smoothstep(0.25, -0.75, normalize(vN).y) * (1.0 - 0.6 * smoothstep(9.0, 4.0, R.y)), big = fbm(R * 0.42), spots = smoothstep(0.50, 0.62, fbm(R * vec3(0.55, 0.75, 0.55) + 11.0));
-  vec3 back = mix(vec3(0.088, 0.096, 0.052), vec3(0.175, 0.125, 0.062), big * 1.7 - 0.3), base = mix(back, vec3(0.030, 0.034, 0.024), spots * 0.80); base = mix(base, vec3(0.40, 0.30, 0.17), belly * 0.85);
-  base = mix(base, vec3(0.34, 0.15, 0.055), smoothstep(0.46, 0.60, noise(vec3(R.y * 0.62 + R.x * 0.30, 3.0, 0.0)) * 0.7 + fbm(R * 0.9) * 0.45) * smoothstep(17.0, 23.0, R.y) * 0.75);      // rusty bands up the neck
-  base *= 0.62 + 0.95 * noise(R * 7.0) * noise(R * 2.6) + 0.18 * noise(R * 1.3); base = mix(base, vec3(0.13, 0.10, 0.065) * (0.7 + 0.5 * noise(R * 3.0)), smoothstep(3.0, 0.5, R.y) * 0.6);
+  float e = 0.05 + px * 0.5, h = skin(R); vec3 g = (vec3(skin(R + vec3(e, 0, 0)), skin(R + vec3(0, e, 0)), skin(R + vec3(0, 0, e))) - h) / e; float head = smoothstep(35.6, 37.0, R.y); g *= 1.0 - 0.65 * head;
+  float t1, t2, near1 = smoothstep(0.13, 0.05, px), near2 = smoothstep(0.055, 0.02, px), edge = 0.0; t1 = t2 = 0.5;      // scales are drawn only where the film is sharp enough to hold them
+  if (near1 > 0.0) { vec4 s = scales(R, mix(0.27, 0.15, head), t1); float in1 = smoothstep(0.24, 0.0, s.w); g += s.xyz * in1 * 0.42 * near1; edge = in1 * near1; }
+  if (near2 > 0.0) { vec4 s = scales(R + 5.0, mix(0.10, 0.062, head), t2); float in2 = smoothstep(0.26, 0.0, s.w); g += s.xyz * in2 * 0.30 * near2; edge = max(edge, in2 * near2 * 0.6); }
+  { vec3 c = out3(g); N = normalize(N - (c - N * dot(c, N)) * 0.72); }
+  float under = normalize(vN).y, belly = smoothstep(0.25, -0.75, under) * (1.0 - 0.6 * smoothstep(9.0, 4.0, R.y)), big = fbm(R * 0.42), spots = smoothstep(0.47, 0.60, fbm(R * vec3(0.55, 0.75, 0.55) + 11.0));
+  vec3 back = mix(vec3(0.070, 0.078, 0.046), vec3(0.165, 0.122, 0.066), big * 1.7 - 0.3), base = mix(back, vec3(0.026, 0.029, 0.023), spots * 0.78); base = mix(base, vec3(0.36, 0.28, 0.175), belly * 0.85);
+  base = mix(base, vec3(0.31, 0.125, 0.045), smoothstep(0.42, 0.66, noise(vec3(R.y * 0.62 + R.x * 0.30, 3.0, 0.0)) * 0.7 + fbm(R * 0.9) * 0.45) * smoothstep(17.0, 23.0, R.y) * 0.72);      // rusty bands up the neck
+  base *= (0.72 + 0.55 * noise(R * 1.7)) * mix(1.0, 0.70 + 0.60 * t1, near1) * mix(1.0, 0.84 + 0.32 * t2, near2) * (1.0 - 0.36 * edge) * (1.0 + 2.6 * min(h - 0.05, 0.0)); base = mix(base, vec3(0.115, 0.088, 0.058) * (0.7 + 0.5 * noise(R * 3.0)), smoothstep(3.2, 0.5, R.y) * 0.7);
+  { float claw = 0.0; vec2 q = vec2(R.x, abs(R.z)); if (R.y < 1.1) { if (R.x > 3.0) claw = smoothstep(1.42, 1.28, q.y); else { float fx = R.z > 0.0 ? -7.0 : -4.1; claw = smoothstep(1.98, 2.10, length(vec2(R.x - fx - 0.25, q.y - 2.5))) * step(fx, R.x); } } base = mix(base, vec3(0.050, 0.042, 0.034) * (0.8 + 0.6 * noise(R * vec3(3.0, 14.0, 3.0))), claw); }      // claws are dark horn
   float rough = 0.55, wet = 0.0, open = vO;
   vec3 E = vec3(${f(HEAD.eye[0])}, ${f(HEAD.eye[1])}, ${f(HEAD.eye[2])} * sign(R.z)); float er = length(R - E);
   if (er < 0.185) {
     float lid = 0.09 - uBlink * 0.22; if (R.y - E.y < lid && R.y - E.y > -0.10 + uBlink * 0.02) { eye = true; vec3 q = (R - E) / 0.15; float pu = length(q.xy * vec2(1.0, 0.8)); base = mix(vec3(0.02), mix(vec3(0.42, 0.22, 0.05), vec3(0.16, 0.08, 0.02), smoothstep(0.35, 0.8, pu)), smoothstep(0.26, 0.36, pu)); N = normalize(vN); wet = 1.0; open = 0.9; } else { base *= 0.75; }
   }
-  if (R.x > 20.9 && R.y > 36.6 && R.y < 37.6) { float y = 37.05 + 0.10 * smoothstep(21.0, 23.2, R.x) * sin(R.x * 2.4); base *= 1.0 - 0.75 * smoothstep(0.045 + px, 0.0, abs(R.y - y)) * smoothstep(20.9, 21.3, R.x); }      // the mouth
+  if (R.x > 20.9 && R.y > 36.6 && R.y < 37.6) { float y = 37.05 + 0.10 * smoothstep(21.0, 23.2, R.x) * sin(R.x * 2.4); base *= 1.0 - 0.80 * smoothstep(0.045 + px, 0.0, abs(R.y - y)) * smoothstep(20.9, 21.3, R.x); }      // the mouth
   vec3 L = normalize(${v3(SUN)}); float sun = max(dot(N, L), 0.0) * smoothstep(0.15, 0.7, open), back2 = pow(1.0 - max(dot(N, V), 0.0), 3.0) * smoothstep(-0.2, 0.6, N.y * 0.6 + dot(N, L));
   vec3 amb = mix(vec3(0.17, 0.16, 0.09), vec3(0.62, 0.78, 0.70), 0.5 + 0.5 * N.y) * (0.25 + 0.75 * open), fill = vec3(1.0, 0.93, 0.80) * max(dot(N, normalize(vec3(-0.55, 0.42, 0.72))), 0.0) * (0.35 + 0.65 * open);
   vec3 c = base * (amb * 0.80 + fill * 1.75 + vec3(1.0, 0.88, 0.62) * 3.0 * sun) + vec3(0.85, 0.95, 0.75) * back2 * 0.24 * open;
   vec3 H = normalize(V + L); c += vec3(1.0, 0.95, 0.8) * pow(max(dot(N, H), 0.0), 24.0) * 0.16 * sun + (wet > 0.0 ? vec3(0.9) * pow(max(dot(N, normalize(V + normalize(vec3(-0.4, 0.7, 0.6)))), 0.0), 120.0) : vec3(0.0));
-  c *= mix(1.0, 0.86, uWet); c += uWet * vec3(0.80, 0.95, 0.88) * (0.30 * pow(max(dot(N, normalize(V + vec3(0.1, 1.0, 0.25))), 0.0), 36.0) + 0.05 * pow(1.0 - max(dot(N, V), 0.0), 4.0)) * open;      // rain leaves a dark, shining skin
-  c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 1.22); o = vec4(sqrt(clamp(c * 0.62, 0.0, 1.0)), 1.0);
+  c *= mix(1.0, 0.86, uWet); c += uWet * vec3(0.80, 0.95, 0.88) * (0.16 * pow(max(dot(N, normalize(V + vec3(0.1, 1.0, 0.25))), 0.0), 60.0) + 0.05 * pow(1.0 - max(dot(N, V), 0.0), 4.0)) * open;      // rain leaves a dark, shining skin
+  c = pow(max(mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 1.22), 0.0), vec3(1.18)) * 1.22; o = vec4(sqrt(clamp(c * 0.80, 0.0, 1.0)), 1.0);
 }`;
 
 // ---- the film's jungle, drawn once for the back screen and once for each side screen, as seen from the middle of the eighth row
