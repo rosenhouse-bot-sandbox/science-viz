@@ -1,7 +1,7 @@
 // Vesicle fusion: page state, camera, input and the frame loop.
 import { perspective, lookAt, sstep } from './glx.js';
 import { Scene } from './scene.js';
-import { PH, ARRIVE } from './profile.js';
+import { PH, ARRIVE, PLAY } from './profile.js';
 import { other, T_CA } from './kinetics.js';
 import { INFO } from './info.js';
 import { Experiment, Sampler, PARAMS, NP, T_TOTAL, FAR_P, DOCKED_P, quantiles, progressOf } from './infer.js';
@@ -19,8 +19,8 @@ const phone = matchMedia('(max-width: 899px)');
 
 const STAGES = [
   { at: -ARRIVE, name: 'Arrival', title: 'A vesicle arrives',
-    body: 'A synaptic vesicle packed with glutamate wanders by Brownian motion. Tethers on the active zone bind it when it comes within reach, and hold it close to the membrane. The synaptobrevin strands hang free until syntaxin and SNAP-25 can reach them.',
-    vitro: 'A vesicle wanders near the membrane on the glass until tethers bind it. The pHluorin is quenched, but the orange protein beside it is still half lit. So the vesicle shows in orange, and it is brighter the lower it is in the field. A reflection camera needs no dye. Its spot flickers as the height of the vesicle changes, then settles.' },
+    body: 'A synaptic vesicle packed with glutamate wanders by Brownian motion. Its real path jitters faster than this, so it is drawn smoothed. Tethers on the active zone bind it when it comes within reach, and hold it close to the membrane. The synaptobrevin strands hang free until syntaxin and SNAP-25 can reach them.',
+    vitro: 'A vesicle wanders near the membrane on the glass until tethers bind it. The pHluorin is quenched, but the orange protein beside it is still half lit. So the vesicle shows in orange, and it is brighter the lower it is in the field. A reflection camera needs no dye. Its spot changes as the height of the vesicle changes, then settles.' },
   { at: 0, name: 'Docked', title: 'Docked and loaded',
     body: 'A synaptic vesicle packed with glutamate waits a few nanometers above the cell membrane. Half-zipped SNARE proteins hold it there, ready to fire.',
     vitro: 'The vesicle waits just above the membrane, about 50 nanometers over the glass. The acid inside keeps pHluorin dark, so the camera sees a steady orange spot and almost nothing at 510 nanometers.' },
@@ -339,7 +339,7 @@ gamepad({
 
 // ---- camera --------------------------------------------------------------------------------------
 const cam = { view: new Float32Array(16), proj: new Float32Array(16), basis: {}, eye: [0, 0, 0], target: [0, 0, 0], w: 1, h: 1, ox: 0, oy: 0, dist: 150 };
-let dpr = 1, focusY = 8;
+let dpr = 1, focus = null;
 function resize() {
   const cw = canvas.clientWidth, ch = canvas.clientHeight;
   dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (cw * ch)) * 1.0) * (params.get('dpr') ? +params.get('dpr') / (window.devicePixelRatio || 1) : 1);
@@ -357,11 +357,12 @@ new ResizeObserver(resize).observe($('panel')); addEventListener('resize', resiz
 
 function setCamera() {
   const az = st.az * Math.PI / 180, el = st.el * Math.PI / 180, ce = Math.cos(el);
-  focusY += (scene.focusY - focusY) * 0.08;
+  if (!focus) focus = scene.focus.slice();          // the first picture starts where the camera belongs
+  for (let a = 0; a < 3; a++) focus[a] += (scene.focus[a] - focus[a]) * 0.08;
   // Pulled far back, aim lower so the dish and the objective beneath it share the frame.
-  const ty = focusY - 0.2 * st.dist * sstep(5.6, 7.0, Math.log10(st.dist));
-  cam.target = [0, ty, 0]; cam.dist = st.dist;
-  cam.eye = [st.dist * ce * Math.sin(az), ty + st.dist * Math.sin(el), st.dist * ce * Math.cos(az)];
+  const ty = focus[1] - 0.2 * st.dist * sstep(5.6, 7.0, Math.log10(st.dist));
+  cam.target = [focus[0], ty, focus[2]]; cam.dist = st.dist;
+  cam.eye = [focus[0] + st.dist * ce * Math.sin(az), ty + st.dist * Math.sin(el), focus[2] + st.dist * ce * Math.cos(az)];
   lookAt(cam.view, cam.eye, cam.target, cam.basis);
   // Fit the subject to the free area, whichever of its dimensions is tighter.
   const cw = canvas.clientWidth, ch = canvas.clientHeight, f = 1 / Math.tan(17 * Math.PI / 180);
@@ -574,7 +575,7 @@ function frame(now) {
   if (!reduced || st.play) clock += dt;
   if (st.play) {
     if (st.infer) { st.t = Math.min(T_TOTAL, st.t + dt * T_TOTAL / 24); if (st.t >= T_TOTAL) st.play = false; }
-    else { st.p = Math.min(1, st.p + dt / 26); if (st.p >= 1) st.play = false; }
+    else { st.p = Math.min(1, st.p + dt / PLAY); if (st.p >= 1) st.play = false; }
     syncUI();
   }
   if (st.spin && !pointers.size && !hoverTag) { st.az = (st.az + dt * 3.2) % 360; syncUI(); }

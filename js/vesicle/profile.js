@@ -23,6 +23,7 @@ export const TABW = 2048;      // samples per lookup row
 export const BAREA = Math.PI * 30 * 30;   // nm^2 of plasma membrane covered by the second row
 // Before it docks the vesicle has to get there. Progress runs from -ARRIVE up to 0 while it arrives; from 0 on it is docked.
 export const ARRIVE = 0.2;
+export const PLAY = 26;       // seconds that Play takes over progress 0 to 1
 export const PH = { CA: 0.10, STALK: 0.22, PORE: 0.36, DILATE: 0.50, OMEGA: 0.70, MERGED: 0.92 };
 // Calcium comes first. The channels open at PH.CA, calcium is flowing by CA_IN and has bound synaptotagmin by CA_BOUND.
 // Until it has bound, the gap between the membranes and the winding of the SNAREs do not change.
@@ -46,15 +47,17 @@ export function tethers(R) {
     return { phi, er, foot, tip, site: [v[0] * k, v[1] * k, v[2] * k] };
   });
 }
-// The arrival is one fixed random walk, the same on every visit: steps of the same size, in a random direction, as
-// far sideways as up or down, and a random turn with each step (a sphere this size turns about 40 degrees for each
-// 16 nm it wanders: turn per axis = sqrt(3/4) * step / radius). Nothing steers it. Three things bound it, and each
+// The arrival is one fixed random walk, the same on every visit: random steps, as far sideways as up or down, and a
+// random turn with each step (a sphere this size turns about 40 degrees for each 16 nm it wanders: turn per axis =
+// sqrt(3/4) * step / radius). Each step and each turn keeps most of the one before (WALK.keep, WALK.keepTurn), so the
+// path curves from frame to frame instead of jumping. A real vesicle has no such memory: it jitters faster than any frame could show, and the walk is
+// its path smoothed over a fraction of a second of the picture. Nothing steers it. Three things bound it, and each
 // is something it touches: the active zone below, a tether's link once that has bound (it cannot stretch), and at
 // the end the SNARE strands, which wind and pull it the last SNARE_REACH nanometres to the docked place.
 // The walk is made backward from the docked place, because a random walk run backward is a random walk. The seed is
 // the first one whose walk is free for the early part, starts 95 to 145 nm up and stays within WALK.side of the axis
 // (the way down that the scenery leaves clear).
-export const WALK = { steps: 200, pull: 24, step: 7, hold: 26, side: 75 };
+export const WALK = { steps: 200, pull: 24, step: 7, keep: 0.9, keepTurn: 0.96, hold: 26, side: 75 };
 const rodrigues = (w) => {
   const th = Math.hypot(w[0], w[1], w[2]); if (th < 1e-12) return [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const k = [w[0] / th, w[1] / th, w[2] / th], c = Math.cos(th), s = Math.sin(th), t = 1 - c;
@@ -84,12 +87,20 @@ function walk(R, seed) {
     const s = Math.min(1, Math.max(0, (q[0] * ax[0] + q[1] * ax[1] + q[2] * ax[2]) / (ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2])));
     return Math.hypot(q[0] - s * ax[0], q[1] - s * ax[1], q[2] - s * ax[2]) >= Ro + 1.6;
   });
-  let o = [0, 0, 0], m = M[0];
+  // Each step keeps WALK.keep of the one before and adds the rest at random, so the path bends instead of jumping
+  // from frame to frame. Its steps are shortened by sqrt((1 - keep) / (1 + keep)), which leaves it spreading as far
+  // over the whole arrival as a walk of WALK.step steps with no memory.
+  const keep = WALK.keep, fresh = Math.sqrt(1 - keep * keep), sc = Math.sqrt((1 - keep) / (1 + keep));
+  const kT = WALK.keepTurn, freshT = Math.sqrt(1 - kT * kT), scT = Math.sqrt((1 - kT) / (1 + kT));
+  let o = [0, 0, 0], m = M[0], v = [0, 0, 0], u = [0, 0, 0];
   for (let j = 1; j <= N; j++) {
     let w = [0, 0, 0];
     if (j <= WALK.pull) o = [0, SNARE_REACH * sstep(0, WALK.pull, j), 0];
     else for (let tries = 0; tries < 60; tries++) {
-      const o2 = [o[0] + WALK.step * r.gauss(), o[1] + WALK.step * r.gauss(), o[2] + WALK.step * r.gauss()], w2 = [rot * r.gauss(), rot * r.gauss(), rot * r.gauss()];
+      // Blocked again and again, it has run into something, and it slows against it instead of stopping dead.
+      if (tries >= 4) { v = v.map((c) => 0.7 * c); u = u.map((c) => 0.7 * c); }
+      const v2 = v.map((c) => keep * c + fresh * sc * WALK.step * r.gauss()), w2 = u.map((c) => kT * c + freshT * scT * rot * r.gauss());
+      const o2 = [o[0] + v2[0], o[1] + v2[1], o[2] + v2[2]];
       if (o2[1] < SNARE_REACH || !clear(o2)) continue;
       const m2 = mul(rodrigues(w2), m), mh = mul(rodrigues([w2[0] / 2, w2[1] / 2, w2[2] / 2]), m), oh = [(o[0] + o2[0]) / 2, (o[1] + o2[1]) / 2, (o[2] + o2[2]) / 2];
       const next = held.slice(); let ok = true;
@@ -100,7 +111,7 @@ function walk(R, seed) {
       }
       if (!ok) continue;
       for (let k = 0; k < 2; k++) if (held[k] && !next[k]) { held[k] = false; cap[k] = j; }
-      o = o2; m = m2; w = w2; break;
+      o = o2; m = m2; w = w2; v = v2; u = w2; break;
     }
     pos.push(o); inc.push(w); M.push(m);
   }
@@ -112,7 +123,7 @@ function walk(R, seed) {
 }
 // The seed for each whole-nanometre diameter from 30 to 90 (the slider's stops), found once by that search, so that
 // the page does not search while a slider moves. tests/vesicle/model.mjs checks every one.
-const SEEDS = [140, 140, 635, 1688, 1909, 797, 797, 437, 437, 1151, 1380, 722, 722, 437, 437, 930, 2211, 1596, 3083, 45, 645, 1171, 1596, 1334, 51, 413, 1193, 572, 684, 684, 691, 210, 633, 225, 5097, 2113, 18, 18, 18, 1822, 1587, 2020, 551, 551, 4245, 941, 5748, 456, 456, 456, 302, 302, 327, 1083, 2, 1083, 2532, 2532, 2532, 2532, 2532];
+const SEEDS = [374, 105, 190, 374, 148, 32, 32, 190, 349, 140, 34, 32, 32, 34, 34, 34, 34, 34, 34, 34, 32, 42, 416, 374, 62, 42, 42, 42, 127, 174, 62, 374, 42, 374, 46, 205, 42, 42, 42, 236, 242, 242, 74, 296, 166, 62, 22, 62, 62, 39, 151, 123, 205, 123, 74, 5, 5, 5, 414, 104, 3];
 const walks = new Map();
 export function arrival(R, from = 0) {
   const key = Math.round(R * 1000), diam = 2 * (R + 2.4), i = Math.round(diam) - 30;
