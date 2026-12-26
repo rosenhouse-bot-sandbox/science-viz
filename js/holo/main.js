@@ -1,12 +1,12 @@
 // Holotheater: the controller. The zoom goes from the whole theater to your seat, up to the cloth and down to its threads.
 // While the zoom moves, time waits. The picture is redrawn only when something changes.
-import * as M from './model.js?v=7de98ed9';
-import { unpack } from './dino.js?v=7de98ed9';
-import { scene, HZ } from './scene.js?v=7de98ed9';
-import { STOPS as NAMES, SCENES, caption, names, numbers, note, sideText, strayOf } from './words.js?v=7de98ed9';
-import { gamepad } from '../gamepad/gamepad.js?v=7de98ed9';
-import { touchSliders } from '../touch/slider.js?v=7de98ed9';
-const STAMP = '7de98ed9';
+import * as M from './model.js?v=4f13785b';
+import { unpack } from './dino.js?v=4f13785b';
+import { scene, HZ } from './scene.js?v=4f13785b';
+import { STOPS as NAMES, SCENES, caption, names, numbers, note, sideText, sideName, strayOf } from './words.js?v=4f13785b';
+import { gamepad } from '../gamepad/gamepad.js?v=4f13785b';
+import { touchSliders } from '../touch/slider.js?v=4f13785b';
+const STAMP = '4f13785b';
 
 const { clamp, mix, smooth, LAST, SEAT, JOIN, NECK_X } = M;
 const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,16 +20,19 @@ let scale = 1, fixedScale = 0, raf = 0, last = 0, dirty = true, fly = null, zoom
 const view = { cam: [0, 0, 0], at: [0, 0, 0], fw: [0, 0, -1], rt: [1, 0, 0], up: [0, 1, 0], dist: 1, tan: 1, asp: 1, cx: 0, cy: 0 }, drawn = { z: -1, t: -1 };
 
 // ---- the camera. Each stop: what must fit in the free part of the screen (feet, at `at`), and where it is seen from (around, up)
+// How far around each stop is seen from, by the side slider: pushed right, the viewer goes to their own right. In the theater it goes
+// less far that way, because the back of the jungle screen would soon hide the light.
+const sideways = (i, s) => (i === 0 ? 0.035 - 0.26 * s + 0.1 * s * s : Math.PI / 2 - (i === 2 ? 0.75 * s : 0.62 * s + 0.42));
 function stop(i) {
   const tall = (w, h) => Math.max(h, w * free.h / free.w) * H / free.h, zs = M.scrimZ(st.gap);      // the height of the whole screen, there
-  if (i === 0) { const tan = 0.32, h = tall(84, 66); return { at: [0, 26.5, 12], az: 0.24 + 0.42 * st.side, el: 0.17, dist: h / 2 / tan, tan }; }
-  if (i === 1) { const cam = M.seatAt(st.side), at = [cam[0] * 0.10 - 1, 24.5, 0], d = cam.map((v, c) => v - at[c]), dist = Math.hypot(...d); return { at, az: Math.atan2(d[2], d[0]), el: Math.asin(d[1] / dist), dist, tan: clamp(tall(1.62, 1.24) / 2, 0.3, 1.25) }; }
-  const w = i === 2 ? 11 : M.CLOSE * 1.25, h = i === 2 ? 9 : M.CLOSE, tan = 0.42, t = tall(w, h); return { at: [NECK_X, JOIN, zs], az: Math.PI / 2 - (i === 2 ? 0.75 : 0.62) * st.side - (i === 2 ? 0 : 0.42), el: i === 2 ? 0 : 0.06, dist: t / 2 / tan, tan };
+  if (i === 0) { const tan = 0.19, h = tall(60, 60); return { at: [0, 27, 3], az: sideways(0, st.side), el: 0.15, dist: h / 2 / tan, tan }; }
+  if (i === 1) { const cam = M.seatAt(st.side), at = [cam[0] * 0.10 - 1, 24.5, 0], d = cam.map((v, c) => v - at[c]), dist = Math.hypot(...d); return { at, az: Math.atan2(d[2], d[0]), el: Math.asin(d[1] / dist), dist, tan: clamp(tall(1.62, 1.24) / 2, 0.3, 1.5) }; }
+  const w = i === 2 ? 11 : M.CLOSE * 1.25, h = i === 2 ? 9 : M.CLOSE, tan = 0.42, t = tall(w, h); return { at: [NECK_X, JOIN, zs], az: sideways(i, st.side), el: i === 2 ? 0 : 0.06, dist: t / 2 / tan, tan };
 }
 // From outside, the camera first comes in through the wall that is left out, then turns to face the stage. It stays in front of the back wall (`back`).
 function aim(z) {
-  const i = Math.min(LAST - 1, Math.floor(z)), f = z - i, a = stop(i), b = stop(i + 1), e = smooth(0, 1, f), dist = geo(a.dist, b.dist, f), s = i === 0 ? e : (a.dist - dist) / (a.dist - b.dist), at = lerp3(a.at, b.at, s), turn = i === 0 ? smooth(0.32, 1, f) : e, el = mix(a.el, b.el, turn), back = i === 0 ? (mix(95, 46, smooth(0, 0.55, f)) - at[2]) / (dist * Math.cos(el)) : 1, az = Math.min(mix(a.az, b.az, turn), back < 1 ? Math.asin(back) : 9), cam = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)].map((v, c) => at[c] + v * dist);
-  if (i === 0) { const row = (cam[2] + cam[0] ** 2 / (2 * M.ROWS[SEAT.row].R) - M.ROWS[0].z) / 3.55; cam[1] = Math.max(cam[1], SEAT.y + smooth(SEAT.row + 0.1, SEAT.row + 1, row) * (1.3 * (row - SEAT.row) + 1.9)); }      // over the heads of the people behind you, not through them
+  const i = Math.min(LAST - 1, Math.floor(z)), f = z - i, a = stop(i), b = stop(i + 1), e = smooth(0, 1, f), dist = geo(a.dist, b.dist, f), s = i === 0 ? e : (a.dist - dist) / (a.dist - b.dist), at = lerp3(a.at, b.at, s), turn = i === 0 ? smooth(0.32, 1, f) : e, el = mix(a.el, b.el, turn), back = i === 0 ? (mix(Math.max(95, a.dist * 0.45), 46, smooth(0, 0.55, f)) - at[2]) / (dist * Math.cos(el)) : 1, az = Math.min(mix(a.az, b.az, turn), back < 1 ? Math.asin(back) : 9), cam = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)].map((v, c) => at[c] + v * dist);
+  if (i === 0) { const row = (cam[2] + Math.min(40, Math.abs(cam[0])) ** 2 / (2 * M.ROWS[SEAT.row].R) - M.ROWS[0].z) / 3.55; cam[1] = Math.max(cam[1], SEAT.y + smooth(SEAT.row, SEAT.row + 0.7, row) * (1.3 * (row - SEAT.row) + 1.9)); }      // over the heads of the people behind you, not through them
   view.at = at; view.tan = geo(a.tan, b.tan, e); view.cam = cam; view.dist = Math.hypot(...cam.map((v, c) => v - at[c])); view.fw = unit(cam.map((v, c) => at[c] - v)); view.rt = unit(cross(view.fw, [0, 1, 0])); view.up = cross(view.rt, view.fw);
   view.cx = (free.x + free.w / 2) / W * 2 - 1; view.cy = 1 - (free.y + free.h / 2) / H * 2; view.asp = W / H; view.w = cv.width; view.h = cv.height; view.k = H / (2 * view.tan * dist);
 }
@@ -72,7 +75,7 @@ function sync() {
   if (shown.stop !== i) { shown.stop = i; for (const b of $('stops').children) b.setAttribute('aria-current', String(+b.dataset.i === i)); [...$('zticks').children].forEach((t, k) => t.classList.toggle('on', k === i)); }
   const pl = st.play ? 'Pause' : 'Play'; if (shown.play !== pl) { shown.play = pl; $('play').setAttribute('aria-pressed', String(st.play)); $('play').setAttribute('aria-label', pl); }
   for (const [id, v, lo, hi] of [['side', st.side, -1, 1], ['gap', st.gap, 6, 16]]) { const e = $(id); if (Math.abs(e.value - v) > 0.004) e.value = v; e.style.setProperty('--v', ((v - lo) / (hi - lo) * 100) + '%'); }
-  const where = sideText(st.side); if (shown.where !== where) { shown.where = where; $('side').setAttribute('aria-valuetext', where); } set('gapV', `${Math.round(st.gap)} ft`); $('gap').setAttribute('aria-valuetext', `${Math.round(st.gap)} feet`);
+  const at = Math.round(st.z), where = sideText(st.side, at === 1 ? 0 : Math.abs(sideways(at, st.side) - sideways(at, 0))); set('sideName', sideName(st.z)); if (shown.where !== where) { shown.where = where; $('side').setAttribute('aria-valuetext', where); } set('gapV', `${Math.round(st.gap)} ft`); $('gap').setAttribute('aria-valuetext', `${Math.round(st.gap)} feet`);
   for (const n of ['way', 'scene']) for (const r of document.getElementsByName(n)) r.checked = r.value === (n === 'scene' && loading ? 'sea' : st[n]); for (const k of ['top', 'bottom', 'jungle', 'sides', 'bits']) $(k).checked = st[k];
   if (shown.scene !== st.scene) { shown.scene = st.scene; shown.nk = ''; for (const [id, text] of Object.entries(names(st))) set(id, text); }
   const key = [i, st.scene, st.bits, st.why, st.way, Math.round(st.gap), strayOf(st) > 0, st.top, st.bottom, st.jungle].join(); if (shown.cap !== key) { shown.cap = key; const [a, b] = caption(i, st); set('capTitle', a); set('capBody', b); set('capScale', NAMES[i]); set('note', note(i, st)); }
@@ -145,7 +148,7 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addE
 $('reload').addEventListener('click', () => location.reload());
 touchSliders({ zoom: { glideTo: zoomTo } });
 gamepad({
-  look: { move(x, y, dt) { if (x) setSide(st.side + x * 0.9 * dt); }, label: 'Move left and right' },
+  look: { move(x, y, dt) { if (x) setSide(st.side + x * 0.9 * dt); }, label: () => sideName(st.z) },
   zoom: { move(v, dt) { setZoom(st.z + v * 0.9 * dt); } },
   prev: { label: 'Zoom out to the view before', press: () => zoomTo(Math.ceil((fly ? fly.to : st.z) - 1e-6) - 1) },
   next: { label: 'Zoom in to the next view', press: () => zoomTo(Math.floor((fly ? fly.to : st.z) + 1e-6) + 1) },

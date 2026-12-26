@@ -59,8 +59,12 @@ The jungle on three screens is one world seen from the middle of the eighth row.
 ## An animal that size
 
 - The feet stay on the ground where they are. The body does not slide.
-- A neck of 28 feet swings slowly. Each part follows the part before it, with no kink.
-- She is life size on the cloth as seen from the seats, about 39 feet tall when she stands behind it.
+- A neck of 28 feet swings slowly. Each part follows the part before it, with no kink. The last joints share the turn to where the head points.
+- Muscle and bone show under the skin: the shoulder blade, the hip, elbows and knees, and the long bones of the neck. Skin folds where a joint bends.
+- Her front feet are upright posts with one claw, on the thumb. Her back feet have a pad behind and three claws in front.
+- Her scales are inches across. From the seats they run together, and only the folds show.
+- Her eyes are on the sides of her head. She looks at one place with one eye at a time.
+- Everything in the film is at its right size for its distance from the seats. Her head, 25 feet away, looks twice as large as her body, 50 feet away, would make you expect.
 
 ## A whale pushes water back to go forward
 
@@ -74,14 +78,16 @@ The jungle on three screens is one world seen from the middle of the eighth row.
 
 - In open water nothing stands still to measure speed by, except what hangs in the water. All of it goes past at the speed she swims, toward her tail.
 - The pattern of waves above goes past at the same speed.
-- Near bits cross the view faster than far ones, and look larger. One very near the lens is a large, faint blur.
+- Near bits cross the view faster than far ones, and look larger. One very near the lens is a large, faint blur with no edge.
 - The second whale swims too, so she keeps her place.
+- The near whale goes the way she points. To come nearer she must first turn toward the seats, and she stops coming nearer when she has turned back.
 
 ## Water takes red light first
 
 - Thirty feet down, white skin looks blue-green. Red things look dark or green. Light that also crosses water to the camera loses more.
 - Far things fade into the blue of the water, not into gray or black. The water is lighter above and darker below.
 - Light comes mostly from above, so her back is lit and her belly is lit by what comes back from the water.
+- A whale is dark above and pale below. Near ones show it plainly, and far ones are one blue.
 - Seen from below at a low angle, the surface is a mirror. The sky shows only straight up, within 49 degrees, or where a wave tilts the surface that far.
 - Shafts of sunlight all point to the sun. Waves focus sunlight into moving bright lines on what faces up, and never on what faces down.
 
@@ -92,6 +98,8 @@ The jungle on three screens is one world seen from the middle of the eighth row.
 - A drop ends on the first thing under it: the ground, or the dinosaur's back. It is dry under her belly. A splash starts where a drop has landed.
 - Wet skin is darker and shines.
 - A leaf falls about 5 feet a second and rocks from side to side. It enters above the picture and leaves below it. None goes through her.
+- A lens is sharp at one distance. Leaves and drops a few feet from it are large and soft.
+- A drop bends light forward, so rain is brightest on the side where the sun is.
 - The leaves come from plants that grew in the dinosaur's time: ginkgos and ferns. No flowers and no grass.
 
 ## What is small is on the cloth too
@@ -113,5 +121,6 @@ The jungle on three screens is one world seen from the middle of the eighth row.
 - With the cloth 7 feet from the screen, a strip of neck shows at the top of the trees and another at the dinosaur's feet. They are the ends of the two beams that still reach the screen.
 - With the light from the back of the room, the second dinosaur stands lower than the first. The booth is high up, so its light goes on down behind the cloth.
 - The two beams are bright near the lens and dim at the cloth. The same light fills a larger space there.
+- At Theater the beams form an X. The dinosaur is where they cross the cloth, and what goes on past the cloth is leftover light.
 - The dinosaur turns into a thin line when the theater is seen from the side. It is a flat picture.
 - The threads are all one color at the gauze stop. The whole view is a few millimeters of one patch of neck.

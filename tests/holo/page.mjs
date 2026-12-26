@@ -4,6 +4,7 @@
 //  - that the film starts by itself, but not with reduced motion;
 //  - that each view and each way has its own words, that each control changes the picture, and that no control moves;
 //  - that the camera stays inside the room and above the heads once it is in, and that dots of light are drawn only at the gauze;
+//  - that pushing the side slider right moves the viewer to their own right at every view;
 //  - that time waits while the zoom moves, and that a link with #z= opens there;
 //  - that nothing is wider than the screen.
 // `sweep`: moves the Zoom slider end to end, then the other two, in small steps, and lets time run a frame at a time at every view,
@@ -79,6 +80,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
     for (const [id, v] of [['side', 0.6], ['gap', 7]]) { await page.$eval('#' + id, (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, v); await frame(); if (change(await pic(), base1) < 0.5) fail(`${name}: the "${id}" slider does not change the picture`); await still(`with "${id}" at ${v}`); }
     if (!/^Too close/.test(await text('capTitle')) || (await text('n2v')) === '0%') fail(`${name}: at 7 feet the page does not say that light lands on the jungle`);
     await page.evaluate(() => window.__holo.set({ side: 0, gap: 15 })); await still('with everything put back');
+    { const bad = await page.evaluate(() => { const H = window.__holo, out = []; for (const z of [0, 1, 2, 3]) for (let s = -1; s < 0.99; s += 0.1) { H.st.z = z; H.st.side = s; H.aim(z); const a = [...H.view.cam], rt = [...H.view.rt]; H.st.side = s + 0.02; H.aim(z); if (H.view.cam.reduce((n, v, c) => n + (v - a[c]) * rt[c], 0) <= 0) out.push(`${z} (${s.toFixed(1)})`); } H.set({ z: 1, side: 0 }); return out; }); if (bad.length) fail(`${name}: pushing the side slider right does not move the viewer to the right at zoom ${bad.slice(0, 5).join(', ')}`); }
     for (const s of [-1, 0, 1]) { const bad = await page.evaluate((s) => { const M = window.__holo.model, out = []; for (let z = 0.5; z <= 3; z += 0.02) { window.__holo.st.z = z; window.__holo.st.side = s; window.__holo.aim(z); const c = window.__holo.view.cam, inside = Math.abs(c[0]) < M.wallX(c[2]), row = (c[2] + c[0] ** 2 / 214 - M.ROWS[0].z) / 3.55; if (c[2] > 50 || c[2] < M.SCREEN.z || c[1] > M.ceilY(c[2]) || (inside && row > 7.6 && c[1] < M.ROWS[0].y + 1.3 * row + 4.9)) out.push(z.toFixed(2)); } window.__holo.set({ z: 1, side: 0 }); return out; }, s); if (bad.length) fail(`${name}: the camera leaves the room or goes through people at zoom ${bad.slice(0, 5).join(', ')}, side ${s}`); }
 
     // a press on the Zoom line glides there; the arrow keys and the Play button work from the keyboard
