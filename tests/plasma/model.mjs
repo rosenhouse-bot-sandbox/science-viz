@@ -131,7 +131,7 @@ for (const speed of [0.3, 1, 3, 8]) { S.finger.on = true; const used = new Set()
 { let was = show(0); for (const z of steps(0, 3, 3000)) { const s = show(z); for (const k in s) ok(Math.abs(s[k] - was[k]) < 0.03, `${k} steps at zoom ${z.toFixed(2)}`); ok(s.room > 0.02 || s.glow > 0.02 || s.whole > 0.5 || s.atoms > 0.5, `something is drawn at zoom ${z.toFixed(2)}`); was = s; } }
 
 // ---- the page's words
-const all = [0, 1, 2, 3].flatMap((i) => M.ENERGIES.flatMap((eV) => [true, false].map((finger) => [i, [...W.caption(i, { eV, finger }), ...W.numbers(i, { eV, finger }).flat(), W.note(i), W.chartWords(i)].join(' ')]))), text = all.map((q) => q[1]).join(' ') + Object.values(W.SKIPS).join(' ') + W.KEYS.flat(2).join(' ');
+const all = [0, 1, 2, 3].flatMap((i) => M.ENERGIES.flatMap((eV) => [{ finger: true }, { finger: false }, { finger: false, keys: true }].map((o) => [i, [...W.caption(i, { eV, ...o }), ...W.numbers(i, { eV, ...o }).flat(), W.note(i), W.chartWords(i)].join(' ')]))), text = all.map((q) => q[1]).join(' ') + Object.values(W.SKIPS).join(' ') + W.KEYS.flat(2).join(' ');
 ok(!/[—–]|NaN|undefined|Infinity/.test(text), 'no dash, gap or broken number in the words'); ok(!/colour|centre|metre|neighbour/.test(text), 'American spelling');
 const has = (i, s) => ok(all.some(([k, t]) => k === i && t.includes(s)), `scale ${i} says "${s}"`);
 has(0, '5,000 V'); has(0, '26,000'); has(0, '1 mA'); has(1, '38 µs'); has(1, `${Math.round(M.CROSS)} µs`); has(1, '29,000 mph'); has(2, '1 mm'); has(2, `1 in ${Math.round(M.ONE_IN / 1e6)} million`); has(2, '8,900 mph'); has(3, '11.1 eV'); has(3, '12.1 eV'); has(3, '473 nanometers');

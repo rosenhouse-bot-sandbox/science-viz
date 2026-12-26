@@ -1,6 +1,6 @@
 // Plasma globe: the small chart in the panel. For the first three scales, one cycle of the voltage and the light it makes; for the
 // last, the energies that change an atom of each gas, against the energy of the electron on its way.
-import * as M from './model.js?v=e6b8b63f';
+import * as M from './model.js?v=c81e4d9c';
 const { mix, clamp } = M, SIZE = { w: 672, h: 230 }, BLUE = '#5b93ff', RED = '#f0a04f', GOLD = '#ffd34d', PALE = '#EAF0FF', DIM = 'rgba(234,240,255,.30)';
 export function chart(cv) {
   const g = cv.getContext('2d'); cv.width = SIZE.w; cv.height = SIZE.h; const font = (s, w = 500) => { g.font = `${w} ${s}px 'JetBrains Mono',ui-monospace,Menlo,monospace`; };

@@ -1,12 +1,12 @@
 // Plasma globe: every sentence and number on the page. Numbers come from the model.
-import * as M from './model.js?v=e6b8b63f';
+import * as M from './model.js?v=c81e4d9c';
 const num = (v) => Math.round(v).toLocaleString('en-US'), about = (v, d = 2) => num(+v.toPrecision(d)), MPH = 2236.936, one = (v) => v.toFixed(1);
 export const FACTS = { volts: M.KILOVOLTS * 1000, cycles: M.KHZ * 1000, mA: M.MILLIAMPS, cycle: M.PERIOD, cross: M.CROSS, tip: M.SPEED_KMS * MPH, drift: M.DRIFT_KMS * MPH, oneIn: M.ONE_IN, lit: M.XE.lit, free: M.XE.free, nm: M.XE.line };
 export const STOPS = ['Globe', 'One flash', 'Tip', 'Atom'];
 export const TRIES = M.ENERGIES.map((e) => ({ eV: e, text: `${e} eV` }));
 export function caption(i, o) {
   if (i === 0) return o.finger ? ['The current goes through the glass to you', `The voltage on the ball swings up and down ${num(FACTS.cycles)} times a second. A voltage that changes this fast drives a current through glass. It flows into you more easily than into the air, so the streamer goes to your finger.`]
-    : ['Touch the glass', 'Press anywhere on the globe, and a streamer jumps to your finger. Each streamer warms the gas around it. Warm gas rises and carries the streamer up.'];
+    : ['Touch the glass', `${o.keys ? 'Press the arrow keys to put a finger on the globe and move it. A streamer jumps to it.' : 'Press anywhere on the globe, and a streamer jumps to your finger.'} Each streamer warms the gas around it. Warm gas rises and carries the streamer up.`];
   if (i === 1) return [`It flashes ${num(FACTS.cycles)} times a second`, 'Each time the voltage jumps, a bright tip runs from the ball to the glass. Then the streamer goes dark. The next tip takes the same path, so your eye sees a steady line.'];
   if (i === 2) return ['The tip frees electrons as it goes', 'The tip pulls in electrons from the gas ahead. On the way they hit atoms and knock more electrons off. The gas just ahead joins the streamer, and the tip moves on.'];
   return { bounce: ['Too slow to change the atom', `This electron has ${o.eV} eV of energy. A xenon atom cannot take in so little, so the electron bounces off and keeps nearly all of it.`],

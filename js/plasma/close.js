@@ -1,6 +1,6 @@
 // Plasma globe: the last two scales. Beside the tip of a streamer: electrons, the atoms they were knocked off, and the atoms that
 // stay whole. Then a single electron that hits a xenon atom. Everything here is worked out from the time alone.
-import * as M from './model.js?v=e6b8b63f';
+import * as M from './model.js?v=c81e4d9c';
 const { clamp, mix, smooth, hash } = M;
 const NM = 1e-7, CELL = M.SPACING_NM * NM, PAIR = CELL * Math.cbrt(M.ONE_IN), F = 8;      // cm: from one atom to the next, and from one free electron to the next
 const h3 = (x, y, z, k) => hash((Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(k, 2654435)) | 0);

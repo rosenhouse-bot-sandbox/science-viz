@@ -1,6 +1,6 @@
 // Plasma globe: the solid parts. All but the finger are turned shapes: a profile (distance from the axis, height) spun round it.
 // Each corner carries its place (3), which way it faces (3), its material, how open it is to the room's light, and a spare.
-import { R_GLASS, WALL, R_BALL, mix, smooth } from './model.js?v=e6b8b63f';
+import { R_GLASS, WALL, R_BALL, mix, smooth } from './model.js?v=c81e4d9c';
 
 export const M = { paint: 0, well: 1, brass: 2, stem: 3, ball: 4, skin: 5, glass: 6 };
 export const OUT = R_GLASS + WALL, SEAT = 3.7, TOP = -Math.sqrt(OUT * OUT - SEAT * SEAT);      // the globe rests in a round hole in the table: the hole's radius and the table's height

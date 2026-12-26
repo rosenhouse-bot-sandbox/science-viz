@@ -5,7 +5,7 @@
 //  - Most begin low on the ball and end near the top. A new one takes the emptiest place.
 //  - A finger on the glass takes charge more easily than the air does, so the nearest streamer goes to it and carries more current.
 // The gas's slow swirling is made up. The sums run in fixed steps, so the same start gives the same run.
-import { R_GLASS as RG, R_BALL as RB, GAP, clamp, mix, smooth, tipSpeed, LAUNCH } from './model.js?v=e6b8b63f';
+import { R_GLASS as RG, R_BALL as RB, GAP, clamp, mix, smooth, tipSpeed, LAUNCH } from './model.js?v=c81e4d9c';
 
 export const N = 26, FORK = 12, COUNT = 9, WITH_FINGER = 6, RISE = 1.5;      // points in a streamer and in its fork; streamers at once; the pull upward, cm/s
 const STEP = 1 / 60, TAU = 2 * Math.PI, NECK = Math.cos(0.72);                // NECK: no streamer ends on the neck of the globe, this close to straight down

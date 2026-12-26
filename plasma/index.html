@@ -18,19 +18,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="modulepreload" href="../js/plasma/model.js?v=e6b8b63f">
-<link rel="modulepreload" href="../js/plasma/streamers.js?v=e6b8b63f">
-<link rel="modulepreload" href="../js/plasma/shape.js?v=e6b8b63f">
-<link rel="modulepreload" href="../js/plasma/look.js?v=e6b8b63f">
-<link rel="modulepreload" href="../js/plasma/close.js?v=e6b8b63f">
-<link rel="modulepreload" href="../js/plasma/scene.js?v=e6b8b63f">
-<link rel="modulepreload" href="../js/plasma/chart.js?v=e6b8b63f">
-<link rel="modulepreload" href="../js/plasma/words.js?v=e6b8b63f">
+<link rel="modulepreload" href="../js/plasma/model.js?v=c81e4d9c">
+<link rel="modulepreload" href="../js/plasma/streamers.js?v=c81e4d9c">
+<link rel="modulepreload" href="../js/plasma/shape.js?v=c81e4d9c">
+<link rel="modulepreload" href="../js/plasma/look.js?v=c81e4d9c">
+<link rel="modulepreload" href="../js/plasma/close.js?v=c81e4d9c">
+<link rel="modulepreload" href="../js/plasma/scene.js?v=c81e4d9c">
+<link rel="modulepreload" href="../js/plasma/chart.js?v=c81e4d9c">
+<link rel="modulepreload" href="../js/plasma/words.js?v=c81e4d9c">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/plasma.css?v=e6b8b63f">
+<link rel="stylesheet" href="../css/plasma.css?v=c81e4d9c">
 </head>
 <body>
-<canvas id="view" role="img" aria-label="Picture of the plasma globe, a streamer, or the atoms inside it, at the chosen zoom" aria-describedby="capTitle capBody"></canvas>
+<canvas id="view" tabindex="0" role="img" aria-label="Picture of the plasma globe, a streamer, or the atoms inside it, at the chosen zoom. At the Globe scale the arrow keys put a finger on the glass and move it; Escape lifts it." aria-describedby="capTitle capBody"></canvas>
+<i class="ring" id="ring" hidden></i>
 
 <a class="back" href="../" aria-label="Back to all experiences">
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -63,10 +64,7 @@
     <p><span id="timeLead">One second here is</span><b id="time"></b></p>
   </div>
 
-  <div class="act">
-    <div id="touchRow"><button type="button" class="big" id="touch"><span id="touchText">Touch the glass</span></button></div>
-    <div id="tryRow" hidden><span id="tryLab">Send an electron with</span><div class="tries" id="tries" role="group" aria-labelledby="tryLab"></div></div>
-  </div>
+  <div class="act" id="tryRow" hidden><span id="tryLab">Send an electron with</span><div class="tries" id="tries" role="group" aria-labelledby="tryLab"></div></div>
 
   <div class="cap" id="cap" aria-live="polite">
     <div class="eyebrow"><span id="capScale"></span> · <span id="capPhase"></span></div>
@@ -94,7 +92,7 @@
   <p class="fine" id="note"></p>
 </main>
 
-<script type="module" src="../js/plasma/main.js?v=e6b8b63f"></script>
+<script type="module" src="../js/plasma/main.js?v=c81e4d9c"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 // Plasma globe: draws the room, the globe, its streamers and, close in, the electrons and atoms, at one moment from one camera.
-import * as M from './model.js?v=e6b8b63f';
-import * as K from './look.js?v=e6b8b63f';
-import { stand, ball, glass, finger, LONG, OUT } from './shape.js?v=e6b8b63f';
-import { curve, N, FORK } from './streamers.js?v=e6b8b63f';
-import { beside, balls, ION, ELECTRON } from './close.js?v=e6b8b63f';
-import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=e6b8b63f';
+import * as M from './model.js?v=c81e4d9c';
+import * as K from './look.js?v=c81e4d9c';
+import { stand, ball, glass, finger, LONG, OUT } from './shape.js?v=c81e4d9c';
+import { curve, N, FORK } from './streamers.js?v=c81e4d9c';
+import { beside, balls, ION, ELECTRON } from './close.js?v=c81e4d9c';
+import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=c81e4d9c';
 const { clamp, mix, smooth, R_GLASS, R_BALL, XE_LIGHT, NE_LIGHT } = M;
 
 export const CORE = 0.055;                         // cm: the width of the glow of a streamer, for a bright line about 1 mm wide

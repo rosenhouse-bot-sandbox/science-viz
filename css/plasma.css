@@ -16,6 +16,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #view.pagezoom{touch-action:manipulation}   /* two fingers on the picture work the Zoom slider (main.js), except while the browser's own zoom is in: then they are the browser's, to get back out */
 :focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+/* the picture fills the screen, so with the keyboard on it a ring goes round the globe instead */
+#view:focus-visible{outline:none}
+.ring{position:fixed;left:0;top:0;border:2px solid var(--focus);border-radius:50%;pointer-events:none}
 
 .back{position:fixed;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);z-index:3}
 @media (hover:hover){.back:hover{background:rgba(234,240,255,.16)}}
@@ -49,16 +52,13 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 .play{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:rgba(234,240,255,.09);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
 @media (hover:hover){.play:hover{background:rgba(234,240,255,.18)}}
 .play .i-pause{display:none}.play[aria-pressed="true"] .i-play{display:none}.play[aria-pressed="true"] .i-pause{display:block}
-/* what the visitor can do at each scale. The row keeps its height, so nothing under it moves. */
-.act{min-height:46px;display:grid;align-items:center}
-.act>div{display:flex;align-items:center;gap:8px}
-#tryRow{flex-wrap:nowrap;justify-content:space-between}
+/* the electron's energy, at the Atom scale only */
+.act{min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 #tryLab{font-size:0.8125rem;color:var(--ink2);line-height:1.2}
-.big,.tries button{font:inherit;font-weight:600;font-size:0.9375rem;color:var(--ink);background:rgba(234,240,255,.10);border:1px solid var(--line);border-radius:12px;min-block-size:46px;cursor:pointer}
-.big{inline-size:100%}
-.big.on,.tries button[aria-pressed="true"]{background:rgba(111,182,255,.26);border-color:rgba(111,182,255,.75)}
+.tries button{font:inherit;font-weight:600;font-size:0.9375rem;color:var(--ink);background:rgba(234,240,255,.10);border:1px solid var(--line);border-radius:12px;min-block-size:46px;cursor:pointer}
+.tries button[aria-pressed="true"]{background:rgba(111,182,255,.26);border-color:rgba(111,182,255,.75)}
 .tries{display:flex;gap:6px}.tries button{padding:0 11px;min-inline-size:62px;font-variant-numeric:tabular-nums;white-space:nowrap}
-@media (hover:hover){.big:hover,.tries button:hover{background:rgba(234,240,255,.2)}.big.on:hover,.tries button[aria-pressed="true"]:hover{background:rgba(111,182,255,.36)}}
+@media (hover:hover){.tries button:hover{background:rgba(234,240,255,.2)}.tries button[aria-pressed="true"]:hover{background:rgba(111,182,255,.36)}}
 #view[data-over="glass"]{cursor:pointer}
 .ticks{position:relative;height:9px;margin:0 11px}
 .ticks i{position:absolute;top:0;width:1px;height:6px;background:rgba(234,240,255,.4)}
