@@ -1048,7 +1048,7 @@ second on the screen is in the globe.
 
 - It is one 3D world. The view goes into one streamer, and nothing is swapped for another picture.
 - Time waits while the zoom moves. Where there is a long wait, the page runs through it quickly and the panel says "Skipping ahead to".
-- **The finger** can be the visitor's own on a touch screen, a drawn one with a mouse, or the drawn one that "Touch the glass" puts there. The arrow keys and a controller's right stick move it.
+- **The finger** touches where the visitor presses, and lifts when the visitor lets go. On a touch screen it is the visitor's own, so none is drawn. With a mouse a finger is drawn there. With the keyboard on the globe, the arrow keys put the drawn finger there and move it. So does a controller's right stick.
 - **The light** is averaged over many flashes, as an eye does it, until fewer than 3 flashes a second would show on the screen. So nothing flickers.
 - **Yellow dots** with a minus sign are free electrons. **Red dots** with a plus sign are atoms that lost one. **Small gray dots** are whole atoms. A dot is a mark, not a thing with a size, and each stands for a great many.
 - **The chart** is one cycle: the voltage on the ball, and the light under it. At the last stop it is the energy that it takes to light up an atom of each gas, or to pull an electron off.

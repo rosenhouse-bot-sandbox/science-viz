@@ -5,8 +5,8 @@
 // row of small round glows. Seen along any line of sight, one round glow at a distance b gives 1 / (1 + b²/a²)^(5/2), and the sum of
 // that along a straight piece has a closed form. So a streamer looks right from every side, joins have no seams, and it costs
 // about the same as drawing a flat ribbon.
-import { R_GLASS, LIGHT } from './model.js?v=e6b8b63f';
-import { TOP, SEAT, EDGE, OUT } from './shape.js?v=e6b8b63f';
+import { R_GLASS, LIGHT } from './model.js?v=c81e4d9c';
+import { TOP, SEAT, EDGE, OUT } from './shape.js?v=c81e4d9c';
 const RIM = Math.sqrt(1 - (R_GLASS / OUT) ** 2);      // how square to the glass a line of sight must be to get inside
 export const SEGS = 192;      // how many coarse places along the streamers there can be, for the light that falls on things and for the mirrors
 

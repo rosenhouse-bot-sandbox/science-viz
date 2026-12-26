@@ -1,15 +1,15 @@
 // Plasma globe: the controller. One number, the zoom, sets both how close the picture is and how much slower than real it runs:
 // 0 is the globe in real time, 3 is one atom with a second drawn out of three femtoseconds. While the zoom moves, time waits.
-// A finger on the glass (the visitor's own, the mouse, or the drawn one that the button puts there) pulls a streamer over.
-import * as M from './model.js?v=e6b8b63f';
-import { scene, show, CORE } from './scene.js?v=e6b8b63f';
-import { OUT, TOP, lie } from './shape.js?v=e6b8b63f';
-import { globe, curve } from './streamers.js?v=e6b8b63f';
-import { atoms, balls, moment, pair, tryOf, FS } from './close.js?v=e6b8b63f';
-import { chart } from './chart.js?v=e6b8b63f';
-import { STOPS as NAMES, TRIES, KEYS, SKIPS, caption, numbers, note, chartWords, timeText, slowText } from './words.js?v=e6b8b63f';
-import { gamepad } from '../gamepad/gamepad.js?v=e6b8b63f';
-import { touchSliders } from '../touch/slider.js?v=e6b8b63f';
+// A finger on the glass pulls a streamer over: the visitor's own on a touch screen, or a drawn one that goes where the mouse presses, or that the arrow keys or a stick move.
+import * as M from './model.js?v=c81e4d9c';
+import { scene, show, CORE } from './scene.js?v=c81e4d9c';
+import { OUT, TOP, lie } from './shape.js?v=c81e4d9c';
+import { globe, curve } from './streamers.js?v=c81e4d9c';
+import { atoms, balls, moment, pair, tryOf, FS } from './close.js?v=c81e4d9c';
+import { chart } from './chart.js?v=c81e4d9c';
+import { STOPS as NAMES, TRIES, KEYS, SKIPS, caption, numbers, note, chartWords, timeText, slowText } from './words.js?v=c81e4d9c';
+import { gamepad } from '../gamepad/gamepad.js?v=c81e4d9c';
+import { touchSliders } from '../touch/slider.js?v=c81e4d9c';
 
 const { clamp, mix, smooth } = M;
 const $ = (id) => document.getElementById(id);
@@ -31,7 +31,7 @@ const HOLD = 450, REAL = 0.30;                        // ms after the zoom last 
 
 const S = globe(5);
 const st = { z: 0, t: 0, ph: 0, play: false, eV: M.ENERGIES[1], q: 0 };      // t: seconds that time has run on the screen; ph: µs into the cycle; q: seconds into the present try at the atom
-const F = { on: false, by: null, dir: [0.74, 0.30, 0.60], gap: 1, show: 0, want: false, later: false };      // the finger: gap 1 is well off the glass, 0 is touching
+const F = { on: false, by: null, dir: [0.74, 0.30, 0.60], gap: 1, show: 0, want: false };      // the finger: gap 1 is well off the glass, 0 is touching
 let run1 = tryOf(st.eV), m1 = moment(run1, 0), hero = null, skipping = '', rate = 0;      // rate: µs of the cycle that go by in a second here
 let W = 1, H = 1, free = { x: 0, y: 0, w: 1, h: 1 }, wide = true;
 let scale = 1, fixedScale = 0, raf = 0, last = 0, dirty = true, broken = false, fly = null, zoomAt = -1e9, zNew = false, slowFrames = 0, fastFrames = 0;
@@ -95,18 +95,23 @@ function scaleBar() {
   $('scaleBar').style.width = (len * view.k).toFixed(1) + 'px'; const text = fmtLen(len); set('scaleText', text); return text;
 }
 function sync() {
-  const i = Math.round(st.z), slow = slowAt(st.z), bar = scaleBar(), zi = $('zoom'), touching = S.finger.on, o = { finger: touching, eV: st.eV };
+  const i = Math.round(st.z), slow = slowAt(st.z), bar = scaleBar(), zi = $('zoom'), touching = S.finger.on, keys = st.z < REAL && cv.matches(':focus-visible'), o = { finger: touching, keys, eV: st.eV };
   if (Math.abs(zi.value - st.z) > 0.0015) zi.value = st.z;
   zi.style.setProperty('--v', (st.z / LAST * 100) + '%'); const said = `${NAMES[i]}, ${slowText(slow)}, scale bar ${bar}`; if (shown.said !== said) { shown.said = said; zi.setAttribute('aria-valuetext', said); }
   set('timeLead', skipping ? 'Skipping ahead to' : 'One second here is'); set('time', skipping ? SKIPS[skipping] : timeText(slow)); set('capPhase', slowText(slow));
-  if (shown.stop !== i) { shown.stop = i; for (const b of $('stops').children) b.setAttribute('aria-current', String(+b.dataset.i === i)); [...$('zticks').children].forEach((t, k) => t.classList.toggle('on', k === i)); $('touchRow').hidden = i > 2; $('tryRow').hidden = i < 3; [...$('key').children].forEach((e) => { e.hidden = !KEYS[i].some(([k]) => k === e.dataset.k); }); set('chartCap', chartWords(i)); $('chart').setAttribute('aria-label', chartWords(i)); }
+  if (shown.stop !== i) { shown.stop = i; for (const b of $('stops').children) b.setAttribute('aria-current', String(+b.dataset.i === i)); [...$('zticks').children].forEach((t, k) => t.classList.toggle('on', k === i)); $('tryRow').hidden = i < 3; [...$('key').children].forEach((e) => { e.hidden = !KEYS[i].some(([k]) => k === e.dataset.k); }); set('chartCap', chartWords(i)); $('chart').setAttribute('aria-label', chartWords(i)); }
   const pl = st.play ? 'Pause' : 'Play'; if (shown.play !== pl) { shown.play = pl; $('play').setAttribute('aria-pressed', String(st.play)); $('play').setAttribute('aria-label', pl); }
-  const held = String(F.want && F.by === 'button'); if (shown.held !== held) { shown.held = held; $('touch').classList.toggle('on', held === 'true'); $('touchText').textContent = held === 'true' ? 'Lift the finger' : 'Touch the glass'; }
   if (shown.eV !== st.eV) { shown.eV = st.eV; for (const b of $('tryRow').querySelectorAll('button')) b.setAttribute('aria-pressed', String(+b.dataset.e === st.eV)); }
-  const key = `${i}:${i === 0 && touching}:${i === 3 && st.eV}`; if (shown.cap !== key) { shown.cap = key; const [a, b] = caption(i, o); $('capTitle').textContent = a; $('capBody').textContent = b; $('capScale').textContent = NAMES[i]; $('note').textContent = note(i); numbers(i, o).forEach(([v, k], n) => { set(`n${n + 1}v`, v); set(`n${n + 1}k`, k); }); }
+  const key = `${i}:${i === 0 && touching}:${i === 0 && keys}:${i === 3 && st.eV}`; if (shown.cap !== key) { shown.cap = key; const [a, b] = caption(i, o); $('capTitle').textContent = a; $('capBody').textContent = b; $('capScale').textContent = NAMES[i]; $('note').textContent = note(i); numbers(i, o).forEach(([v, k], n) => { set(`n${n + 1}v`, v); set(`n${n + 1}k`, k); }); }
   const ph = instAt(st.z) > 0.5 ? st.ph : null, ck = i > 2 ? `e${st.eV}` : `p${ph === null ? '' : ph.toFixed(2)}`; if (shown.chart !== ck) { shown.chart = ck; drawChart(i, ph, st.eV); }
-  const over = st.z < REAL ? 'glass' : ''; if (cv.dataset.over !== over) cv.dataset.over = over;
+  const over = st.z < REAL ? 'glass' : ''; if (cv.dataset.over !== over) { cv.dataset.over = over; cv.tabIndex = over ? 0 : -1; }
+  $('ring').hidden = !keys; if (keys) ring();
   writeHash();
+}
+// a ring round the globe, for the keyboard
+function ring() {
+  const to = view.cam.map((v) => -v), deep = dot(to, view.fw), px = H / (2 * TAN), r = OUT / Math.sqrt(dot(to, to) - OUT * OUT) * px + 4, x = (view.cx + 1) * W / 2 + dot(to, view.rt) / deep * px, y = (1 - view.cy) * H / 2 - dot(to, view.up) / deep * px;
+  Object.assign($('ring').style, { width: `${(2 * r).toFixed(1)}px`, height: `${(2 * r).toFixed(1)}px`, transform: `translate(${(x - r).toFixed(1)}px,${(y - r).toFixed(1)}px)` });
 }
 let hashAt = 0, hashLate = 0;
 function writeHash() { const now = performance.now(); if (now - hashAt < 400) { clearTimeout(hashLate); hashLate = setTimeout(writeHash, 420); return; } hashAt = now; const h = `#z=${st.z.toFixed(3)}`; if (location.hash !== h) history.replaceState(null, '', h); }
@@ -122,7 +127,7 @@ function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 function run(dt) {
   const s = slowAt(st.z), z = st.z, base = dt * 1e6 / s; st.t += dt; skipping = ''; findSpot();
   // the finger moves only in real time
-  if (z < REAL) { const to = F.want ? 0 : 1, by = F.by === 'button' || F.by === 'mouse' ? 0.22 : 0.02; F.gap = to ? Math.min(1, F.gap + dt / by) : Math.max(0, F.gap - dt / by); if (F.gap >= 1 && !F.want) { F.show = 0; F.by = null; } S.finger.on = F.want && F.gap <= 0.02; S.finger.dir = F.dir; }
+  if (z < REAL) { const to = F.want ? 0 : 1, by = F.by === 'finger' ? 0.02 : 0.22; F.gap = to ? Math.min(1, F.gap + dt / by) : Math.max(0, F.gap - dt / by); if (F.gap >= 1 && !F.want) { F.show = 0; F.by = null; } S.finger.on = F.want && F.gap <= 0.02; S.finger.dir = F.dir; }
   S.run(dt / s);
   // The cycle. Close to the tip, only the moments around its passing run slowly; the long dark in between is run through quickly, and the panel says so.
   let go = base; if (z > 1.4 && z < 2.6 && spot) {
@@ -135,7 +140,7 @@ function run(dt) {
 function frame(now) {
   raf = 0; if (broken) return;
   const raw = last ? (now - last) / 1000 : 0.016, dt = Math.min(0.05, raw), zooming = !!fly || now - zoomAt < HOLD || zNew; last = now; zNew = false;
-  if (fly) { const d = fly.to - st.z, step = Math.sign(d) * Math.min(Math.abs(d), dt * Math.max(0.28, Math.abs(d) * 1.7)); st.z += step; if (Math.abs(fly.to - st.z) < 1e-4) { st.z = fly.to; fly = null; zoomAt = now; if (F.later && st.z === 0) { F.later = false; hold(true, 'button'); } } dirty = true; }
+  if (fly) { const d = fly.to - st.z, step = Math.sign(d) * Math.min(Math.abs(d), dt * Math.max(0.28, Math.abs(d) * 1.7)); st.z += step; if (Math.abs(fly.to - st.z) < 1e-4) { st.z = fly.to; fly = null; zoomAt = now; } dirty = true; }
   if (st.play && !zooming) { run(dt); dirty = true; } else rate = 0;
   // draw smaller when frames are slow, larger again when they are quick
   if (dirty && !fixedScale) {
@@ -147,11 +152,11 @@ function frame(now) {
 }
 const touch = () => { dirty = true; kick(); };
 function oops(e) { console.error(e); if (broken) return; broken = true; fly = null; st.play = false; $('oops').hidden = false; }
-function zoomTo(z) { z = clamp(z, 0, LAST); if (reduced) { fly = null; st.z = z; zoomAt = performance.now(); zNew = true; if (F.later && z === 0) { F.later = false; hold(true, 'button'); } } else fly = { to: z }; touch(); }
-function setZoom(z) { fly = null; F.later = false; zoomAt = performance.now(); zNew = true; st.z = clamp(z, 0, LAST); touch(); }
+function zoomTo(z) { z = clamp(z, 0, LAST); if (reduced) { fly = null; st.z = z; zoomAt = performance.now(); zNew = true; } else fly = { to: z }; touch(); }
+function setZoom(z) { fly = null; zoomAt = performance.now(); zNew = true; st.z = clamp(z, 0, LAST); touch(); }
 function togglePlay() { st.play = !st.play; touch(); }
 
-// ---- the finger on the glass
+// ---- the finger on the glass: it is there while it is held there, and lifts when it is let go
 const LOW = (TOP + 1.3) / OUT;               // as low as a finger can go before it meets the table
 function setDir(d) { d = unit(d); if (d[1] < LOW) { const r = Math.hypot(d[0], d[2]) || 1, k = Math.sqrt(1 - LOW * LOW) / r; d = [d[0] * k, LOW, d[2] * k]; } F.dir = d; S.finger.dir = d; }
 function hold(on, by) { F.want = on; if (on) { F.by = by; F.show = by === 'finger' ? 0 : 1; st.play = true; if (reduced) F.gap = 0; } touch(); }
@@ -160,13 +165,19 @@ function under(x, y, edge) {
   aim(st.z); const a = ((x / W * 2 - 1) - view.cx) * TAN * view.asp, b = ((1 - y / H * 2) - view.cy) * TAN, d = unit([0, 1, 2].map((c) => view.fw[c] + view.rt[c] * a + view.up[c] * b)), t = -dot(view.cam, d), p = view.cam.map((v, c) => v + d[c] * t), q = Math.hypot(...p);
   if (q > OUT) return edge ? unit(p) : null; const k = t - Math.sqrt(OUT * OUT - q * q); return unit(view.cam.map((v, c) => v + d[c] * k));
 }
-$('touch').addEventListener('click', () => { if (F.want && F.by === 'button') { if (st.z >= REAL) zoomTo(0); hold(false); return; } if (st.z >= REAL || fly) { F.later = true; zoomTo(0); } else hold(true, 'button'); });
-$('touch').addEventListener('keydown', (e) => { const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!d || !F.want) return; e.preventDefault(); slide(d[0] * 0.12, d[1] * 0.12); });
+// With the keyboard on the globe, the arrow keys put the finger there and move it. It lifts with Escape, or when the keyboard goes elsewhere.
+cv.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') { if (F.by === 'keys') hold(false); return; }
+  const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!d || st.z >= REAL || fly || broken) return; e.preventDefault(); if (F.want) slide(d[0] * 0.12, d[1] * 0.12); else hold(true, 'keys');
+});
+cv.addEventListener('focus', () => touch()); cv.addEventListener('blur', () => { if (F.want && F.by === 'keys') hold(false); touch(); });
+let stickOff = 0;                            // a stick at rest lifts the finger after a moment
+function byStick(x, y) { clearTimeout(stickOff); stickOff = setTimeout(() => { if (F.want && F.by === 'stick') hold(false); }, 900); if (F.want) slide(x, y); else if (st.z < REAL && !fly) hold(true, 'stick'); }
 function slide(x, y) { if (!F.want || st.z >= REAL) return; const n = F.dir, d = n.map((v, c) => v + view.rt[c] * x + view.up[c] * y); if (dot(unit(d), view.fw) < 0.1) setDir(d); touch(); }
 
 // ---- controls
 NAMES.forEach((s, i) => {
-  const b = document.createElement('button'); b.type = 'button'; b.textContent = s; b.dataset.i = i; b.style.left = (i / LAST * 100) + '%'; b.addEventListener('click', () => { F.later = false; zoomTo(i); }); $('stops').append(b);
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = s; b.dataset.i = i; b.style.left = (i / LAST * 100) + '%'; b.addEventListener('click', () => zoomTo(i)); $('stops').append(b);
   const t = document.createElement('i'); t.style.left = (i / LAST * 100) + '%'; $('zticks').append(t);
 });
 for (const t of TRIES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t.text; b.dataset.e = t.eV; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => { st.eV = t.eV; st.q = 0; run1 = tryOf(st.eV); m1 = moment(run1, 0); st.play = true; skipping = ''; touch(); }); $('tries').append(b); }
@@ -193,9 +204,9 @@ cv.addEventListener('pointermove', (e) => {
 });
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(type, (e) => { if (e.pointerId === press) lift(); if (fingers.delete(e.pointerId)) span = 0; });
 $('reload').addEventListener('click', () => location.reload());
-touchSliders({ zoom: { glideTo: (z) => { F.later = false; zoomTo(z); } } });
+touchSliders({ zoom: { glideTo: zoomTo } });
 gamepad({
-  look: { label: 'Move the finger on the glass', move(x, y, dt) { if (!F.want) { if (st.z < REAL && !fly) hold(true, 'button'); return; } slide(x * 1.6 * dt, -y * 1.6 * dt); } },
+  look: { label: 'Move the finger on the glass', move(x, y, dt) { byStick(x * 1.6 * dt, -y * 1.6 * dt); } },
   zoom: { move(v, dt) { setZoom(st.z + v * 0.9 * dt); } },
   prev: { label: 'Zoom out to the scale before', press: () => zoomTo(Math.ceil((fly ? fly.to : st.z) - 1e-6) - 1) },
   next: { label: 'Zoom in to the next scale', press: () => zoomTo(Math.floor((fly ? fly.to : st.z) + 1e-6) + 1) },
