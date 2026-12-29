@@ -6,7 +6,7 @@
 //     K X (X - s) = p^2 (X + h^2),      s = (the ball's radius)^2 - h^2,   h: height above the ball's middle
 // This is zero flow at the skin, so nothing goes into a ball. K > 1 squeezes the air to a thinner, faster layer, as a jet that is narrower than
 // the ball makes. How fast the air rises follows from how much it was squeezed, so no air is made or lost. Eddies are added to p, not to the final place, so they too stay outside.
-import * as M from './model.js?v=b22b584d';
+import * as M from './model.js?v=95825051';
 const { R, RHO, TUBE, clamp, mix, smooth, hash } = M;
 export const LOW = -0.07, TOP = 1.02, NY = 90, DY = (TOP - LOW) / (NY - 1);      // the heights at which paths are worked out: from inside the tube to where the air has thinned out
 export const LEAVE = 0.70, CLOSE = 1.34;                    // where the air leaves the back of a ball, and where it has closed again behind it, in radii above the middle
@@ -109,9 +109,10 @@ export function trace(F, L, top = TOP) {
       let cp = plugged > 0.01 ? plugged * (1 - smooth(0.6 * TUBE.ri, 1.25 * TUBE.ri, Math.hypot(x, z))) * (1 - smooth(0.002, 0.05, y)) : 0; if (y > 0 && k) {
         const dx = (x - px) / DY, dz = (z - pz) / DY, v2 = up * up * (1 + dx * dx + dz * dz) / (V * V), q = (V / F.U) ** 2;
         for (const b of bs) {
-          const hx = x - b.c[0], hy = y - b.c[1], hz = z - b.c[2], r = Math.sqrt(hx * hx + hy * hy + hz * hz), h = hy / R; if (r > 2.2 * R) continue; const near = 1 - smooth(1.5, 2.2, r / R);
-          if (h < 0) cp += q * clamp(1 - v2, 0, 1) * near * (1 - smooth(-0.75, -0.15, h)) * (1 - smooth(0.6, 1, l.r));      // the outermost air is at the room's pressure
-          const ex = b.s.e[0], ez = b.s.e[1], n = Math.sqrt(hx * hx + hz * hz) || 1e-9, out = Math.max(0, w - (ex * hx + ez * hz) / n) / R, sn = n / r, thick = out * out / (2 * Math.max(0.3, sn)), deep = clamp(thick - (r / R - 1), 0, 0.6);      // how much air is outside this bit, in radii
+          const hx = x - b.c[0], hy = y - b.c[1], hz = z - b.c[2], r = Math.sqrt(hx * hx + hy * hy + hz * hz), h = hy / R; if (r > 2.2 * R) continue; const far = Math.sqrt(hx * hx + hz * hz) || 1e-9, side = Math.max(0, (l.c * hx + l.s * hz) / far);      // side: 1 for the air on the outside of the stream, away from the ball, which is at the room's pressure
+          const near = 1 - smooth(1.5, 2.2, r / R);
+          if (h < 0) cp += q * clamp(1 - v2, 0, 1) * near * (1 - smooth(-0.75, -0.15, h)) * (1 - smooth(0.6, 1, side));
+          const ex = b.s.e[0], ez = b.s.e[1], n = Math.sqrt(hx * hx + hz * hz) || 1e-9, out = Math.max(0, w - (ex * hx + ez * hz) / n) / R, sn = n / r, thick = out * out / (2 * Math.max(0.3, sn)), deep = Math.min(clamp(thick - (r / R - 1), 0, 0.6), thick * (1 - side * side));      // how much air is outside this bit, in radii
           cp -= 2 * q * deep * Math.min(1, v2) * smooth(-0.95, -0.35, h) * (1 - smooth(0.35, LEAVE + 0.1, h)) * near;
           if (h > 0.3) cp += q * 0.16 * smooth(0.55, 1.05, h) * (1 - smooth(1.2, 1.9, h)) * Math.max(0, 1 - (n / (0.75 * R)) ** 2) * b.take;      // the air closing in behind the ball
           if (b.s.over) cp += b.s.over / (0.5 * RHO * F.U * F.U * 0.0113) * smooth(0.6, 1.0, h) * (1 - smooth(1.3, 1.7, h)) * Math.max(0, 1 - (n / (0.75 * R)) ** 2);      // the pocket between two balls: its push over the area it acts on

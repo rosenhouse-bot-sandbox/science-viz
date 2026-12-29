@@ -53,7 +53,7 @@ vec3 atoms(vec3 o, vec3 d, float t0, float px, vec3 dye, out float mixIn);
 vec3 skin(int i, vec3 o, vec3 d, float t, float px) {
   float uLit = uGlow[i];
   vec3 l = o + d * t, n = normalize(l * uK - vec3(0.0, 1.0, 0.0)), p = uP[i] + n * RB; float seam, w = px * uK; vec3 dye = dyeAt(i, n, w, seam), v = -d; if (uNM > 0.0) dye = mix(vec3(0.40, 0.45, 0.42), dye, uMark);
-  if (seam > 0.0 && w < 0.03) n = normalize(n + 0.06 * seam * vec3(sin(p.y * 900.0), 0.0, cos(p.x * 900.0)) * smoothstep(0.03, 0.006, w));
+  if (seam > 0.0 && w < 0.03) n = normalize(n + 0.06 * seam * vec3(sin(p.y * 900.0), 0.0, cos(p.x * 900.0)) * smoothstep(0.03, 0.006, w) * smoothstep(0.0003, 0.0012, w));      // the puckers along a seam, which are not to be seen from close by
   float dark = shade(p, n, i), low = clamp((p.y - FLOOR) / 0.12, 0.0, 1.0); vec3 up = LAMP * (0.44 + 0.44 * n.y) * dark, back = AMBER * 0.75 * pow(max(0.0, 0.42 - n.z), 1.5) * uRoom, under = vec3(0.24, 0.225, 0.21) * (0.5 - 0.5 * n.y) * mix(0.35, 1.0, low), front = vec3(0.16) * max(0.0, n.z);
   vec3 c = dye * (up * uLit + back + under * uLit + front * uLit) * (1.0 - 0.20 * seam) + dye * dye * AMBER * 0.05 * uRoom;
   float f = 0.035 + 0.965 * pow(1.0 - max(0.0, dot(n, v)), 5.0); c = mix(c, mirror(p, reflect(d, n), i), min(f, 0.55));

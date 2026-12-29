@@ -1,13 +1,13 @@
 // Floating balls: the controller. One number, the zoom, sets both how close the picture is and how much slower than real it runs:
 // 0 is the exhibit in real time, 3 is the ball's skin with a second drawn out of 15 picoseconds. While the zoom moves, time waits.
 // A ball can be dragged with a mouse, a finger, the arrow keys or a stick, and it is let go with the speed it had.
-import * as M from './model.js?v=b22b584d';
-import { scene } from './scene.js?v=b22b584d';
-import { dots } from './dots.js?v=b22b584d';
-import { under } from './gas.js?v=b22b584d';
-import { STOPS as NAMES, keysAt, caption, numbers, note, upText, timeText, slowText, num } from './words.js?v=b22b584d';
-import { gamepad } from '../gamepad/gamepad.js?v=b22b584d';
-import { touchSliders } from '../touch/slider.js?v=b22b584d';
+import * as M from './model.js?v=95825051';
+import { scene } from './scene.js?v=95825051';
+import { dots } from './dots.js?v=95825051';
+import { under } from './gas.js?v=95825051';
+import { STOPS as NAMES, keysAt, caption, numbers, note, upText, timeText, slowText, num } from './words.js?v=95825051';
+import { gamepad } from '../gamepad/gamepad.js?v=95825051';
+import { touchSliders } from '../touch/slider.js?v=95825051';
 
 const { clamp, mix, smooth, R } = M;
 const $ = (id) => document.getElementById(id);
@@ -40,7 +40,7 @@ function begin(n) { const p = places(n); S.balls = p.map((v, i) => M.newBall(v, 
 const inStream = (b) => !b.away && M.isUp(b);
 // Hands put n balls back over the tube, one over another. New ones come in from above, and ones not wanted go out that way.
 function put(n) {
-  if (grab) drop(); st.n = n; st.up = 0; const p = places(n), low = [...S.balls].filter((b) => !b.away).sort((a, b) => (inStream(b) - inStream(a)) || a.p[1] - b.p[1]);
+  if (grab) drop(); st.n = n; st.up = 0; const p = places(n), low = [...S.balls].sort((a, b) => (!!a.away - !!b.away) || (inStream(b) - inStream(a)) || a.p[1] - b.p[1]);      // one that is on its way out can be called back, so there are never more than three
   while (low.length < n) { const i = S.balls.length, used = new Set(S.balls.map((b) => b.dye)); let dye = 0; while (used.has(dye)) dye++; const b = M.newBall([0.24, 1.08 + 0.21 * (low.length - 1), 0], START[dye] || START[i % 3]); b.dye = dye; S.balls.push(b); low.push(b); }
   low.forEach((b, i) => { b.hands = i < n ? { to: p[i], t: 0 } : { to: [0.3, 1.25 + i * 0.21, 0], t: 0, out: true }; b.away = i >= n; b.held = b.hands.to; });
   if (reduced) { S.balls = low.slice(0, n); S.balls.forEach((b, i) => { b.p = [...p[i]]; b.v = [0, 0, 0]; b.w = [0, 0, 0]; b.held = null; b.hands = null; }); } D.forget(); touch();
@@ -104,6 +104,7 @@ function scaleBar() {
 }
 let push = M.WEIGHT;                                       // the air's push on the lower ball, averaged over a moment so that it can be read
 function sync() {
+  if (!st.play && stage) push = stage.s.F[1];      // with time held there is no moment to average over
   const i = Math.round(st.z), slow = slowAt(st.z), bar = scaleBar(), zi = $('zoom'), wait = busyHands() || !!grab, up = S.balls.filter(inStream).length;
   if (Math.abs(zi.value - st.z) > 0.0015) zi.value = st.z;
   zi.style.setProperty('--v', (st.z / LAST * 100) + '%'); const said = `${NAMES[i]}, ${slowText(slow)}, scale bar ${bar}`; if (shown.said !== said) { shown.said = said; zi.setAttribute('aria-valuetext', said); }
