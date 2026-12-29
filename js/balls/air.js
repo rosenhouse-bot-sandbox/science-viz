@@ -6,7 +6,7 @@
 //     K X (X - s) = p^2 (X + h^2),      s = (the ball's radius)^2 - h^2,   h: height above the ball's middle
 // This is zero flow at the skin, so nothing goes into a ball. K > 1 squeezes the air to a thinner, faster layer, as a jet that is narrower than
 // the ball makes. How fast the air rises follows from how much it was squeezed, so no air is made or lost. Eddies are added to p, not to the final place, so they too stay outside.
-import * as M from './model.js?v=95825051';
+import * as M from './model.js?v=bb6a838d';
 const { R, RHO, TUBE, clamp, mix, smooth, hash } = M;
 export const LOW = -0.07, TOP = 1.02, NY = 90, DY = (TOP - LOW) / (NY - 1);      // the heights at which paths are worked out: from inside the tube to where the air has thinned out
 export const LEAVE = 0.70, CLOSE = 1.34;                    // where the air leaves the back of a ball, and where it has closed again behind it, in radii above the middle

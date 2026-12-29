@@ -43,7 +43,7 @@ Push is momentum handed over. What a ball takes from the stream, the stream no l
 - The balls sway because the stream's eddies shake them. The lower one sways about three times a second and the upper one about half as often, never in step with a clock.
 - A ball turns because the air rubs it, more on the side where the stream is faster. A hollow ball in air keeps its turn for many seconds.
 - Air leaves a blower turning a little about the tube's axis. So the balls also turn round an upright axis, all the same way, the lower one about once in four seconds.
-- Balls bounce off the tube, the table, the panel, the clear sides and each other, and lose speed each time.
+- Balls bounce off the tube, the table, the wall behind, the clear sides and each other, and lose speed each time.
 - A hand moves the ball that it holds and nothing else. The other ball answers only through the air or by touch.
 
 ## One clock
@@ -77,4 +77,4 @@ Push is momentum handed over. What a ball takes from the stream, the stream no l
 - The far part of the skin is one even gray. Its atoms are too small there to be told apart.
 - The air is black between the molecules. There is nothing there.
 - The atoms of the ball's skin stand in no order. Soft vinyl is a jumble of long chains.
-- The table and the panel go dark when the view closes in. The lights are turned down so that the dots show. The panel says so.
+- The table and the wall go dark when the view closes in. The lights are turned down so that the dots show. The panel says so.

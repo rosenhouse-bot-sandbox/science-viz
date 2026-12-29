@@ -1153,7 +1153,7 @@ the screen is at the exhibit.
 - The hands that bring a ball, or take one away, are not drawn.
 - The ball's push has no memory: it follows from where the ball is now. A soft ball's own wobble is left out.
 - Molecules do not turn, and all kinds are the same size when they hit. The atoms of the ball's skin are in random places and stand still.
-- The exhibit's size is read off a film, and the ball's weight is that of a common beach ball.
+- The exhibit's size is read off a film, and the ball's weight is that of a common beach ball. The exhibit has a brightly lit, dotted backdrop. The page draws a plain wall there.
 
 ### Files and tests
 

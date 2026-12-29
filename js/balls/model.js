@@ -16,7 +16,7 @@ export const WEIGHT = MASS * G, VOLUME = 4 / 3 * Math.PI * R ** 3;
 export const INERT = MASS + RHO * VOLUME * 1.5;            // what has to be sped up with it: the vinyl, the air inside, and half as much air again outside
 export const SPIN_INERT = 2 / 3 * MASS * R * R;            // a hollow ball
 export const TUBE = { ri: 0.03895, ro: 0.04445, h: 0.20 };   // 3-inch PVC pipe, and how far it stands above the table
-export const TABLE = -TUBE.h, BACK = -0.27, SIDE = 0.37, FRONT = 0.25;      // the table's height, the back panel, the clear sides and the clear strip along the front
+export const TABLE = -TUBE.h, BACK = -0.27, SIDE = 0.37, FRONT = 0.25;      // the table's height, the wall behind, the clear sides and the clear strip along the front
 export const SPEEDS = { min: 10, max: 24, start: 20.5 };   // m/s at the tube's mouth
 export const MPH = 2.236936;
 

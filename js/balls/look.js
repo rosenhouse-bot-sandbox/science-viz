@@ -19,43 +19,40 @@ uniform vec3 uO[3], uP[3], uGlow; uniform vec4 uQ[3]; uniform vec3 uCol[18];
 out vec4 frag;
 const vec3 FARC = vec3(0.165, 0.190, 0.160);
 const float RB = float(BALL_R), RI = float(TUBE_RI), RO = float(TUBE_RO), FLOOR = float(TABLE_Y), BACK = float(BACK_Z), SIDE = float(SIDE_X), FRONT = float(FRONT_Z), HIGH = 0.86;
-const vec3 AMBER = vec3(1.0, 0.50, 0.095), LAMP = vec3(1.0, 0.95, 0.88);
+const vec3 WALL = vec3(0.036, 0.042, 0.056), LAMP = vec3(1.0, 0.95, 0.88);
 ${BALL}
 vec3 turn(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 float box(vec2 p, vec2 h, float w) { vec2 d = abs(p) - h; return smoothstep(w, -w, d.x) * smoothstep(w, -w, d.y); }
 uint mixup(uint h) { h ^= h >> 15; h *= 0x85ebca6bu; h ^= h >> 13; h *= 0xc2b2ae35u; return h ^ (h >> 16); }
 vec4 rnd4(ivec2 c) { uint h = mixup(uint(c.x) * 0x9e3779b9u ^ uint(c.y) * 0x5bd1e995u); return vec4(h & 255u, (h >> 8) & 255u, (h >> 16) & 255u, h >> 24) / 255.0; }
-// the lit panel behind, with a lamp every 3 cm
-vec3 panel(vec2 p, float w) {
-  vec2 q = (p - vec2(0.0, 0.33)) / 0.032, c = fract(q) - 0.5; float dots = exp(-dot(c, c) * 16.0), far = smoothstep(0.004, 0.018, w), glow = mix(dots, 0.19, far);
-  return AMBER * (0.42 + 0.95 * glow) * (1.0 - 0.35 * smoothstep(0.25, 0.75, length((p - vec2(0.0, 0.36)) * vec2(1.0, 0.8))));
-}
 // how much of the lamps' light the balls keep from a place
 float shade(vec3 p, vec3 n, int skip) {
   float a = 1.0; for (int i = 0; i < uN; i++) { if (i == skip) continue; vec3 v = uP[i] - p; float l = length(v); a *= 1.0 - 0.92 * clamp(dot(n, v) / l + 0.12, 0.0, 1.0) * min(1.0, RB * RB / (l * l)); } return a;
 }
 vec3 wallFar(vec3 d) { return mix(vec3(0.020, 0.022, 0.030), vec3(0.055, 0.055, 0.066), smoothstep(-0.25, 0.5, d.y)); }
+// the wall behind, plain so that nothing draws the eye from the balls: lighter where the lamps reach it, and a little darker behind each ball
+vec3 wall(vec2 p) { return WALL * (0.62 + 0.75 * smoothstep(1.15, 0.0, length((p - vec2(0.0, 0.42)) * vec2(0.8, 1.0)))) * shade(vec3(p, BACK), vec3(0, 0, 1), -1); }
 vec3 dyeAt(int i, vec3 n, float w, out float seam) {
   vec3 m = turn(vec4(-uQ[i].xyz, uQ[i].w), n); float r = length(m.xz), a = atan(m.z, m.x) / 6.2831853 + 0.5, k = a * 6.0, f = fract(k), edge = (0.5 - abs(f - 0.5)) * 1.0472 * r, cap = 0.33 - r; int j = int(floor(k)) % 6;
   int j2 = f < 0.5 ? (j + 5) % 6 : (j + 1) % 6; vec3 c = mix(uCol[i * 6 + j2], uCol[i * 6 + j], smoothstep(-w, w, edge * 2.0) * 0.5 + 0.5); float in1 = smoothstep(-w, w, cap);
   seam = max((1.0 - smoothstep(0.006, 0.006 + max(w, 0.012), edge)) * (1.0 - in1), 1.0 - smoothstep(0.004, 0.004 + max(w, 0.010), abs(cap))); return mix(c, vec3(0.86, 0.86, 0.84), in1);
 }
-// what a shiny thing mirrors, roughly: the lamps in the ceiling, the panel, the table and the balls
+// what a shiny thing mirrors, roughly: the lamps in the ceiling, the wall, the table and the balls
 vec3 mirror(vec3 p, vec3 d, int skip) {
   vec3 c = wallFar(d) * uRoom; if (d.y > 0.02) { vec2 q = p.xz + d.xz * (2.3 - p.y) / d.y; q.x = abs(q.x) - 0.75; c += LAMP * 7.0 * box(q - vec2(0.0, 0.9), vec2(0.32, 0.75), 0.10) * uLit; }
-  if (d.z < -0.01) { float t = (BACK - p.z) / d.z; vec2 q = p.xy + d.xy * t; if (t > 0.0) { float in1 = box(q - vec2(0.0, 0.33), vec2(SIDE, 0.53), 0.02); c = mix(c, panel(q, 0.02) * uRoom, in1); } }
-  if (d.y < -0.01) { float t = (FLOOR - p.y) / d.y; vec3 q = p + d * t; if (abs(q.x) < 1.3 && q.z < 0.3 && q.z > -0.34) c = vec3(0.42, 0.40, 0.38) * shade(q, vec3(0, 1, 0), -1) * uRoom; }
+  if (d.z < -0.01) { float t = (BACK - p.z) / d.z; vec2 q = p.xy + d.xy * t; if (t > 0.0) c = wall(q) * uRoom; }
+  if (d.y < -0.01) { float t = (FLOOR - p.y) / d.y; vec3 q = p + d * t; if (abs(q.x) < 1.3 && q.z < 0.3 && q.z > BACK) c = vec3(0.42, 0.40, 0.38) * shade(q, vec3(0, 1, 0), -1) * uRoom; }
   for (int i = 0; i < uN; i++) { if (i == skip) continue; vec3 o = p - uP[i]; float b = dot(o, d), q = b * b - dot(o, o) + RB * RB; if (q > 0.0 && b < 0.0) { vec3 n = (o + d * (-b - sqrt(q))) / RB; float s; c = mix(c, dyeAt(i, n, 0.02, s) * (0.25 + 0.45 * max(n.y, 0.0)) * uLit, smoothstep(0.0, 0.0012, q)); } }
   return c;
 }
-vec3 pipe(vec3 p, vec3 n) { float up = clamp((p.y - FLOOR) / 0.2, 0.0, 1.0); return vec3(0.80, 0.80, 0.78) * (0.34 + 0.20 * n.x * n.x + 0.42 * smoothstep(-0.9, 0.9, n.z * 0.8 + n.x * 0.35)) * mix(0.72, 1.0, up) * uRoom * mix(shade(p, normalize(n + vec3(0, 1, 0)), -1), 1.0, 0.3) + AMBER * 0.22 * max(0.0, -n.z + 0.55) * uRoom; }
+vec3 pipe(vec3 p, vec3 n) { float up = clamp((p.y - FLOOR) / 0.2, 0.0, 1.0); return vec3(0.80, 0.80, 0.78) * (0.34 + 0.20 * n.x * n.x + 0.42 * smoothstep(-0.9, 0.9, n.z * 0.8 + n.x * 0.35)) * mix(0.72, 1.0, up) * uRoom * mix(shade(p, normalize(n + vec3(0, 1, 0)), -1), 1.0, 0.3); }
 vec3 atoms(vec3 o, vec3 d, float t0, float px, vec3 dye, out float mixIn);
 vec3 skin(int i, vec3 o, vec3 d, float t, float px) {
   float uLit = uGlow[i];
   vec3 l = o + d * t, n = normalize(l * uK - vec3(0.0, 1.0, 0.0)), p = uP[i] + n * RB; float seam, w = px * uK; vec3 dye = dyeAt(i, n, w, seam), v = -d; if (uNM > 0.0) dye = mix(vec3(0.40, 0.45, 0.42), dye, uMark);
   if (seam > 0.0 && w < 0.03) n = normalize(n + 0.06 * seam * vec3(sin(p.y * 900.0), 0.0, cos(p.x * 900.0)) * smoothstep(0.03, 0.006, w) * smoothstep(0.0003, 0.0012, w));      // the puckers along a seam, which are not to be seen from close by
-  float dark = shade(p, n, i), low = clamp((p.y - FLOOR) / 0.12, 0.0, 1.0); vec3 up = LAMP * (0.44 + 0.44 * n.y) * dark, back = AMBER * 0.75 * pow(max(0.0, 0.42 - n.z), 1.5) * uRoom, under = vec3(0.24, 0.225, 0.21) * (0.5 - 0.5 * n.y) * mix(0.35, 1.0, low), front = vec3(0.16) * max(0.0, n.z);
-  vec3 c = dye * (up * uLit + back + under * uLit + front * uLit) * (1.0 - 0.20 * seam) + dye * dye * AMBER * 0.05 * uRoom;
+  float dark = shade(p, n, i), low = clamp((p.y - FLOOR) / 0.12, 0.0, 1.0); vec3 up = LAMP * (0.44 + 0.44 * n.y) * dark, under = vec3(0.24, 0.225, 0.21) * (0.5 - 0.5 * n.y) * mix(0.35, 1.0, low), front = vec3(0.16) * max(0.0, n.z);
+  vec3 c = dye * (up * uLit + under * uLit + front * uLit) * (1.0 - 0.20 * seam);
   float f = 0.035 + 0.965 * pow(1.0 - max(0.0, dot(n, v)), 5.0); c = mix(c, mirror(p, reflect(d, n), i), min(f, 0.55));
   if (uNM > 0.0) { float m; vec3 a = atoms(o, d, t, px, dye, m); c = mix(mix(vec3(FARC) * uLit, c, uMark), a, m); } return c;      // atoms too far off to be told apart are drawn as their average
 }
@@ -77,12 +74,11 @@ void main() {
   vec2 q = (gl_FragCoord.xy / uRes * 2.0 - 1.0 - uC) * uTan * vec2(uRes.x / uRes.y, 1.0); vec3 d = normalize(uFw + uRt * q.x + uUp * q.y); float ang = 2.0 * uTan / uRes.y / dot(d, uFw);
   vec3 c = wallFar(d) * uRoom + vec3(0.0016, 0.0020, 0.0036);
   if (uRoom > 0.002) {
-    // the lit panel in its frame
-    float t = (BACK - uCam.z) / d.z; if (d.z < 0.0 && t > 0.0) { vec2 p = uCam.xy + d.xy * t; float w = t * ang; vec2 m = p - vec2(0.0, 0.33); float inner = box(m, vec2(SIDE, 0.53), w), outer = box(m, vec2(SIDE + 0.022, 0.552), w); vec2 k = abs(m) - vec2(SIDE + 0.011, 0.541); float ridge = 1.0 - min(1.0, min(abs(k.x), abs(k.y)) / 0.011);
-      over(c, vec3(0.33, 0.335, 0.35) * (0.45 + 0.75 * ridge) * uRoom, outer); over(c, panel(p, w) * uRoom, inner); }
+    // the wall
+    float t = (BACK - uCam.z) / d.z; if (d.z < 0.0 && t > 0.0) c = wall(uCam.xy + d.xy * t) * uRoom;
     // the table
-    t = (FLOOR - uCam.y) / d.y; if (d.y < 0.0 && t > 0.0) { vec3 p = uCam + d * t; float w = t * ang / max(0.05, -d.y), in1 = smoothstep(-w, w, 0.30 - p.z) * smoothstep(-w, w, p.z + 0.34) * smoothstep(-w, w, 1.3 - abs(p.x)); if (in1 > 0.0) {
-      vec3 n = vec3(0, 1, 0); float r = length(p.xz), base = smoothstep(0.055, 0.12, r), dark = shade(p, n, -1) * mix(0.45, 1.0, base), glow = 0.55 * smoothstep(0.62, 0.0, p.z - BACK) * smoothstep(0.62, 0.25, abs(p.x)); vec3 k = vec3(0.56, 0.55, 0.53) * (LAMP * 0.62 * dark + AMBER * glow * mix(dark, 1.0, 0.4)) * uRoom;
+    t = (FLOOR - uCam.y) / d.y; if (d.y < 0.0 && t > 0.0) { vec3 p = uCam + d * t; float w = t * ang / max(0.05, -d.y), in1 = smoothstep(-w, w, 0.30 - p.z) * smoothstep(-w, w, p.z - BACK) * smoothstep(-w, w, 1.3 - abs(p.x)); if (in1 > 0.0) {
+      vec3 n = vec3(0, 1, 0); float r = length(p.xz), base = smoothstep(0.055, 0.12, r), dark = shade(p, n, -1) * mix(0.45, 1.0, base); vec3 k = vec3(0.56, 0.55, 0.53) * LAMP * 0.62 * dark * uRoom;
       vec3 e = reflect(d, n); float f = 0.045 + 0.95 * pow(1.0 - max(0.0, -d.y), 5.0); vec3 m = mirror(p, e, -1); float b = dot(p.xz, e.xz), a = dot(e.xz, e.xz), g = b * b - a * (dot(p.xz, p.xz) - RO * RO); if (g > 0.0 && b < 0.0) { float s = (-b - sqrt(g)) / a; vec3 h = p + e * s; if (h.y < 0.0) m = pipe(h, vec3(h.xz / RO, 0.0).xzy); } k = mix(k, m, min(0.5, f)); over(c, k, in1); } }
     // its white edge and blue front
     t = (0.30 - uCam.z) / d.z; if (d.z < 0.0 && t > 0.0) { vec2 p = uCam.xy + d.xy * t; float w = t * ang; if (p.y < FLOOR + w && abs(p.x) < 1.3 + w) { vec3 k = mix(vec3(0.030, 0.105, 0.30), vec3(0.42, 0.42, 0.41), smoothstep(-w, w, p.y - FLOOR + 0.034)); over(c, k * (0.55 + 0.25 * smoothstep(-0.5, 0.0, p.y - FLOOR)) * uRoom, smoothstep(w, -w, p.y - FLOOR) * smoothstep(w, -w, abs(p.x) - 1.3)); } }
@@ -102,8 +98,8 @@ void main() {
   }
   // the clear sides and the clear strip along the front: they show by their edges
   if (uRoom > 0.002) {
-    float t = (FRONT - uCam.z) / d.z; if (d.z < 0.0 && t > 0.0) { vec2 p = uCam.xy + d.xy * t; float w = t * ang, top = FLOOR + 0.12; if (abs(p.x) < SIDE + 0.004 && p.y > FLOOR && p.y < top + w) { c += vec3(0.010, 0.012, 0.012) * uRoom; c += vec3(0.20, 0.21, 0.20) * uRoom * smoothstep(0.0035 + w, 0.0035, abs(p.y - top + 0.0035)); }
-      for (float s = -1.0; s < 2.0; s += 2.0) if (p.y > FLOOR && p.y < 0.86) c += vec3(0.16, 0.17, 0.165) * uRoom * smoothstep(0.003 + w, 0.003, abs(p.x - s * SIDE)) * min(1.0, 0.004 / w); }
+    float t = (FRONT - uCam.z) / d.z; if (d.z < 0.0 && t > 0.0) { vec2 p = uCam.xy + d.xy * t; float w = t * ang, top = FLOOR + 0.12; if (abs(p.x) < SIDE + 0.004 && p.y > FLOOR && p.y < top + w) { c += vec3(0.010, 0.012, 0.012) * uRoom; c += vec3(0.10, 0.105, 0.10) * uRoom * smoothstep(0.0035 + w, 0.0035, abs(p.y - top + 0.0035)); }
+      for (float s = -1.0; s < 2.0; s += 2.0) if (p.y > FLOOR && p.y < 0.86) c += vec3(0.075, 0.08, 0.078) * uRoom * smoothstep(0.003 + w, 0.003, abs(p.x - s * SIDE)) * min(1.0, 0.004 / w); }
   }
   c = c / (1.0 + 0.22 * max(c.r, max(c.g, c.b))); c = pow(max(c, vec3(0)), vec3(0.4545)); c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5) - 0.5) / 255.0; frag = vec4(c, 1.0);
 }`;
