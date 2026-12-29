@@ -1,6 +1,6 @@
 // Colored shadows: the eyeball's shapes (millimeters) and its cones (micrometers), and which cone catches which photon.
 // Each corner carries its place (3), which way it faces (3), its stuff, and two spares.
-import * as M from './model.js?v=aab0c94e';
+import * as M from './model.js?v=99e01544';
 const { BALL, RETINA, CORNEA, IRIS, LENS_AT, CONE, mix, smooth } = M, D = Math.PI / 180;
 export const STUFF = { white: 0, retina: 1, dark: 2, edge: 3, cut: 4, iris: 5, cornea: 6, lens: 7 };
 const RIM = Math.acos(Math.sqrt(BALL * BALL - 5.8 ** 2) / BALL), FRONT = 62 * D;      // where the white meets the clear front, and where the retina ends, from the middle of the pupil
@@ -14,7 +14,7 @@ function join(parts) { const v = [], idx = []; for (const p of parts) { const o 
 const dir = (t, a) => [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)], scaled = (d, r) => d.map((q) => q * r);
 
 // The opening in the side that is left out, so that the inside shows: a rounded window. wide, high: half its size, as angles round the axis and along it.
-export const WINDOW = { wide: 74 * D, high: 47 * D, mid: 99 * D, n: 4 };
+export const WINDOW = { wide: 74 * D, high: 59 * D, mid: 91.5 * D, n: 4 };
 const edgeAt = (t) => { const c = Math.cos(t), s = Math.sin(t), k = Math.pow(Math.abs(c) ** WINDOW.n + Math.abs(s) ** WINDOW.n, -1 / WINDOW.n); return [WINDOW.mid + WINDOW.high * s * k, WINDOW.wide * c * k]; };
 export const inWindow = (theta, a) => (Math.abs(a) / WINDOW.wide) ** WINDOW.n + (Math.abs(theta - WINDOW.mid) / WINDOW.high) ** WINDOW.n < 1;
 
@@ -40,10 +40,10 @@ export function cone(sides, coarse = false) {
   return join([grid(sides, P.length - 1, (u, v) => { const i = Math.round(v * (P.length - 1)), a = 2 * Math.PI * u, [r, w] = P[i], p = P[Math.max(0, i - 1)], q = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l]; return [[r * Math.cos(a), r * Math.sin(a), w], [n[0] * Math.cos(a), n[0] * Math.sin(a), n[1]]]; }, 0)]);
 }
 export const rng = (seed) => { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-// The patch that is drawn cone by cone: a nearly even honeycomb behind the cut (X below 0), wide enough to fill the view. The first ones are nearest.
+// The patch that is drawn cone by cone: a nearly even honeycomb behind the cut (X below 0), wide enough to fill the view from where it comes in. The first ones are nearest.
 export function mosaic() {
   const r = rng(11), out = [], g = CONE.gap, h = g * Math.sqrt(3) / 2;
-  for (let j = 0; j < 62; j++) for (let i = -40; i <= 40; i++) { const x = -g * 0.5 - j * h, y = (i + (j % 2) / 2) * g; out.push([x + (r() - 0.5) * 0.9, y + (r() - 0.5) * 0.9]); }
+  for (let j = 0; j < 80; j++) for (let i = -58; i <= 58; i++) { const x = -g * 0.5 - j * h, y = (i + (j % 2) / 2) * g; out.push([x + (r() - 0.5) * 0.9, y + (r() - 0.5) * 0.9]); }
   out.sort((a, b) => Math.hypot(a[0] * 1.2, a[1]) - Math.hypot(b[0] * 1.2, b[1]));
   // S cones keep apart from each other; L and M come in no order
   const cones = []; for (const p of out) { let k = r() < M.SHARE[0] / (M.SHARE[0] + M.SHARE[1]) ? 0 : 1; if (r() < M.SHARE[2] * 1.9 && !cones.some((c) => c.k === 2 && Math.hypot(c.x - p[0], c.y - p[1]) < g * 3.1)) k = 2; cones.push({ x: p[0], y: p[1], k }); }

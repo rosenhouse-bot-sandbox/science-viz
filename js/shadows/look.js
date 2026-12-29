@@ -1,8 +1,8 @@
 // Colored shadows: the shaders. Three lamps are the only light in the room, so a place is described by how much of each lamp's light reaches it.
 // One matrix, uMix, turns those three amounts into the screen's red, green and blue, with the lamps' sliders in it. Those numbers can fall
 // below 0, because LEDs make purer colors than a screen can. The last step finds the nearest color that the screen has.
-import { LENS_AT, NODE, RETINA, BALL, CONE, CORNEA, WALL, STRAY_WALL, LUM, KNEE, TIP } from './model.js?v=aab0c94e';
-import { STUFF, WINDOW } from './eye.js?v=aab0c94e';
+import { IRIS, LENS_AT, NODE, RETINA, BALL, CONE, CORNEA, WALL, STRAY_WALL, LUM, KNEE, TIP } from './model.js?v=99e01544';
+import { STUFF, WINDOW } from './eye.js?v=99e01544';
 const f = (v, d = 5) => v.toFixed(d), v3 = (a) => `vec3(${a.map((v) => f(v)).join(', ')})`;
 export const PATCH = 12;      // the wall, as this many squares that send light back into the room
 
@@ -28,14 +28,16 @@ uniform vec3 uLo, uHi; uniform mat4 uPart[5];
 mat4 bones() { float w = 1.0 - aW.x - aW.y - aW.z - aW.w; return uPart[0] * w + uPart[1] * aW.x + uPart[2] * aW.y + uPart[3] * aW.z + uPart[4] * aW.w; }`;
 export const BODY_VS = `#version 300 es
 precision highp float; ${SKIN}
-uniform mat4 uVP; uniform vec3 uCam; out vec3 vP, vN, vL, vB; flat out float vM; out float vO, vH;
+uniform mat4 uVP; uniform vec3 uCam, uEyes[2]; uniform vec2 uGaze; out vec3 vP, vN, vL, vB; flat out float vM; out float vO, vH, vLip;
 ${LIGHT}
 void main() {
   vec3 l = mix(uLo, uHi, aP), n = vec3(aN, 1.0 - abs(aN.x) - abs(aN.y)); if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
-  mat4 b = bones(); vec3 p = (b * vec4(l, 1.0)).xyz; vP = p; vN = mat3(b) * normalize(n); vL = l; vM = aM.x; vO = aM.y / 255.0; vH = aW.x; vB = bounced(p, normalize(vN)); gl_Position = uVP * vec4(p - uCam, 1.0);
+  vL = l; for (int k = 0; k < 2; k++) {      // the lids go up and down with the eye, the upper one a little more than the lower one
+    vec3 d = l - uEyes[k]; float w = smoothstep(0.0225, 0.0140, length(d)) * smoothstep(0.004, -0.004, d.z) * mix(0.85, 0.97, smoothstep(-0.004, 0.004, d.y)), t = (uGaze[k] + 0.11) * w, c = cos(t), s = sin(t); l = uEyes[k] + vec3(d.x, d.y * c - d.z * s, d.y * s + d.z * c); }
+  mat4 b = bones(); vec3 p = (b * vec4(l, 1.0)).xyz; vP = p; vN = mat3(b) * normalize(n); vM = aM.x; vLip = aM.x > 1.5 && aM.x < 2.5 ? 1.0 : 0.0; vO = aM.y / 255.0; vH = aW.x; vB = bounced(p, normalize(vN)); gl_Position = uVP * vec4(p - uCam, 1.0);
 }`;
 export const BODY_FS = `#version 300 es
-precision highp float; in vec3 vP, vN, vL, vB; flat in float vM; in float vO, vH; out vec4 o; uniform vec3 uCam, uEyes[2], uKnee[10]; uniform vec4 uHole;
+precision highp float; in vec3 vP, vN, vL, vB; flat in float vM; in float vO, vH, vLip; out vec4 o; uniform vec3 uCam, uEyes[2], uKnee[10]; uniform vec4 uHole;
 ${LIGHT}${NOISE}
 void main() {
   float alpha = 1.0 - uHole.w * max(smoothstep(0.02, 0.35, vH), 1.0 - smoothstep(0.16, 0.24, distance(vP, uHole.xyz))); if (alpha < 0.004) discard;      // the head fades away as the view goes in to the eye
@@ -45,15 +47,17 @@ void main() {
     float crease = 0.0; for (int k = 0; k < 10; k++) { vec3 d = vL - uKnee[k]; float r = length(d); if (r < 0.013) { float w = d.y * 1000.0 + 0.25 * sin(d.x * 900.0) + 0.6 * (b - 0.5); crease += (exp(-w * w * 2.2) + 0.7 * exp(-(w - 2.3) * (w - 2.3) * 3.0) + 0.7 * exp(-(w + 2.2) * (w + 2.2) * 3.0)) * smoothstep(0.013, 0.004, r) * step(0.0, vN.z); } }
     base *= 1.0 - 0.30 * crease; base.gb *= 1.0 - 0.22 * crease; N = normalize(N + ((vec3(c, noise(vL * vec3(380.0, 900.0, 900.0) + 7.0), noise(vL * 700.0)) - 0.5) * 0.16 - vec3(0.0, 0.25 * crease, 0.0)) * fine); rough = 0.46;
     for (int k = 0; k < 2; k++) { vec3 d = vL - uEyes[k]; float s = sign(uEyes[k].x), x = (d.x * s + 0.001) / 0.023, y = (d.y - 0.0225 + 0.006 * x * x) / (0.0042 - 0.0018 * x), e = 1.0 - smoothstep(0.55, 1.15, length(vec2(x, y))); if (d.z < 0.0) base = mix(base, vec3(0.05, 0.03, 0.022), 0.85 * e * (0.7 + 0.5 * c)); }      // eyebrows
-    if (m == 1) { base = mix(vec3(0.60, 0.36, 0.30), vec3(0.72, 0.56, 0.50), 0.4); rough = 0.24; spec = 0.045; N = normalize(vN); } else if (m == 2) base = vec3(0.46, 0.17, 0.155);
+    if (m == 1) { base = mix(vec3(0.60, 0.36, 0.30), vec3(0.72, 0.56, 0.50), 0.4); rough = 0.24; spec = 0.045; N = normalize(vN); } else base = mix(base, vec3(0.46, 0.17, 0.155), smoothstep(0.15, 0.85, vLip));
   }
   else if (m == 3) { float w = noise(vL * vec3(1500.0, 700.0, 1500.0)); base = vec3(0.47, 0.49, 0.52) * (0.92 + 0.16 * mix(0.5, w, fine)); rough = 0.95; spec = 0.0; wrap = vec3(0.12); }
   else if (m == 4) { float w = noise(vL * vec3(1400.0, 500.0, 1400.0)); base = vec3(0.050, 0.060, 0.095) * (0.8 + 0.4 * mix(0.5, w, fine)); rough = 0.9; spec = 0.0; }
   else if (m == 5) { base = vL.y < 0.018 ? vec3(0.35) : vec3(0.045); rough = 0.6; }
   else { vec3 c = vec3(0.0, uEyes[0].y + 0.05, 0.01), t = vL - c; float w = atan(t.x, t.y + 0.02) * 60.0, s = noise(vec3(w * 3.0, t.z * 22.0, 3.0)), s2 = noise(vec3(w * 9.0, t.z * 30.0, 9.0)); base = vec3(0.055, 0.034, 0.024) * (0.45 + 0.9 * s + 0.4 * s2); rough = 0.42; spec = 0.045; N = normalize(N + vec3(s - 0.5, 0.0, s2 - 0.5) * 0.30); wrap = vec3(0.1); }
-  float open = vO, soft = m <= 2 ? 0.006 : 0.012; vec3 amt = vec3(0.0), hi = vec3(0.0); float a2 = rough * rough * rough * rough, nv = max(dot(N, V), 0.05);
+  if (!gl_FrontFacing && vH > 0.5) { o = vec4(uMix * (vec3(0.52, 0.24, 0.21) * bounced(vP, vec3(0.0, 0.0, -1.0))), 1.0) * alpha; return; }      // the pink lining behind the lids
+  float open = vO; for (int k = 0; k < 2; k++) { float d = distance(vL, uEyes[k]); base = mix(base, vec3(0.50, 0.24, 0.21), 1.0 - smoothstep(0.0130, 0.0142, d)); open = mix(max(open, 0.8), open, smoothstep(0.0155, 0.0200, d)); }      // the pink edges of the lids
+  float soft = m <= 2 ? 0.006 : 0.012; vec3 amt = vec3(0.0), hi = vec3(0.0), Nd = normalize(mix(normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), N, m <= 2 ? 0.35 : 1.0)); float a2 = rough * rough * rough * rough, nv = max(dot(N, V), 0.05);
   for (int i = 0; i < 3; i++) {
-    vec3 L = normalize(uQ[i] - vP), H = normalize(L + V); float c = clear(i, vP, normalize(vN), soft), e = lands(i, vP, N, wrap[i]), nh = max(dot(N, H), 0.0), q = nh * nh * (a2 - 1.0) + 1.0, fr = spec + (1.0 - spec) * pow(1.0 - max(dot(V, H), 0.0), 5.0);
+    vec3 L = normalize(uQ[i] - vP), H = normalize(L + V); float c = clear(i, vP, normalize(vN), soft), e = lands(i, vP, Nd, wrap[i]), nh = max(dot(N, H), 0.0), q = nh * nh * (a2 - 1.0) + 1.0, fr = spec + (1.0 - spec) * pow(1.0 - max(dot(V, H), 0.0), 5.0);
     amt[i] = e * c; hi[i] = lands(i, vP, N, 0.0) * c * a2 / (q * q) * fr / (4.0 * nv + 0.2);
   }
   vec3 up = vB * open * open; float edge = pow(1.0 - nv, 4.0) * (spec * 8.0 + (m == 3 || m == 4 ? 0.10 : 0.0));
@@ -114,7 +118,7 @@ export const EYE_VS = `#version 300 es
 precision highp float; layout(location = 0) in vec3 aP; layout(location = 1) in vec3 aN; layout(location = 2) in vec3 aM; uniform mat4 uVP; uniform mat3 uTurn; uniform vec3 uFrom; out vec3 vL, vN, vM, vV;      // uFrom: the camera, in the eye's own millimeters
 void main() { vL = aP; vN = aN; vM = aM; vV = uFrom - aP; gl_Position = uVP * vec4(uTurn * (aP - uFrom) * 0.001, 1.0); }`;
 export const EYE_FS = `#version 300 es
-precision highp float; in vec3 vL, vN, vM, vV; out vec4 o; uniform mat3 uMix; uniform vec3 uLit; uniform sampler2D uSeen, uVessels; uniform float uWide, uHalf, uPatch, uAlpha, uWhole, uZoom;      // uLit: the light from the wall at the eye. uHalf: how much of the near part of the back shows. uPatch: how far the cones have taken over
+precision highp float; in vec3 vL, vN, vM, vV; out vec4 o; uniform mat3 uMix; uniform vec3 uLit; uniform sampler2D uSeen, uVessels; uniform float uWide, uHalf, uPatch, uAlpha, uWhole, uShut;      // uLit: the light from the wall at the eye. uHalf: how much of the near part of the back shows. uPatch: how far the cones have taken over. uShut: how much of the opening in the side is still closed
 uniform int uPass; uniform vec3 uLevel, uTint[3];
 ${NOISE}
 const vec3 WHITE = vec3(0.84, 0.78, 0.72), BLOOD = vec3(0.30, 0.035, 0.020), NERVE = vec3(0.74, 0.50, 0.42), PIGMENT = vec3(0.040, 0.022, 0.014);
@@ -123,16 +127,16 @@ bool nearBack(vec3 p) { return p.x > 0.0 && acos(clamp(p.z / length(p), -1.0, 1.
 vec2 cell(vec2 p) { p /= ${f(CONE.gap, 3)}; vec2 s = vec2(1.0, 1.7320508), a = mod(p, s) - s * 0.5, b = mod(p + s * 0.5, s) - s * 0.5; float d = sqrt(min(dot(a, a), dot(b, b))); return vec2(d, 0.0); }      // how far from the middle of the nearest cone
 void main() {
   int m = int(vM.x + 0.5); vec3 N = normalize(vN), V = normalize(vV); if (dot(N, V) < 0.0) N = -N; float front = smoothstep(-0.9, 1.0, N.z), side = max(dot(N, V), 0.0); vec3 lit = uLit * (0.18 + 0.62 * front + 0.32 * side), c; float alpha = 1.0;
-  if (m == 0 || m == 1 || m == 2) { if (open(vL)) discard; bool nb = uWhole < 0.5 && nearBack(vL); if (uPass == 0 && nb && uHalf < 0.999) discard; if (uPass == 1) { if (!nb || uHalf <= 0.001) discard; alpha = uHalf; } }
-  if (m == 0) {      // the white of the eye, with thin red vessels that branch toward the front
-    vec3 w = vL + 0.9 * vec3(noise(vL * 0.9), noise(vL * 0.9 + 7.0), noise(vL * 0.9 + 13.0)); float px = length(fwidth(vL)), a = abs(noise(w * 0.55) - 0.5), t = (1.0 - smoothstep(0.004, 0.007 + px * 0.5, a)) * smoothstep(0.40, 0.62, noise(vL * 0.45 + 5.0)) * smoothstep(-6.0, 6.0, vL.z);
-    c = uMix * (lit * mix(WHITE, vec3(0.62, 0.20, 0.16), 0.45 * t) * smoothstep(${f(BALL)} + 0.3, ${f(BALL)} - 0.6, vL.z)); }
+  if (m == 0 || m == 1 || m == 2) { if (open(vL)) { if (uPass == 0 ? uShut < 0.999 : uShut <= 0.001 || uShut >= 0.999) discard; if (uPass == 1) alpha = uShut; } else { bool nb = uWhole < 0.5 && nearBack(vL); if (uPass == 0 && nb && uHalf < 0.999) discard; if (uPass == 1) { if (!nb || uHalf <= 0.001) discard; alpha = uHalf; } } }
+  if (m == 0) {      // the white of the eye, with a few thin red vessels
+    vec3 w = normalize(vL); vec2 q = vec2(dot(w, vec3(-0.42, 0.30, 0.86)), dot(w, vec3(0.18, 0.95, -0.25))); float t = texture(uVessels, q * 0.36 + vec2(0.52, 0.5)).r;
+    c = uMix * (lit * mix(WHITE, vec3(0.62, 0.20, 0.16), 0.5 * t) * smoothstep(${f(BALL)} + 0.3, ${f(BALL)} - 0.6, vL.z)); }
   else if (m == 1) {      // the retina, with the picture that the lens throws on it
     vec3 d = vec3(0.0, 0.0, ${f(NODE)}) - vL; vec2 uv = d.xy / d.z / uWide; float in1 = smoothstep(1.0, 0.96, max(abs(uv.x), abs(uv.y))) * step(0.0, d.z), away = acos(clamp(-vL.z / ${f(RETINA)}, -1.0, 1.0)); vec2 disc = vec2(atan(vL.y, -vL.x), 0.0); vec4 ves = texture(uVessels, vec2(vL.x, vL.y) / length(vL.xy + 1e-6) * away / 2.2 * 0.5 + 0.5);
     vec3 pic = textureLod(uSeen, uv * 0.5 + 0.5, 0.0).rgb * in1 * smoothstep(1.9, 0.5, away), skin = vec3(0.62, 0.50, 0.46); skin = mix(skin, vec3(0.30, 0.10, 0.08), ves.r * 0.85); skin = mix(skin, vec3(0.85, 0.72, 0.62), ves.g);
     c = pic * skin * (1.0 - 0.93 * uPatch) + uMix * (uLit * mix(vec3(0.030, 0.009, 0.006), vec3(0.012, 0.003, 0.002), ves.r)) * (0.6 + 0.5 * side);
     vec2 q = vL.xy * 1000.0; float px = length(fwidth(q)), dots = 1.0 - smoothstep(0.6, 2.4, px); if (dots > 0.0) { float e = cell(q).x, h = hash3(vec3(floor(q / ${f(CONE.gap, 2)}), 1.0)); c *= mix(1.0, (0.35 + 1.0 * smoothstep(0.48, 0.30, e)) * (0.8 + 0.4 * h), dots); }
-    float keep = 1.0 - uPatch * (1.0 - smoothstep(165.0, 195.0, -q.x)) * (1.0 - smoothstep(118.0, 145.0, abs(q.y))); alpha *= keep;
+    float keep = 1.0 - uPatch * (1.0 - smoothstep(225.0, 255.0, -q.x)) * (1.0 - smoothstep(185.0, 212.0, abs(q.y))); alpha *= keep;
   }
   else if (m == 2) c = uMix * (lit * vec3(0.045, 0.026, 0.020));
   else if (m == 3) { float r = vM.y, g = noise(vL * 9.0); vec3 k = r < 10.66 ? NERVE : r < 10.90 ? BLOOD * (0.7 + 0.6 * g) : WHITE * (0.82 + 0.2 * noise(vec3(vL.xy * 3.0, r * 22.0))); c = uMix * (uLit * k * (0.55 + 0.35 * side)); }
@@ -146,14 +150,15 @@ void main() {
     alpha *= 1.0 - uHalf; if (uPass == 0 && alpha < 0.999) discard; if (uPass == 1 && alpha >= 0.999) discard; c = uMix * (uLit * k * 0.80);
   }
   else if (m == 5) { float r = vM.y, a = vM.z, s = noise(vec3(cos(a) * 26.0, sin(a) * 26.0, r * 0.7)), s2 = noise(vec3(cos(a) * 60.0, sin(a) * 60.0, r * 1.5)), k = smoothstep(2.0, 2.25, r) * smoothstep(5.95, 5.4, r); c = uMix * (lit * mix(vec3(0.10, 0.045, 0.022), vec3(0.42, 0.22, 0.11), clamp(0.25 + 0.6 * s + 0.4 * (s2 - 0.5) + 0.25 * smoothstep(3.6, 2.4, r), 0.0, 1.0)) * (0.25 + 0.75 * k)); if (vL.z < ${f(CORNEA.z)} && open(vL)) discard; }
-  else { float fr = 0.025 + 0.6 * pow(1.0 - side, 4.0); vec3 R = reflect(-V, N); float seen = smoothstep(-0.05, 0.25, R.z); c = uMix * (uLit * fr * (0.35 + 0.65 * seen)); alpha = m == 6 ? fr * 0.5 : 0.03 + 0.14 * pow(1.0 - side, 2.0); if (m == 7 && dot(V, vec3(0.0, 0.0, 1.0)) > 0.0) { alpha = 0.94; c = uMix * (uLit * (0.004 + 0.4 * fr * seen)); } o = vec4(c, alpha) * uAlpha; return; }
+  else { float fr = 0.025 + 0.6 * pow(1.0 - side, 4.0); vec3 R = reflect(-V, N); float seen = smoothstep(-0.05, 0.25, R.z); c = uMix * (uLit * fr * (0.35 + 0.65 * seen)); alpha = m == 6 ? fr * 0.5 : 0.05 + 0.30 * pow(1.0 - side, 1.5); if (m == 7 && V.z > 0.0 && length(vL.xy + V.xy * (${f(IRIS.z)} - vL.z) / V.z) < 2.3) {      /* through the pupil the inside is dark */ alpha = 0.94; c = uMix * (uLit * (0.004 + 0.4 * fr * seen)); } o = vec4(c, alpha) * uAlpha; return; }
   if (alpha < 0.004) discard; o = vec4(c * alpha, alpha) * uAlpha;
 }`;
 
 // ---- the cones, in micrometers from the middle of the patch
 export const CONE_VS = `#version 300 es
 precision highp float; layout(location = 0) in vec3 aP; layout(location = 1) in vec3 aN; layout(location = 3) in vec4 aI; uniform mat4 uVP; uniform mat3 uTurn; uniform vec3 uFrom; out vec3 vL, vN, vV; flat out vec2 vK;      // aI: x, y, kind, glow. uFrom: the camera from the patch, in µm
-void main() { vec3 p = vec3(aP.xy + aI.xy, -aP.z); vL = vec3(aP.xy, aP.z); vN = vec3(aN.xy, -aN.z); vV = uFrom - p; vK = aI.zw; gl_Position = uVP * vec4(uTurn * (p - uFrom) * 1e-6, 1.0); vL.x = p.x; }`;
+void main() { vec3 p = vec3(aP.xy + aI.xy, -aP.z - 1.6); p.z += dot(aI.xy, aI.xy) * 4.785e-5;      // the patch follows the curve of the retina
+  vL = vec3(aP.xy, aP.z); vN = vec3(aN.xy, -aN.z); vV = uFrom - p; vK = aI.zw; gl_Position = uVP * vec4(uTurn * (p - uFrom) * 1e-6, 1.0); vL.x = p.x; }`;
 export const CONE_FS = `#version 300 es
 precision highp float; in vec3 vL, vN, vV; flat in vec2 vK; out vec4 o; uniform vec3 uTint[3], uLevel; uniform float uShow, uGain;
 void main() {

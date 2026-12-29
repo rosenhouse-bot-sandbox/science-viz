@@ -52,7 +52,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 .play{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:rgba(234,240,255,.09);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
 @media (hover:hover){.play:hover{background:rgba(234,240,255,.18)}}
 .play .i-pause{display:none}.play[aria-pressed="true"] .i-play{display:none}.play[aria-pressed="true"] .i-pause{display:block}
-/* at the Cones scale only: time, and which light */
+/* at the Cones scale only: time, and (under the caption) which light */
 .cones{display:grid;gap:10px}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .pick button{font:inherit;font-weight:600;font-size:0.875rem;color:var(--ink);background:rgba(234,240,255,.10);border:1px solid var(--line);border-radius:12px;min-block-size:44px;padding:0 8px;cursor:pointer}
@@ -113,9 +113,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 .chart{margin:0;display:grid;gap:4px}
 .chart canvas{display:block;width:100%;height:auto;aspect-ratio:672/206}
 .chart figcaption{font-size:0.75rem;line-height:1.35;color:var(--ink3)}
-.key{display:flex;flex-wrap:wrap;gap:4px 14px;padding-top:9px;border-top:1px solid var(--line);font-size:0.75rem;color:var(--ink2);align-items:center}
-.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.key .l{background:var(--l)}.key .m{background:var(--m)}.key .s{background:var(--s)}
+.nums.kinds dd::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--l)}   /* the color that marks each kind of cone */
+.nums.kinds div:nth-child(2) dd::before{background:var(--m)}
+.nums.kinds div:nth-child(3) dd::before{background:var(--s)}
 @media (max-width:899px){.nums{grid-template-columns:repeat(3,1fr)}}
 
 /* ---- tablets and touch (see CLAUDE.md, "Tablets") ---- */

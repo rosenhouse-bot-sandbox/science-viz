@@ -1,18 +1,18 @@
 // Colored shadows: the controller. One number, the zoom, sets how close the picture is: 0 is the room, 3 is a patch of cones at the back of one eye.
 // The visitor moves the hand, chooses the place on the wall that the person looks at, and sets the lamps. Everything on the screen follows from those.
-import * as M from './model.js?v=aab0c94e';
-import { unpack } from './body.js?v=aab0c94e';
-import { figure, inside, HAND } from './figure.js?v=aab0c94e';
-import { scene } from './scene.js?v=aab0c94e';
-import { photons } from './eye.js?v=aab0c94e';
-import { chart, hueOf } from './chart.js?v=aab0c94e';
-import { STOPS as NAMES, KEYS, MIXES, TIME, caption, numbers, note, chartWords, mixName, stateOf, colorName } from './words.js?v=aab0c94e';
-import { gamepad } from '../gamepad/gamepad.js?v=aab0c94e';
-import { touchSliders } from '../touch/slider.js?v=aab0c94e';
+import * as M from './model.js?v=99e01544';
+import { unpack } from './body.js?v=99e01544';
+import { figure, inside, HAND } from './figure.js?v=99e01544';
+import { scene } from './scene.js?v=99e01544';
+import { photons } from './eye.js?v=99e01544';
+import { chart, hueOf } from './chart.js?v=99e01544';
+import { STOPS as NAMES, MIXES, TIME, caption, numbers, note, chartWords, mixName, stateOf, colorName } from './words.js?v=99e01544';
+import { gamepad } from '../gamepad/gamepad.js?v=99e01544';
+import { touchSliders } from '../touch/slider.js?v=99e01544';
 
 const { clamp, mix, smooth, sub, add, dot, cross, unit, len, START } = M;
 const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const STAMP = 'aab0c94e';      // written by tests/stamp.mjs
+const STAMP = '99e01544';      // written by tests/stamp.mjs
 const cv = $('view'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
 const lerp3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)], D = Math.PI / 180;
 
@@ -35,14 +35,18 @@ function work(n = 24) {
   now1 = { open, a, full, wall: sum.map((v) => v * (1 + M.STRAY_WALL)), state: stateOf(open, st.on), alone, catches: M.catches(a), away: len(sub([...st.spot, 0], F.eye.at)) };
 }
 const single = () => (st.one && now1.alone && now1.state.some((s) => s === 'on' || s === 'part') ? now1.alone : null);
-function findSpots() { spots = F.places(); }
+// The places for the buttons. A lamp that is off lights nothing, so whether something blocks it makes no difference.
+function findSpots() {
+  const all = F.places(), on = st.on.reduce((s, v, i) => s + (v >= 0.02 ? 1 << i : 0), 0);
+  spots = all.map((_, m) => (m & ~on ? null : all.map((q, k) => ((k & on) === m ? q : null)).reduce((a, q) => (q && (!a || q.score > a.score) ? q : a), null)));
+}
 
 // ---- the camera. For each scale: what it looks at, from which side, how far off, and what must fit in the free part of the screen (m).
 function stopAt(k) {
   const e = F.eye, inEye = (az, el) => add(add(e.x.map((v) => v * Math.sin(az) * Math.cos(el)), e.y, Math.sin(el)), e.z, Math.cos(az) * Math.cos(el));
-  if (k === 0) { const at = [-0.05, 1.42, 1.46], cam = [3.45, 1.50, 2.45]; return { at, dir: unit(sub(cam, at)), dist: len(sub(cam, at)), w: 3.55, h: 2.75 }; }
+  if (k === 0) { const at = [-0.05, 1.42, 1.46], cam = [3.45, 1.50, 2.45]; return { at, dir: unit(sub(cam, at)), dist: len(sub(cam, at)), w: 3.75, h: 2.75 }; }
   if (k === 1) { const c = M.shadowOf(2, F.T.hand, st.apart), at = lerp3([c[0] + 0.03, c[1] + 0.04, 0], F.T.hand, 0.30), cam = [0.27, 1.63, F.T.z - 0.03]; return { at, dir: unit(sub(cam, at)), dist: len(sub(cam, at)), w: 0.50 + 1.25 * M.shift(st.d, st.apart) + 0.50 * st.d, h: 0.50 + 0.50 * st.d }; }
-  if (k === 2) return { at: add(e.at, e.z, -0.0002), dir: inEye(36 * D, 15 * D), dist: 0, w: 0.0290, h: 0.0265 };
+  if (k === 2) return { at: add(e.at, e.z, -0.0002), dir: inEye(62 * D, 15 * D), dist: 0, w: 0.0290, h: 0.0265 };
   return { at: add(e.at, e.z, -(M.RETINA + 0.012) / 1000), dir: inEye(66 * D, 17 * D), dist: 0, w: 104e-6, h: 60e-6 };
 }
 const NARROW = 0.24;                         // the camera's own angle at the last two scales (the tangent of half of it, for the free part)
@@ -70,8 +74,14 @@ function lines() {
   const far = 1 - smooth(1.5, 1.85, z); if (far > 0) for (let i = 0; i < 3; i++) { if (st.on[i] < 0.02) continue; const q = M.lampAt(i, st.apart), from = add(p, sub(q, p), 0.004), s = F.S.hit(p, q), end = s < 1 ? lastHit(q, p) : from; out.push({ a: rel(q), b: rel(end), w: wd, c: LAMP_COLOR[i], s: 0.62 * far * Math.sqrt(clamp(st.on[i] / START, 0, 1.4)), fade: 0 }); }
   const lit = [0, 1, 2].filter((i) => now1.a[i] > 0.06 * Math.max(...now1.a) && now1.a[i] > 0.05), show = 1 - smooth(2.80, 2.95, z); if (!lit.length || show <= 0) return out;
   // Every lamp's light goes to every part of the pupil. The lines take turns, so that each lamp's light can be followed.
-  const e = F.eye, close = smooth(1.35, 1.8, z), base = sub(e.at, view.cam), x = view.height * 0.0018 * smooth(2.0, 2.4, z), put = ([h, w]) => add(add(add(base, e.y, h / 1000), e.z, w / 1000), e.x, x), D0 = now1.away * 1000;
-  HEIGHTS.forEach((h, k) => { const i = lit[k % lit.length], r = M.ray(h, D0), s = show * mix(0.20, 0.80, close) * Math.sqrt(clamp(now1.a[i], 0, 1.4)), c = one1 ? one1.css : LAMP_COLOR[i], w = wd * mix(0.7, 1, close); let from = rel(p); for (const q of r.at) { const to = put(q); out.push({ a: from, b: to, w, c, s, fade: 0 }); from = to; } });
+  // Where they lie closer together than they are wide, their light adds up, so there they take the color of the place.
+  const e = F.eye, close = smooth(1.35, 1.8, z), base = sub(e.at, view.cam), x = view.height * 0.0018 * smooth(2.0, 2.4, z), put = ([h, w]) => add(add(add(base, e.y, h / 1000), e.z, w / 1000), e.x, x), D0 = now1.away * 1000, w = wd * mix(0.7, 1, close);
+  const all = one1 ? one1.css : M.onScreen(now1.a), top = Math.max(...all), sum = all.map((v) => v / top), s = show * mix(0.22, 0.85, close) * Math.sqrt(clamp(Math.max(...now1.a), 0, 1.4)), LEG = [...Array.from({ length: 17 }, (_, j) => 1 - 0.8 ** j), 1];
+  HEIGHTS.forEach((h, k) => {
+    const own = one1 ? sum : LAMP_COLOR[lit[k % lit.length]], line = (a, b, gap) => { const t = smooth(0.8, 3.2, gap * view.k / 1000 * view.dpr / (2 * w)); out.push({ a, b, w, c: own.map((v, i) => mix(sum[i], v, t)), s, fade: 0 }); };
+    const [p0, p1, p2] = M.ray(h, D0).at.map(put); line(rel(p), p0, 0.35); line(p0, p1, 0.35);
+    for (let j = 0; j < LEG.length - 1; j++) { const at = (f) => lerp3(p1, p2, f); line(at(LEG[j]), at(LEG[j + 1]), 0.33 * (1 - (LEG[j] + LEG[j + 1]) / 2)); }
+  });
   return out;
 }
 let one1 = null;
@@ -85,30 +95,30 @@ function streaks(show) {      // each line is one photon on its way in, left on 
 // ---- drawing
 let moving = false;
 function draw() {
-  sizeCanvas(); work(moving ? 12 : 24); aim(st.z); const z = st.z, ck = `${st.hand}|${st.d}|${st.apart}|${F.yaw.toFixed(4)}|${F.pitch.toFixed(4)}`, soft = clamp(M.blur(st.d) / 0.07), n = Math.round(moving ? mix(9, 24, soft) : mix(22, 64, soft)); if (cast.key !== ck || cast.n < n) { picture.cast(F.T, st.apart, n); cast.key = ck; cast.n = n; }
+  sizeCanvas(); work(moving ? 12 : 24); aim(st.z); const z = st.z, ck = `${st.hand}|${st.d}|${st.apart}|${F.yaw.toFixed(4)}|${F.pitch.toFixed(4)}`, soft = clamp(M.blur(st.d) / 0.07), n = Math.round((moving ? mix(9, 24, soft) : mix(40, 80, soft)) * (fixedScale && fixedScale < 0.9 ? 0.45 : 1)); if (cast.key !== ck || cast.n < n) { picture.cast(F.T, st.apart, n); cast.key = ck; cast.n = n; }
   one1 = single(); if (one1) one1.css = hueOf(one1.nm); const mixNow = new Float32Array(9); for (let i = 0; i < 3; i++) for (let c = 0; c < 3; c++) mixNow[3 * i + c] = M.RGB[i][c] * st.on[i] / START * M.EXPOSE;
-  if (z > 1.1) { const lk = `${ck}|${st.spot}|${st.on}`, m = moving ? 2 : 6; if (cast.look !== lk || cast.m < m) { picture.look(F.eye, [...st.spot, 0], mixNow, m); cast.look = lk; cast.m = m; } }
-  const fadeHead = smooth(1.5, 1.8, z), e = F.eye, lit = [0, 1, 2].map((i) => 0.55 * M.lands(i, [st.spot[0] * 0.5, 1.4, 0], [0, 0, 1], st.apart)), cones = smooth(2.80, 2.88, z), steady = one1 ? one1.catches : now1.catches, level = steady.map((v, k) => clamp(v / WHITE[k], 0, 1.5)), run = smooth(2.84, 2.96, z);
-  picture.draw(view, { mix: mixNow, room: 1 - 0.8 * smooth(1.6, 1.95, z), hole: [...e.at, fadeHead], eyes: [{ ...F.left, whole: true, show: 1 - fadeHead }, { ...e, show: 1 }], half: 1 - smooth(2.2, 2.5, z), patch: cones, lit, spill: 0.055 * (1 - smooth(1, 1.6, z)),
+  if (z > 1.1) { const lk = `${ck}|${st.spot}|${st.on}`, m = moving ? 2 : fixedScale && fixedScale < 0.9 ? 6 : 12; if (cast.look !== lk || cast.m < m) { picture.look(F.eye, [...st.spot, 0], mixNow, m); cast.look = lk; cast.m = m; } }
+  const fadeHead = smooth(1.5, 1.8, z), e = F.eye, lit = [0, 1, 2].map((i) => 0.55 * M.lands(i, [st.spot[0] * 0.5, 1.4, 0], [0, 0, 1], st.apart)), cones = smooth(2.85, 2.92, z), steady = one1 ? one1.catches : now1.catches, level = steady.map((v, k) => clamp(v / WHITE[k], 0, 1.5)), run = smooth(2.84, 2.96, z);
+  picture.draw(view, { mix: mixNow, room: 1 - 0.8 * smooth(1.6, 1.95, z), hole: [...e.at, fadeHead], shut: 1 - fadeHead, eyes: [{ ...F.left, whole: true, show: 1 - fadeHead }, { ...e, show: 1 }], half: 1 - smooth(2.2, 2.5, z), patch: cones, lit, spill: 0.055 * (1 - smooth(1, 1.6, z)),
     ring: z < 1.9 && !bare ? { at: st.spot, r: Math.max(0.011, 9 / view.k * 1.0), px: Math.max(0.011, 9 / view.k) * view.k * view.dpr, show: 1 - smooth(1.5, 1.85, z) } : null, lines: [...lines(), ...(run > 0 ? streaks(run) : [])], glow: P.glow, level }); drawn.z = z; drawn.t = st.t;
 }
 
 // ---- the panel
 const shown = {}, set = (id, text) => { if (shown[id] !== text) { shown[id] = text; $(id).textContent = text; } };
 const fmtLen = (m) => { const [k, u] = [[1, 'm'], [1e-2, 'cm'], [1e-3, 'mm'], [1e-6, 'µm']].find(([k]) => m >= k * 0.999) || [1e-6, 'µm']; return `${+(m / k).toPrecision(1)} ${u}`; };
-function scaleBar() {
-  const want = 96 / view.k, e = Math.pow(10, Math.floor(Math.log10(want))), n = want / e >= 5 ? 5 : want / e >= 2 ? 2 : 1, l = n * e;
-  $('scaleBar').style.width = (l * view.k).toFixed(1) + 'px'; const text = fmtLen(l); set('scaleText', text); return text;
+function scaleBar() {      // as far as Shadows it measures the wall, at the place looked at
+  const wall = H / 2 / view.tan / dot(sub([...st.spot, 0], view.cam), view.fw), k = wall > 0 && st.z < 1.5 ? Math.exp(mix(Math.log(wall), Math.log(view.k), smooth(1.05, 1.5, st.z))) : view.k, want = 96 / k, e = Math.pow(10, Math.floor(Math.log10(want))), n = want / e >= 5 ? 5 : want / e >= 2 ? 2 : 1, l = n * e;
+  $('scaleBar').style.width = (l * k).toFixed(1) + 'px'; const text = fmtLen(l) + (st.z < 1.25 ? ' on the wall' : ''); set('scaleText', text); return text;
 }
 const inches = (m) => { const v = m / 0.0254; return v < 24 ? `${Math.round(v)} in` : `${(v / 12).toFixed(1)} ft`; };
 function slide(id, v, text) { const e = $(id); if (Math.abs(+e.value - v) > +e.step * 0.6) e.value = v; const lo = +e.min, hi = +e.max, p = `${((clamp(v, lo, hi) - lo) / (hi - lo) * 100).toFixed(2)}%`; if (shown[`p${id}`] !== p) { shown[`p${id}`] = p; e.style.setProperty('--v', p); } if (text !== undefined) { set(`${id}V`, text); if (shown[`t${id}`] !== text) { shown[`t${id}`] = text; e.setAttribute('aria-valuetext', text); } } }
 function sync() {
   const i = Math.round(st.z), bar = scaleBar(), said = `${NAMES[i]}, scale bar ${bar}`; slide('zoom', st.z); if (shown.said !== said) { shown.said = said; $('zoom').setAttribute('aria-valuetext', said); }
-  if (shown.stop !== i) { shown.stop = i; for (const b of $('stops').children) b.setAttribute('aria-current', String(+b.dataset.i === i)); [...$('zticks').children].forEach((t, k) => t.classList.toggle('on', k === i)); $('coneRow').hidden = i < 3; [...$('key').children].forEach((e) => { e.hidden = !KEYS[i].includes(e.dataset.k); }); $('key').hidden = !KEYS[i].length; set('chartCap', chartWords(i)); $('chart').setAttribute('aria-label', chartWords(i)); set('note', note(i)); set('capScale', NAMES[i]); }
+  if (shown.stop !== i) { shown.stop = i; for (const b of $('stops').children) b.setAttribute('aria-current', String(+b.dataset.i === i)); [...$('zticks').children].forEach((t, k) => t.classList.toggle('on', k === i)); $('coneRow').hidden = $('pickRow').hidden = i < 3; $('nums').classList.toggle('kinds', i === 3); set('chartCap', chartWords(i)); $('chart').setAttribute('aria-label', chartWords(i)); set('note', note(i)); set('capScale', NAMES[i]); }
   const pl = st.play ? 'Pause' : 'Play'; if (shown.play !== pl) { shown.play = pl; $('play').setAttribute('aria-pressed', String(st.play)); $('play').setAttribute('aria-label', pl); }
   M.LAMPS.forEach((l, k) => slide(`on${k}`, st.on[k], `${Math.round(100 * st.on[k])}%`)); slide('far', st.d, inches(st.d)); slide('apart', st.apart, inches(st.apart));
-  const o = { ...now1, one: single(), white: WHITE }, look = colorName(now1.a), key = `${i}|${o.state}|${o.open}|${look}|${colorName(o.wall)}|${!!o.one}|${o.alone && Math.round(o.alone.nm)}|${i === 3 ? o.catches.map((v) => v.toPrecision(3)) : ''}|${i === 2 ? o.away.toFixed(2) : ''}|${st.on}`;
-  if (shown.cap !== key) { shown.cap = key; const [a, b] = caption(i, o); set('capTitle', a); set('capBody', b); numbers(i, o).forEach(([v, k], n) => { set(`n${n + 1}v`, v); set(`n${n + 1}k`, k); }); drawChart(i, { ...o, catches: o.one ? o.one.catches : o.catches }); }
+  const o1 = single(), o = { ...now1, one: o1, white: WHITE, catches: o1 ? o1.catches : now1.catches }, look = colorName(now1.a), key = `${i}|${o.state}|${o.open}|${look}|${colorName(o.wall)}|${!!o.one}|${o.alone && Math.round(o.alone.nm)}|${i === 3 ? o.catches.map((v) => v.toPrecision(3)) : ''}|${i === 2 ? o.away.toFixed(2) : ''}|${st.on}`;
+  if (shown.cap !== key) { shown.cap = key; const [a, b] = caption(i, o); set('capTitle', a); set('capBody', b); numbers(i, o).forEach(([v, k], n) => { set(`n${n + 1}v`, v); set(`n${n + 1}k`, k); }); drawChart(i, o); }
   const css = M.css(M.onScreen(now1.a)); if (shown.dot !== css) { shown.dot = css; $('dot').style.background = css; }
   const bits = o.state.reduce((s, v, k) => s + (v === 'on' ? 1 << k : 0), 0), pure = !o.state.includes('part'), sk = `${bits}|${pure}|${spots.map((s) => (s ? 1 : 0))}|${st.on}`;
   if (shown.sw !== sk) { shown.sw = sk; for (const b of $('mixes').children) { const m = +b.dataset.m, a = [0, 1, 2].map((k) => st.on[k] / START * ((m >> k & 1) + M.STRAY_WALL)), real = [0, 1, 2].every((k) => !(m >> k & 1) || st.on[k] >= 0.02); b.firstChild.style.background = M.css(M.onScreen(a)); b.disabled = !(real && spots[m]); b.setAttribute('aria-pressed', String(pure && real && m === bits)); } }
@@ -221,7 +231,7 @@ measure();
 async function start() {
   if (!gl) throw new Error('This browser does not offer WebGL 2.');
   const r = await fetch(new URL(`../../shadows/data/body.bin${STAMP ? `?v=${STAMP}` : ''}`, import.meta.url)); if (!r.ok) throw new Error('body.bin did not load');
-  B = unpack(await r.arrayBuffer()); F = figure(B); picture = scene(gl, B); P = photons(picture.cones, SHOWN);
+  B = unpack(await r.arrayBuffer()); F = figure(B); picture = scene(gl, B, !(fixedScale && fixedScale < 0.9)); P = photons(picture.cones, SHOWN);
   F.set(st); findSpots(); if (spots[3]) st.spot = spots[3].p; settle();
 }
 const ready = start().catch((e) => oops(e, 'The 3D picture could not start on this device.'));

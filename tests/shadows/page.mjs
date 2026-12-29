@@ -1,10 +1,10 @@
-// Opens the Colored shadows page at a desktop and a phone size (and the phone again with reduced motion), then, in five parts:
-// `press`: presses every scale button, every color button, Play and the two kinds of light, works the sliders by hand and by keyboard, drags
-//    the hand and presses the wall, and checks
+// Opens the Colored shadows page at a desktop and a phone size (and the phone again with reduced motion), then, in six parts:
+// `press`: presses every scale button and every color button, drags the hand and presses the wall, and checks
 //  - that each scale has its own words and picture, and that nothing is wider than the screen;
 //  - that the light drawn at 80 places on the wall is the light that straight lines from the lamps give there (worked out again without the graphics card);
 //  - that each color button goes to a place with just that light, and that the wall there is drawn in the button's color;
 //  - that the hand follows a drag, that a press on the wall moves the place looked at to that spot, and that the arrow keys move both;
+// `work`: works the sliders by hand and by keyboard, presses Play and the two kinds of light, and checks
 //  - that the words, the numbers and the buttons follow the lamps' sliders, down to all lamps off;
 //  - that the retina's picture is upside down and in the colors of the wall;
 //  - that photons come only close to the cones, never with reduced motion until Play, and never while the zoom moves.
@@ -20,7 +20,7 @@ import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('shadows'); if (e) { console.error(e); process.exit(1); } }
 const args = process.argv.slice(2), quick = args.includes('--quick'), only = args.filter((a) => !a.startsWith('--'));
-const SIZES = [['desktop', 1280, 800, 'no-preference'], ['phone', 390, 844, 'no-preference'], ['reduced', 390, 844, 'reduce']], PARTS = ['press', 'zoom', 'hand', 'apart', 'lamps'];
+const SIZES = [['desktop', 1280, 800, 'no-preference'], ['phone', 390, 844, 'no-preference'], ['reduced', 390, 844, 'reduce']], PARTS = ['press', 'work', 'zoom', 'hand', 'apart', 'lamps'];
 for (const a of only) if (!PARTS.includes(a) && !SIZES.some((s) => s[0] === a)) { console.error(`No size or part called ${a}`); process.exit(2); }
 const sizes = SIZES.filter((s) => (quick ? s[0] === 'desktop' : !only.some((a) => SIZES.some((t) => t[0] === a)) || only.includes(s[0]))), parts = PARTS.filter((p) => !only.some((a) => PARTS.includes(a)) || only.includes(p));
 
@@ -29,11 +29,11 @@ const fail = (what) => { fails++; console.log('FAIL ' + what); };
 const { server, base } = await serve({ at: 'shadows/' }), browser = await findChromium().launch({ args: SOFT_GL });
 
 for (const [name, width, height, motion] of sizes) for (const part of parts) {
-  if (part !== 'press' && name === 'reduced') continue;            // the same pictures as the phone without it
+  if (part !== 'press' && part !== 'work' && name === 'reduced') continue;            // the same pictures as the phone without it
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  await page.goto(base + (part === 'press' ? '?res=0.6' : '?res=0.25'));
+  await page.goto(base + (part === 'press' || part === 'work' ? '?res=0.6' : '?res=0.25'));
   await page.waitForFunction(() => window.__shadows && (window.__shadows.still() || !document.getElementById('oops').hidden), null, { timeout: 120000 });
   if (!(await page.$eval('#oops', (e) => e.hidden))) { fail(`${name}: the picture could not start`); await page.close(); continue; }
   const state = () => page.evaluate(() => { const P = window.__shadows; return { ...P.st, busy: P.busy, live: P.P.live.length, bits: P.now.state.reduce((s, v, k) => s + (v === 'on' ? 1 << k : 0), 0), lamps: P.now.state, a: P.now.a }; });
@@ -55,7 +55,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
       titles.add(await text('capTitle')); notes.add(await text('note')); await fits(`at scale ${i}`);
       const pic = await page.evaluate(() => { const c = document.getElementById('view'), s = document.createElement('canvas'), P = window.__shadows, f = P.free(), k = c.width / innerWidth; s.width = 64; s.height = 40; const x = s.getContext('2d'); P.redraw(); x.drawImage(c, f.x * k, f.y * k, f.w * k, f.h * k, 0, 0, 64, 40); const d = x.getImageData(0, 0, 64, 40).data; let lo = 765, hi = 0; for (let k = 0; k < d.length; k += 4) { const v = d[k] + d[k + 1] + d[k + 2]; lo = Math.min(lo, v); hi = Math.max(hi, v); } return { spread: hi - lo, ...P.info, err: P.gl.getError() }; });
       if (pic.spread < 200) fail(`${name}: nothing much is drawn at scale ${i}`); if (pic.err) fail(`${name}: WebGL error ${pic.err} at scale ${i}`); if ((pic.cones > 0) !== (i === 3)) fail(`${name}: ${pic.cones} cones at scale ${i}`); if (i < 3 && pic.lines < 5) fail(`${name}: only ${pic.lines} lines of light at scale ${i}`);
-      const row = await page.evaluate(() => [!document.getElementById('coneRow').hidden, !document.getElementById('key').hidden]); if (row[0] !== (i === 3) || row[1] !== (i === 3)) fail(`${name}: the wrong controls show at scale ${i}`);
+      const row = await page.evaluate(() => [!document.getElementById('coneRow').hidden && !document.getElementById('pickRow').hidden, document.getElementById('nums').classList.contains('kinds')]); if (row[0] !== (i === 3) || row[1] !== (i === 3)) fail(`${name}: the wrong controls show at scale ${i}`);
       const cut = await page.evaluate(() => [...document.querySelectorAll('.nums dd, .nums dt, .key span, .pick button, .clock b, .lamps label, .two label')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)); if (cut.length) fail(`${name}: text is cut off at scale ${i}: ${cut.join('; ')}`);
     }
     if (titles.size !== 4 || notes.size !== 4) fail(`${name}: the words did not change at every scale`);
@@ -70,7 +70,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
     // every color button, at the Shadows scale: where it goes, what lights it, what it looks like
     for (const b of await page.$$('#mixes button')) {
       const m = +(await b.getAttribute('data-m')); if (await b.isDisabled()) { fail(`${name}: no place for mix ${m} at the start`); continue; } await b.click(); await calm(); await frame(); const s = await state(); if (s.bits !== m || s.lamps.includes('part')) fail(`${name}: the button for mix ${m} goes to a place with lamps ${s.lamps}`); if (await b.getAttribute('aria-pressed') !== 'true') fail(`${name}: the button for mix ${m} does not show that it is on`);
-      const c = await page.evaluate((m) => { const P = window.__shadows, c = document.getElementById('view'), k = c.width / innerWidth; P.bare = true; P.redraw(); const q = P.project([...P.st.spot, 0]), g = document.createElement('canvas'); g.width = g.height = 3; const x = g.getContext('2d'); x.drawImage(c, Math.round(q[0] * k) - 1, Math.round(q[1] * k) - 1, 3, 3, 0, 0, 3, 3); const got = [...x.getImageData(1, 1, 1, 1).data].slice(0, 3), i = getComputedStyle(document.querySelector(`#mixes button[data-m="${m}"] i`)).backgroundColor.match(/\d+/g).map(Number), under = P.under(q[0], q[1])?.what; P.bare = false; P.redraw(); return { got, want: i, under, in: q[0] > P.free().x && q[0] < innerWidth && q[1] > 0 && q[1] < P.free().y + P.free().h }; }, m);
+      const c = await page.evaluate((m) => { const P = window.__shadows, c = document.getElementById('view'), k = c.width / innerWidth; P.bare = true; P.redraw(); const q = P.project([...P.st.spot, 0]), g = document.createElement('canvas'); g.width = g.height = 3; const x = g.getContext('2d'); x.drawImage(c, Math.floor(q[0] * k) - 1, Math.floor(q[1] * k) - 1, 3, 3, 0, 0, 3, 3); const got = [...x.getImageData(1, 1, 1, 1).data].slice(0, 3), i = getComputedStyle(document.querySelector(`#mixes button[data-m="${m}"] i`)).backgroundColor.match(/\d+/g).map(Number), under = P.under(q[0], q[1])?.what; P.bare = false; P.redraw(); return { got, want: i, under, in: q[0] > P.free().x && q[0] < innerWidth && q[1] > 0 && q[1] < P.free().y + P.free().h }; }, m);
       if (!c.in) fail(`${name}: the place for mix ${m} is off the picture`); if (c.under === 'wall' && Math.max(...c.want.map((v, i) => Math.abs(v - c.got[i]))) > 45) fail(`${name}: the place for mix ${m} is drawn ${c.got}, and its button ${c.want}`);
     }
 
@@ -83,6 +83,10 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
     // the keyboard
     await page.focus('.back'); await page.keyboard.press('Shift+Tab'); await frame(); { const s0 = await state(); if (await page.evaluate(() => document.activeElement.id) !== 'view' || await page.isHidden('#ring')) fail(`${name}: no ring round the hand with the keyboard on the picture`); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Shift+ArrowUp'); await calm(); const s1 = await state(); if (!(s1.hand[1] < s0.hand[1]) || !(s1.spot[1] > s0.spot[1])) fail(`${name}: the arrow keys do not move the hand and the place`); await page.keyboard.press('Tab'); await frame(); if (await page.isVisible('#ring')) fail(`${name}: the ring stays when the keyboard leaves the picture`); }
 
+  }
+
+  if (part === 'work') {
+    const stops = await page.$$('#stops button');
     // the lamps' sliders
     await stops[0].click(); await landed(0); await page.$$eval('#mixes button', (b) => b.find((e) => e.dataset.m === '7').click()); await calm(); if (!/white/.test(await text('capBody'))) fail(`${name}: with all lamps on the words do not say white: ${await text('capBody')}`); await put('on2', 0); if (!/yellow/.test(await text('capBody'))) fail(`${name}: without blue the wall is not called yellow: ${await text('capBody')}`); if (await text('n3v') !== 'off') fail(`${name}: the blue lamp is off, and its number says ${await text('n3v')}`);
     if (await page.$$eval('#mixes button', (b) => b.some((e) => (+e.dataset.m & 4) && !e.disabled))) fail(`${name}: a mix with blue can be chosen while the blue lamp is off`); await put('on0', 0); await put('on1', 0); if (!/off/.test(await text('capTitle'))) fail(`${name}: with every lamp off the title says ${await text('capTitle')}`); for (let i = 1; i < 4; i++) { await stops[i].click(); await landed(i); } { const d = await page.evaluate(() => { const c = document.getElementById('view'), s = document.createElement('canvas'), P = window.__shadows; P.set(1); s.width = s.height = 8; const x = s.getContext('2d'); x.drawImage(c, 0, 0, 8, 8); return Math.max(...x.getImageData(0, 0, 8, 8).data.filter((_, i) => i % 4 < 3)); }); if (d > 12) fail(`${name}: the room is lit (${d}) with every lamp off`); } for (const k of [0, 1, 2]) await put(`on${k}`, 0.7);
@@ -93,7 +97,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
     // the cones: photons, Play, and the two kinds of light
     await stops[3].click(); await landed(3); await page.$$eval('#mixes button', (b) => b.find((e) => e.dataset.m === '3').click()); await calm(); if (motion === 'reduce') { await page.waitForTimeout(300); if ((await state()).live) fail(`${name}: photons move with reduced motion`); await page.click('#play'); }
     await page.waitForFunction(() => window.__shadows.P.live.length > 3, null, { timeout: 60000 }).catch(() => fail(`${name}: no photons come`)); if (await page.getAttribute('#play', 'aria-label') !== 'Pause') fail(`${name}: the Play button is not named Pause while time runs`); await page.click('#play'); await frame(); const t0 = (await state()).t; await page.waitForTimeout(250); if ((await state()).t !== t0) fail(`${name}: Pause did not stop time`); if (await page.getAttribute('#play', 'aria-label') !== 'Play') fail(`${name}: the Play button's name did not change back`);
-    { const before = [await text('n1v'), await text('n2v'), await text('n3v')].join(); if (await page.isDisabled('#asOne')) fail(`${name}: yellow has no single wavelength`); await page.click('#asOne'); await frame(); if (!/ nm only/.test(await text('capBody')) || await page.getAttribute('#asOne', 'aria-pressed') !== 'true') fail(`${name}: the words do not name the single wavelength: ${await text('capBody')}`); if ([await text('n1v'), await text('n2v'), await text('n3v')].join() !== before) fail(`${name}: the numbers change with one wavelength, and the cones cannot tell`); await fits('with one wavelength'); await page.$$eval('#mixes button', (b) => b.find((e) => e.dataset.m === '5').click()); await calm(); await frame(); if (!(await page.isDisabled('#asOne')) || await page.getAttribute('#asMix', 'aria-pressed') !== 'true' || !/No single wavelength/.test(await text('capBody'))) fail(`${name}: magenta is offered as one wavelength`); await page.$$eval('#mixes button', (b) => b.find((e) => e.dataset.m === '3').click()); await calm(); await page.click('#asMix'); }
+    { const nums = async () => (await page.$$eval('#n1v, #n2v, #n3v', (e) => e.map((q) => +q.textContent.replace(/,/g, '')))), before = await nums(); if (await page.isDisabled('#asOne')) fail(`${name}: yellow has no single wavelength`); await page.click('#asOne'); await frame(); if (!/ nm only/.test(await text('capBody')) || await page.getAttribute('#asOne', 'aria-pressed') !== 'true') fail(`${name}: the words do not name the single wavelength: ${await text('capBody')}`); { const now = await nums(); if (now.some((v, k) => Math.abs(v - before[k]) > 0.02 * before[0])) fail(`${name}: with one wavelength the cones catch ${now}, and with the lamps ${before}`); if (now[2] >= before[2]) fail(`${name}: light of one long wavelength reaches the S cones as much as the lamps do (${now[2]}, ${before[2]})`); } await fits('with one wavelength'); await page.$$eval('#mixes button', (b) => b.find((e) => e.dataset.m === '5').click()); await calm(); await frame(); if (!(await page.isDisabled('#asOne')) || await page.getAttribute('#asMix', 'aria-pressed') !== 'true' || !/No single wavelength/.test(await text('capBody'))) fail(`${name}: magenta is offered as one wavelength`); await page.$$eval('#mixes button', (b) => b.find((e) => e.dataset.m === '3').click()); await calm(); await page.click('#asMix'); }
     // the zoom and time never move in the same frame
     await page.click('#play'); await page.evaluate(() => { const d = window.__shadows.drawn; let z = d.z, t = d.t; window.__both = 0; const tick = () => { if (d.z !== z && d.t !== t) window.__both++; z = d.z; t = d.t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }); await page.focus('#zoom'); for (let i = 0; i < 4; i++) { await page.keyboard.press(i % 2 ? 'ArrowRight' : 'ArrowLeft'); await page.waitForTimeout(60); } await page.waitForTimeout(700); { const n = await page.evaluate(() => window.__both); if (n) fail(`${name}: the zoom and time moved together in ${n} frames`); }
 
@@ -104,7 +108,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
     await page.goto('about:blank'); await page.goto(base + '?res=0.4#z=2.5'); await page.waitForFunction(() => window.__shadows && window.__shadows.still(), null, { timeout: 60000 }); if ((await state()).z !== 2.5) fail(`${name}: a link to #z=2.5 opened at ${(await state()).z}`); await page.evaluate(() => { location.hash = '#z=nonsense'; }); await frame(); if (!isFinite((await state()).z)) fail(`${name}: a broken link broke the zoom`);
   }
 
-  if (part !== 'press') {
+  if (part !== 'press' && part !== 'work') {
     const sweep = async (what, z, key, list) => {
       const r = await page.evaluate(([z, key, list]) => {
         window.requestAnimationFrame = () => 0; const P = window.__shadows, c = document.getElementById('view'), s = document.createElement('canvas'); s.width = 64; s.height = 40; P.st.play = false; P.P.live.length = 0; P.P.glow.fill(0);

@@ -1,11 +1,11 @@
 // Colored shadows: draws the room, the person, the wall with its shadows, the eye and the cones, at one moment from one camera.
-import * as M from './model.js?v=aab0c94e';
-import * as K from './look.js?v=aab0c94e';
-import * as E from './eye.js?v=aab0c94e';
-import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=aab0c94e';
+import * as M from './model.js?v=99e01544';
+import * as K from './look.js?v=99e01544';
+import * as E from './eye.js?v=99e01544';
+import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=99e01544';
 const { clamp, WALL, ROOM, BAR, AIM, sub, dot, unit } = M;
 export const WIDE = { x: 0, y: WALL.h / 2, w: WALL.w / 2, h: WALL.h / 2 }, SEEN = 1.05;      // the whole wall; how wide the picture taken from the eye is (the tangent of half its angle)
-const CONE_FLOOR = M.CONE.outer + 3, MAX_LINE = 1400, TINT = [1.0, 0.56, 0.16, 0.20, 0.82, 0.62, 0.46, 0.42, 1.0];      // the colors that mark the L, M and S cones
+const CONE_FLOOR = M.CONE.outer + 0.5, MAX_LINE = 1400, TINT = [1.0, 0.56, 0.16, 0.20, 0.82, 0.62, 0.46, 0.42, 1.0];      // the colors that mark the L, M and S cones
 export const REF = -1 / (() => { const d = sub(AIM, M.lampAt(2)); return dot(d, d) / unit(d)[2]; })();
 
 // ---- the room's flat sheets, as triangles: place, the way it faces, stuff, lamp, and which lamp it moves with (3: none)
@@ -33,7 +33,7 @@ function vessels() {
   const [dx, dy] = at(...disc), f = g.createRadialGradient(dx, dy, 0, dx, dy, 0.088 * k); g.globalCompositeOperation = 'lighter'; f.addColorStop(0, 'rgb(0,255,0)'); f.addColorStop(0.75, 'rgb(0,190,0)'); f.addColorStop(1, 'rgb(0,0,0)'); g.fillStyle = f; g.fillRect(0, 0, n, n); return c;
 }
 
-export function scene(gl, B) {
+export function scene(gl, B, big = true) {      // big: whether there is room for large maps (tests at a low resolution do without)
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('This device cannot hold the picture.');
   const P = { body: program(gl, K.BODY_VS, K.BODY_FS), cast: program(gl, K.CAST_VS, K.ONE_FS), depth: program(gl, K.DEPTH_VS, K.ONE_FS), room: program(gl, K.ROOM_VS, K.ROOM_FS), line: program(gl, K.LINE_VS, K.LINE_FS), ring: program(gl, K.RING_VS, K.RING_FS), eye: program(gl, K.EYE_VS, K.EYE_FS), cone: program(gl, K.CONE_VS, K.CONE_FS), floor: program(gl, K.CONE_VS, K.FLOOR_FS), add: program(gl, K.FULL_VS, K.ADD_FS), down: program(gl, K.FULL_VS, K.DOWN_FS), up: program(gl, K.FULL_VS, K.UP_FS), last: program(gl, K.FULL_VS, K.LAST_FS) };
   const none = gl.createVertexArray(), HALF = gl.HALF_FLOAT, info = { casts: 0, cones: 0, lines: 0 };
@@ -47,13 +47,13 @@ export function scene(gl, B) {
   // the cones: near ones round, far ones simpler
   const CONES = E.mosaic(), NEAR = 700, inst = gl.createBuffer(), instData = new Float32Array(CONES.length * 4); CONES.forEach((c, i) => { instData.set([c.x, c.y, c.k, 0], 4 * i); }); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, instData, gl.DYNAMIC_DRAW);
   const coneMesh = [[E.cone(14), 0], [E.cone(6, true), NEAR]].map(([d, from]) => { const g = load(d); gl.bindVertexArray(g.vao); gl.disableVertexAttribArray(2); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 16, from * 16); gl.vertexAttribDivisor(3, 1); gl.bindVertexArray(null); return g; });
-  const floorMesh = (() => { const g = load({ v: new Float32Array([[-400, -400], [40, -400], [40, 400], [-400, 400]].flatMap(([x, y]) => [x, y, CONE_FLOOR, 0, 0, -1, 0, 0, 0])), i: new Uint32Array([0, 1, 2, 0, 2, 3]) }); return g; })();
+  const floorMesh = (() => { const g = load({ v: new Float32Array([[-900, -900], [0, -900], [0, 900], [-900, 900]].flatMap(([x, y]) => [x, y, CONE_FLOOR, 0, 0, -1, 0, 0, 0])), i: new Uint32Array([0, 1, 2, 0, 2, 3]) }); return g; })();
   const lines = (() => { const vao = gl.createVertexArray(), buf = gl.createBuffer(), data = new Float32Array(12 * MAX_LINE); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW); for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 48, 16 * k); gl.vertexAttribDivisor(k, 1); } gl.bindVertexArray(null); return { vao, buf, data }; })();
 
   // ---- textures and the places to draw into
   const setup = (t, filter = gl.LINEAR) => { gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
   const target = (w, h, inner = gl.RGBA16F, type = HALF, deep = false) => { const t = gl.createTexture(); setup(t); gl.texImage2D(gl.TEXTURE_2D, 0, inner, w, h, 0, gl.RGBA, type, null); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); let r = null; if (deep) { r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r); } return { t, f, w, h, r }; };
-  const wide = target(680, 512), fine = target(1024, 1024), mask = target(1024, 1024, gl.RGBA8, gl.UNSIGNED_BYTE), seen = target(640, 640), once = target(640, 640, gl.RGBA16F, HALF, true), ves = gl.createTexture(); setup(ves); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, vessels());
+  const wide = target(680, 512), fine = target(1024, 1024), mask = target(1024, 1024, gl.RGBA8, gl.UNSIGNED_BYTE), SEE = big ? 1024 : 512, seen = target(SEE, SEE), once = target(SEE, SEE, gl.RGBA16F, HALF, true), ves = gl.createTexture(); setup(ves); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, vessels());
   const SM = 1344, shade = gl.createTexture(), shadeFb = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, shade); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SM * 3, SM, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindFramebuffer(gl.FRAMEBUFFER, shadeFb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shade, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
   let T = null;
   function targets(w, h) {
@@ -66,11 +66,11 @@ export function scene(gl, B) {
   const bind = (unit, t, loc) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); if (loc !== undefined) gl.uniform1i(loc, unit); }, full = () => { gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
   // ---- the light on things. Kept until the person or a lamp moves.
-  const L = { parts: new Float32Array(80), sm: new Float32Array(48), q: new Float32Array(9), ax: new Float32Array(9), fine: [0, 0, 1, 1], glow: new Float32Array(3 * K.PATCH), square: new Float32Array(3 * K.PATCH), amb: [0.02, 0.02, 0.02], area: 1 };
+  const L = { parts: new Float32Array(80), sm: new Float32Array(48), q: new Float32Array(9), ax: new Float32Array(9), fine: [0, 0, 1, 1], glow: new Float32Array(3 * K.PATCH), square: new Float32Array(3 * K.PATCH), amb: [0.02, 0.02, 0.02], area: 1, head: null, gaze: [0, 0] };
   const skinned = (u) => { gl.uniform3fv(u.uLo, B.lo); gl.uniform3fv(u.uHi, B.hi); gl.uniformMatrix4fv(u.uPart, false, L.parts); };
   function place(pose, apart) {
     pose.parts.forEach(({ R, t }, k) => L.parts.set([R[0][0], R[1][0], R[2][0], 0, R[0][1], R[1][1], R[2][1], 0, R[0][2], R[1][2], R[2][2], 0, t[0], t[1], t[2], 1], 16 * k));
-    const mid = [-0.05, 0.86, pose.z];
+    const mid = [-0.05, 0.86, pose.z]; L.head = pose.parts[1].R;
     for (let i = 0; i < 3; i++) { const q = M.lampAt(i, apart), far = Math.hypot(...sub(q, mid)); L.q.set(q, 3 * i); L.ax.set(unit(sub(AIM, q)), 3 * i); L.sm.set(mul4(perspective(2 * Math.atan(1.02 / far), 1, far - 1.1, far + 2.4), lookAt(q, mid, [0, 1, 0])), 16 * i); }
     let k = 0; for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++, k++) { const p = [(x + 0.5) / 4 * WALL.w - WALL.w / 2, (y + 0.5) / 3 * WALL.h, 0]; L.square.set(p, 3 * k); L.glow.set([0, 1, 2].map((i) => WALL.rho * 0.92 * M.lands(i, p, [0, 0, 1], apart)), 3 * k); } L.area = WALL.w * WALL.h / 12;
   }
@@ -78,7 +78,7 @@ export function scene(gl, B) {
   function cast(pose, apart, n) {
     place(pose, apart); const h = pose.hand, d = h[2], c = M.shadowOf(2, h, apart), hw = 0.17 + M.shift(d, apart) + 0.16 * d; L.fine = [c[0], c[1], hw, Math.min(hw, 0.36 + 0.1 * d)];
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.useProgram(P.cast.p); skinned(P.cast.u); const pts = M.onLens(n);
-    for (const [to, rect, m] of [[wide, [WIDE.x, WIDE.y, WIDE.w, WIDE.h], Math.max(6, Math.round(n * 0.6))], [fine, L.fine, n]]) {
+    for (const [to, rect, m] of [[wide, [WIDE.x, WIDE.y, WIDE.w, WIDE.h], Math.max(8, Math.round(n * (n > 40 ? 0.7 : 0.6)))], [fine, L.fine, n]]) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); const use = m === n ? pts : M.onLens(m);
       for (let k = 0; k < m; k++) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, mask.f); gl.viewport(0, 0, to.w, to.h); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, to.w, to.h); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); gl.useProgram(P.cast.p); gl.uniform4fv(P.cast.u.uRect, rect);
@@ -94,18 +94,19 @@ export function scene(gl, B) {
   const lamps = (u, mixNow) => { gl.uniform3fv(u.uQ, L.q); gl.uniform3fv(u.uAx, L.ax); gl.uniform1f(u.uRef, REF); gl.uniformMatrix3fv(u.uMix, false, mixNow); gl.uniform3fv(u.uGlow, L.glow); gl.uniform3fv(u.uSquare, L.square); gl.uniform3fv(u.uAmb, L.amb); gl.uniform1f(u.uArea, L.area); bind(3, shade, u.uSh); gl.uniformMatrix4fv(u.uSM, false, L.sm); };
   function world(VP, cam, mixNow, o) {      // the room and the person, for one camera
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.useProgram(P.room.p); let u = P.room.u; lamps(u, mixNow); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam); gl.uniform1f(u.uRoom, o.room ?? 1); gl.uniform3fv(u.uMove, [L.q[0], 0, 0, L.q[3], 0, 0, L.q[6], 0, 0, 0, 0, 0]); bind(1, wide.t, u.uWide); bind(2, fine.t, u.uFine); gl.uniform4f(u.uWideAt, WIDE.x, WIDE.y, WIDE.w, WIDE.h); gl.uniform4fv(u.uFineAt, L.fine); show(G.room);
+    if (o.eyes) L.gaze = o.eyes.map((e) => Math.asin(clamp(e.z.reduce((s, v, k) => s + v * L.head[k][1], 0), -0.5, 0.5)));      // how far each eye looks up from straight ahead of the head
     if (o.eyes) for (const e of o.eyes) eyeball(VP, e, cam, mixNow, o);
-    gl.useProgram(P.body.p); u = P.body.u; skinned(u); lamps(u, mixNow); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam); gl.uniform4fv(u.uHole, o.hole); gl.uniform3fv(u.uEyes, [...B.eyes.l, ...B.eyes.r]); gl.uniform3fv(u.uKnee, B.knuckles.flat());
+    gl.useProgram(P.body.p); u = P.body.u; skinned(u); lamps(u, mixNow); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam); gl.uniform4fv(u.uHole, o.hole); gl.uniform3fv(u.uEyes, [...B.eyes.l, ...B.eyes.r]); gl.uniform3fv(u.uKnee, B.knuckles.flat()); gl.uniform2fv(u.uGaze, L.gaze);
     if (o.hole[3] > 0) { gl.colorMask(false, false, false, false); drawPerson(false); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); drawPerson(false); gl.disable(gl.BLEND); } else drawPerson(false);
   }
   const local = (e, cam) => { const d = sub(cam, e.at).map((v) => v * 1000); return [dot(d, e.x), dot(d, e.y), dot(d, e.z)]; };
   function eyeUniforms(VP, e, cam, mixNow, o) {
-    const u = P.eye.u; gl.useProgram(P.eye.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix3fv(u.uTurn, false, [...e.x, ...e.y, ...e.z]); gl.uniform3fv(u.uFrom, local(e, cam)); gl.uniformMatrix3fv(u.uMix, false, mixNow); gl.uniform3fv(u.uLit, o.lit); gl.uniform1f(u.uWide, SEEN); gl.uniform1f(u.uHalf, o.half ?? 1); gl.uniform1f(u.uPatch, o.patch ?? 0); gl.uniform1f(u.uWhole, e.whole ? 1 : 0); gl.uniform1f(u.uAlpha, e.show ?? 1); bind(1, seen.t, u.uSeen); bind(2, ves, u.uVessels); return u;
+    const u = P.eye.u; gl.useProgram(P.eye.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix3fv(u.uTurn, false, [...e.x, ...e.y, ...e.z]); gl.uniform3fv(u.uFrom, local(e, cam)); gl.uniformMatrix3fv(u.uMix, false, mixNow); gl.uniform3fv(u.uLit, o.lit); gl.uniform1f(u.uWide, SEEN); gl.uniform1f(u.uHalf, o.half ?? 1); gl.uniform1f(u.uPatch, o.patch ?? 0); gl.uniform1f(u.uWhole, e.whole ? 1 : 0); gl.uniform1f(u.uShut, o.shut ?? 0); gl.uniform1f(u.uAlpha, e.show ?? 1); bind(1, seen.t, u.uSeen); bind(2, ves, u.uVessels); return u;
   }
   function eyeball(VP, e, cam, mixNow, o) {
     if ((e.show ?? 1) <= 0) return; const u = eyeUniforms(VP, e, cam, mixNow, o), thin = (e.show ?? 1) < 1; if (thin) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     gl.uniform1i(u.uPass, 0); show(G.ball); if (!e.whole && (o.half ?? 1) < 1) show(G.cut); show(G.iris);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1i(u.uPass, 1); if (!e.whole && (o.half ?? 1) < 1) { if (!(o.patch > 0)) { show(G.cut); show(G.ball); } }
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1i(u.uPass, 1); if (!e.whole && o.shut > 0 && o.shut < 1) show(G.ball); if (!e.whole && (o.half ?? 1) < 1) { if (!(o.patch > 0)) { show(G.cut); show(G.ball); } }
     gl.depthMask(false); show(G.lens); show(G.cornea); gl.depthMask(true); if (!thin) gl.disable(gl.BLEND); gl.disable(gl.BLEND);
   }
   // The wall as it falls on the retina: seen from the eye's own middle point, and from several places across the pupil, so that what is nearer than the wall is as blurred as it is for the eye.
@@ -118,9 +119,9 @@ export function scene(gl, B) {
     } gl.enable(gl.DEPTH_TEST);
   }
   // lines: [ax, ay, az, bx, by, bz] from the camera, width in dots, color, strength, and the share of the way over which it fades in
-  function ribbons(list, VP, v, add = true) {
+  function ribbons(list, VP, v) {
     let n = 0; for (const l of list) { if (n >= MAX_LINE) break; lines.data.set([l.a[0], l.a[1], l.a[2], l.w, l.b[0], l.b[1], l.b[2], l.fade ?? 0, l.c[0], l.c[1], l.c[2], l.s], 12 * n++); } info.lines = n; if (!n) return;
-    gl.useProgram(P.line.p); const u = P.line.u; gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform2f(u.uPx, v.w, v.h); gl.uniform1f(u.uNear, v.near); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines.vao); gl.bindBuffer(gl.ARRAY_BUFFER, lines.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lines.data.subarray(0, 12 * n)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.useProgram(P.line.p); const u = P.line.u; gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform2f(u.uPx, v.w, v.h); gl.uniform1f(u.uNear, v.near); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines.vao); gl.bindBuffer(gl.ARRAY_BUFFER, lines.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lines.data.subarray(0, 12 * n)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.depthMask(true); gl.disable(gl.BLEND);
   }
   // v: the camera (cam, fw, up, dist, tan, asp, cx, cy, w, h). o: what to show; main.js makes it.
   function draw(v, o) {

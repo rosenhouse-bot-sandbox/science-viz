@@ -18,17 +18,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="modulepreload" href="../js/shadows/model.js?v=aab0c94e">
-<link rel="modulepreload" href="../js/shadows/eyedata.js?v=aab0c94e">
-<link rel="modulepreload" href="../js/shadows/body.js?v=aab0c94e">
-<link rel="modulepreload" href="../js/shadows/figure.js?v=aab0c94e">
-<link rel="modulepreload" href="../js/shadows/look.js?v=aab0c94e">
-<link rel="modulepreload" href="../js/shadows/eye.js?v=aab0c94e">
-<link rel="modulepreload" href="../js/shadows/scene.js?v=aab0c94e">
-<link rel="modulepreload" href="../js/shadows/chart.js?v=aab0c94e">
-<link rel="modulepreload" href="../js/shadows/words.js?v=aab0c94e">
+<link rel="modulepreload" href="../js/shadows/model.js?v=99e01544">
+<link rel="modulepreload" href="../js/shadows/eyedata.js?v=99e01544">
+<link rel="modulepreload" href="../js/shadows/body.js?v=99e01544">
+<link rel="modulepreload" href="../js/shadows/figure.js?v=99e01544">
+<link rel="modulepreload" href="../js/shadows/look.js?v=99e01544">
+<link rel="modulepreload" href="../js/shadows/eye.js?v=99e01544">
+<link rel="modulepreload" href="../js/shadows/scene.js?v=99e01544">
+<link rel="modulepreload" href="../js/shadows/chart.js?v=99e01544">
+<link rel="modulepreload" href="../js/shadows/words.js?v=99e01544">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/shadows.css?v=aab0c94e">
+<link rel="stylesheet" href="../css/shadows.css?v=99e01544">
 </head>
 <body>
 <canvas id="view" tabindex="0" role="img" aria-label="Picture of a person whose hand is in the light of three colored lamps, the colored shadows on the wall, or the inside of the person’s eye, at the chosen zoom. At the Room and Shadows scales the arrow keys move the hand. With Shift they move the place the person looks at." aria-describedby="capTitle capBody"></canvas>
@@ -65,7 +65,6 @@
       </button>
       <p><span>One second here is</span><b id="time"></b></p>
     </div>
-    <div class="pick" role="group" aria-label="Which light reaches these cones"><button type="button" id="asMix" aria-pressed="true">The lamps’ mix</button><button type="button" id="asOne" aria-pressed="false">One wavelength</button></div>
   </div>
 
   <div class="look"><span id="lookLab">Look at a place that is</span><div class="mixes" id="mixes" role="group" aria-labelledby="lookLab"></div></div>
@@ -76,13 +75,15 @@
     <p id="capBody"></p>
   </div>
 
+  <div class="pick" id="pickRow" role="group" aria-label="Which light reaches these cones" hidden><button type="button" id="asMix" aria-pressed="true">The lamps’ mix</button><button type="button" id="asOne" aria-pressed="false">One wavelength</button></div>
+
   <fieldset class="lamps" aria-label="Lamps"><div class="lamp red"><label for="on0">Red<b id="on0V"></b></label><input id="on0" type="range" min="0" max="1" step="0.01" value="0.7"></div><div class="lamp green"><label for="on1">Green<b id="on1V"></b></label><input id="on1" type="range" min="0" max="1" step="0.01" value="0.7"></div><div class="lamp blue"><label for="on2">Blue<b id="on2V"></b></label><input id="on2" type="range" min="0" max="1" step="0.01" value="0.7"></div></fieldset>
   <div class="two">
     <div><label for="far">Hand to wall<b id="farV"></b></label><input id="far" type="range" min="0.06" max="1.2" step="0.01" value="0.37"></div>
     <div><label for="apart">Lamps apart<b id="apartV"></b></label><input id="apart" type="range" min="0.14" max="0.6" step="0.01" value="0.42"></div>
   </div>
 
-  <dl class="nums">
+  <dl class="nums" id="nums">
     <div><dt id="n1k"></dt><dd id="n1v"></dd></div>
     <div><dt id="n2k"></dt><dd id="n2v"></dd></div>
     <div><dt id="n3k"></dt><dd id="n3v"></dd></div>
@@ -93,14 +94,10 @@
     <figcaption id="chartCap"></figcaption>
   </figure>
 
-  <div class="key" id="key" hidden>
-    <span data-k="L"><i class="l"></i>L cone</span><span data-k="M"><i class="m"></i>M cone</span><span data-k="S"><i class="s"></i>S cone</span>
-  </div>
-
   <p class="fine" id="note"></p>
 </main>
 
-<script type="module" src="../js/shadows/main.js?v=aab0c94e"></script>
+<script type="module" src="../js/shadows/main.js?v=99e01544"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Colored shadows: the person at the wall. Reads shadows/data/body.bin (made by tests/shadows/bake/body.py from the MakeHuman base mesh, CC0),
 // works out how the arm must bend to put the hand somewhere, and says what a straight line runs into.
-import { clamp, dot, sub, add, cross, len, unit, mix } from './model.js?v=aab0c94e';
+import { clamp, dot, sub, add, cross, len, unit, mix } from './model.js?v=99e01544';
 
 export const PARTS = 5;      // 0 the body, 1 the head, 2 the upper arm, 3 the forearm, 4 the hand. Each moves as one stiff piece, and the skin between two is shared.
 export function unpack(buf) {

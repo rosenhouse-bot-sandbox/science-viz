@@ -1,5 +1,5 @@
 // Colored shadows: the chart in the panel. For the first three scales, the light at the place looked at, by wavelength. For the last, what each kind of cone can catch and what it does catch.
-import * as M from './model.js?v=aab0c94e';
+import * as M from './model.js?v=99e01544';
 const { mix, clamp } = M, SIZE = { w: 672, h: 206 }, DIM = 'rgba(234,240,255,.30)', TEXT = '#D5DDF3';
 export const CONE_COLORS = ['#ffb463', '#52dda8', '#a59cff'];
 // the screen's nearest color to light of one wavelength

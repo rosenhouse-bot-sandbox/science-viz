@@ -1113,19 +1113,19 @@ Shadow Play. Each lamp throws its own shadow, and each shadow takes its color fr
 | Stop | What you see |
 | --- | --- |
 | Room | The person, the wall and the three lamps, with thin lines from the lamps to the place looked at |
-| Shadows | What the person sees: the hand and its three shadows on the wall |
-| Eye | The right eye, cut open: light from that place comes together on the retina, in an upside-down picture of the wall |
+| Shadows | The hand and its three shadows on the wall, seen from beside the person's head |
+| Eye | The right eye, cut open from the side: the front of the eye and the lens bend the light from that place to one point on the retina, in an upside-down picture of the wall |
 | Cones | The retina beside its middle: photons from the lamps arrive, and three kinds of cones catch them. Slowed 50,000 times |
 
 - **Move things.** Drag the hand. Press the wall to choose the place the person looks at. Sliders set each lamp, the distance from the hand to the wall and the distance between the lamps. The eight colored buttons go to a place that just those lamps light.
-- **One wavelength.** At the Cones stop the lamps' mix can be swapped for light of a single wavelength that all three kinds of cones catch equally often. The two look the same. White and magenta have no such wavelength, and the page says so.
+- **One wavelength.** At the Cones stop the lamps' mix can be swapped for light of a single wavelength that the three kinds of cones catch almost equally. The two look almost the same. White, magenta and cyan have no such wavelength, and the page says so.
 - It is one 3D world. The camera moves from the room into the person's eye and nothing is swapped for another picture. Photons wait while the zoom moves. With reduced motion they start paused.
 
 ### The model
 
 `js/shadows/model.js`, in meters.
 
-- **The lamps** are three LED reflector lamps, 11 cm across the lens, 2.55 m up and 3 m from the wall. Their colors are those of common LEDs: 630, 525 and 465 nm, and 17, 32 and 23 nm wide at half their height ([Avago data sheet](https://docs.broadcom.com/doc/AV02-1542EN)). Each lamp's power is set so that all three together look white when their sliders match.
+- **The lamps** are three LED reflector lamps, 11 cm across the lens, 2.55 m up and 3 m from the wall. Their colors are those of common LEDs: 630, 525 and 465 nm, and 17, 32 and 23 nm wide at half their height ([Avago data sheet](https://datasheetq.com/pdf-view/HLMP-HB61-AVAGO.pdf)). Each lamp's power is set so that all three together look white when their sliders match.
 - **The shadows.** For each lamp, the person's shape is drawn onto the wall from up to 64 points of the lens. The share of the points that are blocked is the share of the light that is missing. That is also what makes the edges soft. Light then falls off with distance, slant and the lamp's beam. 2% of each lamp's light reaches every place on the wall after bouncing off the room.
 - **Color.** The amounts of the three lamps are kept apart until the end. Then the CIE 1931 color matching functions turn them into the screen's red, green and blue. LED light is purer than any color on a screen, so such a color is made paler until the screen can show it, with its hue and brightness kept.
 - **The eye** is an average adult eye with a pupil 4 mm wide. Its middle point is 16.7 mm in front of the retina.
@@ -1136,8 +1136,9 @@ Shadow Play. Each lamp throws its own shadow, and each shadow takes its color fr
 
 - The lamps' size, spacing, height and brightness are the page's choice. The exhibit's were not measured.
 - The thin lines show where light goes. Clean air would not show them.
-- The head and the near side of the eye fade away as the view goes in. The picture on the retina is drawn as bright as the wall.
-- The cones are drawn in red, green and blue to tell the kinds apart. Real cones are clear. The nerve cells in front of them are left out.
+- The head and the near side of the eye fade away as the view goes in. The picture on the retina is drawn much brighter than it is: less than 2% of the light on the wall.
+- The cones are drawn in orange, green and violet to tell the kinds apart. Real cones are clear. The nerve cells in front of them are clear too, and they fade away on the way in.
+- A cone flashes when it catches a photon. The steady glow shows how much it catches on average.
 - A photon is drawn as a short bright streak in the color its wavelength has. A real one cannot be seen on its way.
 - Light that has bounced is the same everywhere on the wall. In a real room it varies a little, and a hand near the wall reflects some light onto it.
 - The wall has a fine paint texture. It is made up.
