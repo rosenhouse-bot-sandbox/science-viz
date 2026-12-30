@@ -91,4 +91,14 @@ function sums(dir) {
   const out = {}; for (const [e, h] of [[0, 0.17], [0, 0.23], [0.06, 0.105], [0.06, 0.23], [0.09, 0.105], [0.09, 0.17], [0.09, 0.32], [0.12, 0.23]]) { const { rows } = crossings(dir, NAME(e, h), 4000), P = out[`${e},${h}`] = {}; for (const k of HEIGHTS) for (const [n, is] of Object.entries(PART)) { const q = rows.filter((d) => d.k === k && is(d.c, d.s)); if (q.length > 150 && (e || Y(k) < h)) P[`${k},${n}`] = [middling(q.map((d) => d.x * 1000)), middling(q.map((d) => Math.abs(d.z) * 1000)), middling(q.map((d) => d.t * 1000)), 100 * middling(q.map((d) => d.cp))].map(Math.round); } }
   fs.writeFileSync(path.join(import.meta.dirname, 'flow.json'), JSON.stringify(out).replace(/("\d[\d.]*,[\d.]+":\{)/g, '\n$1') + '\n');
 }
-if (process.argv[1] === import.meta.filename) { const [, , what, dir, les] = process.argv; if (what === 'run') runs(dir, les); else if (what === 'table') { table(dir); sums(dir); } else console.log('node tests/balls/bake.mjs run <folder> <les> | table <folder>'); }
+// The speed of all the air, the tube's and the room's, in the middle plane: aside and up, in hundredths of the speed at the tube, at places ACROSS by UPWARD; null in a ball.
+export const ACROSS = Array.from({ length: 15 }, (_, i) => +(-0.21 + 0.03 * i).toFixed(2)), UPWARD = [0.03, 0.08, 0.14, 0.2, 0.28, 0.36], FIELDS = [null, [0.06, 0.23], [0.09, 0.105], [0.09, 0.17], [0.09, 0.32], [0.12, 0.23], [0.16, 0.32]];
+function field(file) {      // what les.c wrote: how many cells, their size and the first one's place, and in each five numbers: aside, across, up, pressure, bits of the tube's air
+  const b = fs.readFileSync(file), a = b.buffer.slice(b.byteOffset, b.byteOffset + b.length), n = new Int32Array(a, 0, 3), [d, left, low, front] = new Float32Array(a, 16, 4), o = [left, front, low], f = new Float32Array(a, 32);
+  return (x, y, c) => { const p = [x, 0, y].map((v, i) => (v - o[i]) / d), i = p.map(Math.floor); if (i.some((v, k) => v < 0 || v > n[k] - 2)) return NaN; let s = 0; for (let k = 0; k < 8; k++) { const q = [k & 1, k >> 1 & 1, k >> 2], w = q.reduce((m, v, j) => m * (v ? p[j] - i[j] : 1 - p[j] + i[j]), 1); s += w * f[5 * (i[0] + q[0] + n[0] * (i[1] + q[1] + n[1] * (i[2] + q[2]))) + c]; } return s; };
+}
+function everywhere(dir) {
+  const out = {}; for (const q of FIELDS) { const at = field(`${dir}/${q ? NAME(...q) : 'none'}.field`), num = (v) => (Number.isFinite(v) ? Math.round(100 * v) : null); out[q ? q.join() : 'none'] = UPWARD.map((y) => ACROSS.map((x) => (q && Math.hypot(x - q[0], y - q[1]) < R + 0.015 ? null : [num(at(x, y, 0)), num(at(x, y, 2))]))); }
+  fs.writeFileSync(path.join(import.meta.dirname, 'room.json'), JSON.stringify(out).replace(/("[^"]+":)/g, '\n$1') + '\n');
+}
+if (process.argv[1] === import.meta.filename) { const [, , what, dir, les] = process.argv; if (what === 'run') runs(dir, les); else if (what === 'table') { table(dir); sums(dir); everywhere(dir); } else if (what === 'room') everywhere(dir); else console.log('node tests/balls/bake.mjs run <folder> <les> | table <folder> | room <folder>'); }

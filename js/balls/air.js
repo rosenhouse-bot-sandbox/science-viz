@@ -1,4 +1,4 @@
-// Floating balls: where the air from the tube goes. The room's own air is left out, except where it has mixed in and slowed the stream.
+// Floating balls: where the air from the tube goes. Here the room's air only counts where it has mixed in and slowed the stream. room.js moves and draws it.
 //
 // A bit of air is named by its place in the tube: how far from the middle, and which way. Without balls it would keep that place in
 // the stream, which leans, widens and slows as model.js says. Each ball then moves it aside. At one height, the air that
@@ -6,8 +6,8 @@
 //     K X (X - s) = p^2 (X + h^2),      s = (the ball's radius)^2 - h^2,   h: height above the ball's middle,      and behind the ball s is the wake's radius^2 and h^2 dies out
 // This is zero flow at the skin, so nothing goes into a ball. K > 1 squeezes the air to a thinner, faster layer, as a jet that is narrower than
 // the ball makes. How fast the air rises follows from how much it was squeezed, so no air is made or lost. Eddies are added to p, not to the final place, so they too stay outside.
-import * as M from './model.js?v=76187c7e';
-import * as T from './around.js?v=76187c7e';
+import * as M from './model.js?v=9b83c750';
+import * as T from './around.js?v=9b83c750';
 const { R, RHO, TUBE, clamp, mix, smooth, hash } = M;
 export const NY = 90, DY = 0.01225, LOW = -6 * DY, TOP = LOW + (NY - 1) * DY;      // the heights at which paths are worked out: from inside the tube to where the air has thinned out
 export const LEAVE = 0.70, CLOSE = 1.7;                     // where the air leaves the back of a ball, and where it has closed again behind it, in radii above the middle
@@ -102,14 +102,16 @@ function vnoise(x, y, z, k) {
 // The eddies that one bit of air is caught in, from the tube to the top. Bits that leave the tube at about the same place and time are caught in the same ones.
 // At the rim the stream rolls up into rings. They pair up as they rise, so the eddies grow with height, from about as wide as the rim's slow layer to about as wide as the stream.
 const SIZES = [0.045, 0.09, 0.18, 0.36], BAND = [3, 2.7, 2.4, 1.9], NE = 4, E = new Float64Array(NE * 3 + 2), LEAN = new Float64Array(6);      // SIZES: meters of the stream from one eddy to the next
-export function eddies(F, l, t0) {
+export function eddies(F, l, t0) { rolls(F.U, l, t0); for (let n = 0; n < F.bs.length; n++) sideOf(F, l, n, LEAN, true); }
+function rolls(U, l, t0) {
   const c = l.c, s = l.s, r = l.r; for (let j = 0; j < NE; j++) {
-    const e = t0 * F.U / SIZES[j], b = BAND[j], ring = 2.4 * vnoise(3.3 * j + 0.5, 0.5, e, 5), fine = 1.3; const x = 2.2 * vnoise(c * b + 9 + 17 * j, s * b, e, 1) + fine * vnoise(c * b * 2.3, s * b * 2.3 + 17 * j, e * 2.1, 3), z = 2.2 * vnoise(c * b, s * b + 9 + 17 * j, e, 2) + fine * vnoise(c * b * 2.3 + 17 * j, s * b * 2.3, e * 2.1, 4);
+    const e = t0 * U / SIZES[j], b = BAND[j], ring = 2.4 * vnoise(3.3 * j + 0.5, 0.5, e, 5), fine = 1.3; const x = 2.2 * vnoise(c * b + 9 + 17 * j, s * b, e, 1) + fine * vnoise(c * b * 2.3, s * b * 2.3 + 17 * j, e * 2.1, 3), z = 2.2 * vnoise(c * b, s * b + 9 + 17 * j, e, 2) + fine * vnoise(c * b * 2.3 + 17 * j, s * b * 2.3, e * 2.1, 4);
     E[3 * j] = x + ring * c; E[3 * j + 1] = z + ring * s; E[3 * j + 2] = 2.4 * r * r * vnoise(3.3 * j + 0.5, 0.5, e + 0.45, 5);      // the last: along the stream, a quarter turn behind, so that the rim's air goes round and round
   }
-  const e = t0 * F.U / 0.055; E[NE * 3] = clamp(1.6 * vnoise(c * 2.2 + 5, s * 2.2, e * 1.3, 6) + 0.2, 0, 1); E[NE * 3 + 1] = clamp(1.6 * vnoise(c * 2.2, s * 2.2 + 5, e * 1.3, 11) + 0.2, 0, 1);
-  for (let n = 0; n < F.bs.length; n++) sideOf(F, l, n, LEAN, true);
+  const e = t0 * U / 0.055; E[NE * 3] = clamp(1.6 * vnoise(c * 2.2 + 5, s * 2.2, e * 1.3, 6) + 0.2, 0, 1); E[NE * 3 + 1] = clamp(1.6 * vnoise(c * 2.2, s * 2.2 + 5, e * 1.3, 11) + 0.2, 0, 1);
 }
+// The same for a bit of the room's air: l: where it is in the stream, across and as a share of its radius, as { c, s, r }; t0: when the tube's air beside it left the tube.
+export function swirl(U, l, t0, y, stir) { rolls(U, l, t0); eddyAt(null, l, y, stir); return push; }
 const push = new Float64Array(3);
 function eddyAt(F, l, y, stir) {      // how far the eddies have moved the bit, by the time it gets to height y
   const u = clamp(Math.log2(clamp(1.0 * y + 0.02, 0.045, 0.3) / 0.045), 0, NE - 1.001), j = u | 0, f = (u - j) * Math.PI / 2, a = Math.cos(f), b = Math.sin(f), cen = Math.min(1, 0.2 + 0.85 * Math.max(0, y) ** 1.5), g = stir * mix(cen, 1, l.r * l.r); push[0] = g * (a * E[3 * j] + b * E[3 * j + 3]); push[1] = g * (a * E[3 * j + 1] + b * E[3 * j + 4]); push[2] = g * (a * E[3 * j + 2] + b * E[3 * j + 5]);

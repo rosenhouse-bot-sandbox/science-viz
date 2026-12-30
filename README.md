@@ -1115,7 +1115,7 @@ the screen is at the exhibit.
 | Stop | One second here is | What you see |
 | --- | --- | --- |
 | Exhibit | one second | Two balls float one above the other. Drag one aside and it goes back. Try one, two or three |
-| Air | 30 milliseconds | The air goes round the balls. Pull a ball to one side and the stream leaves toward that side |
+| Air | 30 milliseconds | The stream goes round the balls and draws in the room's air. Pull a ball to one side and the stream bends round it |
 | Skin | 1 millisecond | The 5 mm under the ball, where the air slows down, turns aside and presses |
 | Molecules | 15 picoseconds | The last 10 nm under the skin, with every molecule there is |
 
@@ -1130,7 +1130,7 @@ the screen is at the exhibit.
 - A jet slows as it rises, so it pushes less higher up. Each ball sits where the push equals its weight.
 - The push up is high pressure under the ball, where the air is stopped. It is not low pressure in the fast air at the tube. That air is at the room's pressure when it comes out, and above it when a ball is close. "Fast air has low pressure" compares places along one stream, and not a stream with the still room beside it.
 - Two balls share the stream. The pressure is high between them too. That lifts the upper one, and presses the lower one down closer to the tube.
-- The way back to the middle comes from the stream following the ball's curve. A ball that is off to one side turns the air to that side, and the air pushes the ball the other way.
+- The way back to the middle comes from the stream following the ball's curve. A ball that is off to one side turns the air to that side, and the air pushes the ball the other way. Seen as pressure: where the stream bends round the ball its pressure is below the room's, and the room's air presses on the far side as hard as ever.
 - The pressure that is needed is small: 11 pascals, of the room's 101,325. That is one more hit from below for every 9,271 from above, taken over the whole ball. At the lowest point, where the pressure is highest, it is about one in 400.
 
 ### The model
@@ -1144,16 +1144,19 @@ the screen is at the exhibit.
 - **The paths of the dots** (`air.js`) come from the same simulation. It was run with a ball in 27 places, and marked bits of air were followed from the tube round the ball. What the ball does to them is kept in a small table (`around.js`, 16 KB): how far it moves the air, how much later the air comes, and its pressure. The page looks up the table for where the ball is now. A formula on top of it lets no air through a ball.
 - **The simulation** solves the flow of air on a grid of cubes, 4 to 6 mm wide, and adds the friction of eddies that are smaller than a cube (a lattice Boltzmann large-eddy simulation). A cube is thicker than the layer of air that is slowed by the ball's skin, so that layer is not worked out but put in. It is a guide, not a measurement.
 - **Behind a ball in the middle** the page does not follow the simulation. There the simulation lifts the ball about twice as hard as was measured, and it spreads the air so widely that a second ball could not float above, as one does in the film. So the page lets the air follow the skin to 44° past the ball's side, which fits the measured lift, and then close in over about one more radius of the ball.
+- **The room's air** (`room.js`) is one body with the stream. The page works out one flow for the slice through the middle, each time a ball or the slider moves. In the stream it is the stream's own speed. It falls off across the slowed air at the rim. Farther out the room's air comes in to replace what the stream drags along, 0.32 of the tube's flow for each tube's width of height ([Ricou and Spalding 1961](https://doi.org/10.1017/S0022112061000834)), round the balls and along the table. That is 0.2 to 0.8 mph. The dots are carried along by this flow, step by step. Its speeds are compared with the simulation's at 514 places (`tests/balls/room.json`). On average they differ by 5% of the speed at the tube, and by 1% in the calm air beside the stream.
 - **The eddies** are small at the tube and grow as they rise. They come in rings at first, and throw the air at the rim farther than the air in the middle.
 - **The air under the ball** (`gas.js`) is the known flow of a stream that meets a surface, with friction ([Homann 1936](https://doi.org/10.1002/zamm.19360160304)).
 - **Molecules** fly straight and bounce off each other as hard balls 0.37 nm across. At the last stop every one is there and every hit is worked out. Farther out a few are picked out of many, and their hits come at the same rate.
 
 ### What is simplified
 
-- The room's own air is not drawn, though much of it is dragged along. The dots' paths are the average flow with eddies added. A real jet is more ragged, and its eddies change when they pass a ball.
+- The room's air is drawn only in a slice 3 cm thick, through the middle. More of it would hide the balls. Dots of it come and go where the air crosses the faces of the slice.
+- A streak is longer for faster air, but not in proportion. The room's air is about 100 times slower than the stream, so its streaks would be dots. They are drawn longer to show which way it goes. Its motion is not sped up.
+- The dots' paths are the average flow with eddies added. A real jet is more ragged, and its eddies change when they pass a ball.
 - The slider for the air changes the whole stream at once. A real blower takes a moment, and its air takes time to rise.
 - The table is made from one ball. When the stream meets a second one, the page uses it again, for the weaker stream that is left.
-- The dots go where the average air goes. Air that is caught in the quiet place above a ball for a while is not drawn.
+- The dots go where the average air goes. The air in the quiet place above a ball is drawn slow. In the simulation it turns over there.
 - How much the tube's air turns about its axis is set so that the balls turn as fast as in the film.
 - The hands that bring a ball, or take one away, are not drawn.
 - The ball's push has no memory: it follows from where the ball is now. A soft ball's own wobble is left out.
@@ -1162,8 +1165,8 @@ the screen is at the exhibit.
 
 ### Files and tests
 
-- `model.js` the jet, the balls and what they run into; `air.js` the paths of the air; `around.js` the table of what a ball does to them; `gas.js` the molecules; `dots.js` which dots to draw; `look.js` the shaders; `scene.js` draws; `words.js` every sentence and number; `main.js` the camera, the clock, the hand and the panel.
-- `node tests/balls/model.mjs` (no browser, a few seconds) checks that the air and the balls trade momentum evenly, that balls come back and sway as in the film, that two stay up and three do not, that no dot enters a ball or jumps, that the air is where the simulation has it in eight poses (`tests/balls/flow.json`), that it touches a ball that is pulled aside, how the molecules spread and hit, and every number in the words.
+- `model.js` the jet, the balls and what they run into; `air.js` the paths of the tube's air; `room.js` the room's air; `around.js` the table of what a ball does to them; `gas.js` the molecules; `dots.js` which dots to draw; `look.js` the shaders; `scene.js` draws; `words.js` every sentence and number; `main.js` the camera, the clock, the hand and the panel.
+- `node tests/balls/model.mjs` (no browser, a few seconds) checks that the air and the balls trade momentum evenly, that balls come back and sway as in the film, that two stay up and three do not, that no dot enters a ball or jumps, that the air is where the simulation has it in eight poses (`tests/balls/flow.json`), that the room's air has the simulation's speed and leaves no place empty, that it touches a ball that is pulled aside, how the molecules spread and hit, and every number in the words.
 - `node tests/balls/page.mjs` presses every control at a desktop and a phone size, drags a ball by mouse, finger and keyboard, and compares each picture with the one before through the whole zoom and through half a second at several zooms. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
 - After changing any file under `js/balls/` or `css/balls.css`, run `node tests/stamp.mjs balls`.
 - `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.

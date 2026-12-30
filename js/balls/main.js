@@ -1,13 +1,13 @@
 // Floating balls: the controller. One number, the zoom, sets both how close the picture is and how much slower than real it runs:
 // 0 is the exhibit in real time, 3 is the ball's skin with a second drawn out of 15 picoseconds. While the zoom moves, time waits.
 // A ball can be dragged with a mouse, a finger, the arrow keys or a stick, and it is let go with the speed it had.
-import * as M from './model.js?v=76187c7e';
-import { scene } from './scene.js?v=76187c7e';
-import { dots } from './dots.js?v=76187c7e';
-import { under } from './gas.js?v=76187c7e';
-import { STOPS as NAMES, keysAt, caption, numbers, note, upText, timeText, slowText, num } from './words.js?v=76187c7e';
-import { gamepad } from '../gamepad/gamepad.js?v=76187c7e';
-import { touchSliders } from '../touch/slider.js?v=76187c7e';
+import * as M from './model.js?v=9b83c750';
+import { scene } from './scene.js?v=9b83c750';
+import { dots } from './dots.js?v=9b83c750';
+import { under } from './gas.js?v=9b83c750';
+import { STOPS as NAMES, keysAt, caption, numbers, note, upText, timeText, slowText, num } from './words.js?v=9b83c750';
+import { gamepad } from '../gamepad/gamepad.js?v=9b83c750';
+import { touchSliders } from '../touch/slider.js?v=9b83c750';
 
 const { clamp, mix, smooth, R } = M;
 const $ = (id) => document.getElementById(id);
@@ -29,7 +29,7 @@ const st = { z: 0, t: 0, n: 2, play: false, A: 40, up: 0 };      // t: seconds t
 const best = [0, 0, 0, 0];                                 // the longest that one, two and three have stayed up
 const START = [[0.10, 0.35, 0.02, 0.93], [-0.12, 0.10, 0.12, 0.98], [0.2, 0.7, -0.1, 0.68]].map((q) => { const l = Math.hypot(...q); return q.map((v) => v / l); });
 let W = 1, H = 1, free = { x: 0, y: 0, w: 1, h: 1 }, scale = 1, fixedScale = 0, raf = 0, last = 0, dirty = true, broken = false, fly = null, zoomAt = -1e9, zNew = false, slowFrames = 0, fastFrames = 0;
-let grab = null, hero = null, stage = null, moved = 0;     // grab: the ball in the visitor's hand; hero: the lower ball in the stream; stage: the air at it; moved: real seconds in this frame
+let sec = 9, grab = null, hero = null, stage = null, moved = 0;     // grab: the ball in the visitor's hand; hero: the lower ball in the stream; stage: the air at it; moved: real seconds in this frame
 const view = { cam: [0, 0, 0], fw: [0, 0, -1], rt: [1, 0, 0], up: [0, 1, 0], org: [0, 0, 0], height: 1, cx: 0, cy: 0, tan: TAN };
 let picture = null; const D = dots();
 try { if (!gl) throw new Error('This browser does not offer WebGL 2.'); picture = scene(gl); } catch (e) { console.error(e); broken = true; $('oops').hidden = false; $('oopsText').textContent = 'The 3D picture could not start on this device.'; }
@@ -90,7 +90,7 @@ function sizeCanvas() {
 const drawn = { z: -1, t: -1 };                            // what the picture on the screen shows
 function draw() {
   sizeCanvas(); aim(st.z); const h = view.height * free.h / H, w = view.height * free.w / H, slow = slowAt(st.z), area = free.w * free.h;
-  const [tx, ty] = view.aim; D.fill({ P: view.org, h, w, box: [tx - w * 0.64, tx + w * 0.64, ty - h * 0.62, ty + h * 0.62], top: ABOVE, px: view.h * free.h / H, z: st.z, U: S.U, A: st.A, blur: 1 / 60 / slow, dot: clamp(Math.sqrt(area) * 0.0022, 1.05, 1.9) * view.dpr, many: clamp(area / 320, 1000, 2000), mols: clamp(area / 1500, 100, 430), last: viewHeight(LAST) * free.h / H }, S.balls, stage, moved);
+  const [tx, ty] = view.aim; D.fill({ P: view.org, h, w, box: [tx - w * 0.64, tx + w * 0.64, ty - h * 0.62, ty + h * 0.62], top: ABOVE, px: view.h * free.h / H, z: st.z, U: S.U, A: st.A, blur: 1 / 60 / slow, trail: 0.028, dot: clamp(Math.sqrt(area) * 0.0022, 1.05, 1.9) * view.dpr, many: clamp(area / 320, 1000, 2000), mols: clamp(area / 1500, 100, 430), last: viewHeight(LAST) * free.h / H, sec }, S.balls, stage, moved); sec = 0;
   picture.draw(view, S.balls, D); moved = 0; drawn.z = st.z; drawn.t = st.t;
 }
 
@@ -141,7 +141,7 @@ function run(dt) {
 }
 function frame(now) {
   raf = 0; if (broken) return;
-  const raw = last ? (now - last) / 1000 : 0.016, dt = Math.min(0.05, raw), zooming = !!fly || now - zoomAt < HOLD || zNew; last = now; zNew = false;
+  const raw = last ? (now - last) / 1000 : 0.016, dt = Math.min(0.05, raw), zooming = !!fly || now - zoomAt < HOLD || zNew; last = now; zNew = false; sec = Math.min(0.05, sec + dt);
   if (fly) { const d = fly.to - st.z, step = Math.sign(d) * Math.min(Math.abs(d), dt * Math.max(0.28, Math.abs(d) * 1.7)); go(st.z + step); if (Math.abs(fly.to - st.z) < 1e-4) { st.z = fly.to; fly = null; zoomAt = now; } dirty = true; }
   if (hands(dt)) dirty = true;
   if (still.length !== st.n || still.U !== S.U || restless) { if (reduced) settled(); else { follow(clamp(Math.round(dt / 0.0007), 1, 60)); still.U = S.U; } dirty = true; }
@@ -152,8 +152,8 @@ function frame(now) {
     if (raw > 0.030) { fastFrames = 0; if (++slowFrames > 4 && scale > 0.45) { scale = Math.max(0.45, scale * 0.85); slowFrames = 0; } }
     else if (raw < 0.019) { slowFrames = 0; if (++fastFrames > 90 && scale < 1) { scale = Math.min(1, scale * 1.12); fastFrames = 0; } }
   }
-  if (dirty) { dirty = false; try { draw(); sync(); } catch (e) { oops(e); } }
-  if (st.play || fly || busyHands() || grab || restless || still.U !== S.U || still.length !== st.n || Math.abs(wanted() - peak) > 2e-4) kick(); else { last = 0; if (scale < 1 && !fixedScale && !dirty) { scale = 1; dirty = true; kick(); } }      // at rest: once more, sharp
+  if (dirty) { dirty = false; try { draw(); sync(); if (D.busy) dirty = true; } catch (e) { oops(e); } }
+  if (dirty || st.play || fly || busyHands() || grab || restless || still.U !== S.U || still.length !== st.n || Math.abs(wanted() - peak) > 2e-4) kick(); else { last = 0; if (scale < 1 && !fixedScale && !dirty) { scale = 1; dirty = true; kick(); } }      // at rest: once more, sharp
 }
 const touch = () => { dirty = true; kick(); };
 function oops(e) { console.error(e); if (broken) return; broken = true; fly = null; st.play = false; $('oops').hidden = false; }
@@ -235,6 +235,6 @@ if (!reduced) st.play = true;
 measure();
 // for the tests: a coarser picture, a flight ended at once, a redraw that waits for the graphics card
 window.__balls = { st, S, D, view, drawn, stops: STOPS, model: M, best, slowAt, free: () => free, put, nudge, drop, ballAt, get grab() { return grab; }, get hero() { return hero; }, get stage() { return stage; }, get spot() { return spot; }, get peak() { return peak; }, get hands() { return busyHands(); },
-  redraw() { if (broken) return; draw(); sync(); gl.finish(); }, get busy() { return !!(fly || st.play || busyHands()); },
-  settle() { settled(); if (fly) { go(fly.to); fly = null; } zoomAt = -1e9; touch(); }, set(z, o = {}) { if (broken) return; fly = null; if (o.U) S.U = o.U; settled(); go(z); if ('play' in o) st.play = o.play; draw(); sync(); gl.finish(); },
-  step(dt) { hands(dt); run(dt); draw(); sync(); gl.finish(); }, skip(s) { for (let k = 0; k < s / 0.016; k++) { hands(0.016); run(0.016); } }, get scale() { return fixedScale || scale; } };
+  redraw() { if (broken) return; sec = 9; draw(); sync(); gl.finish(); }, get busy() { return !!(fly || st.play || busyHands()); },
+  settle() { settled(); if (fly) { go(fly.to); fly = null; } zoomAt = -1e9; touch(); }, set(z, o = {}) { if (broken) return; fly = null; if (o.U) S.U = o.U; settled(); go(z); if ('play' in o) st.play = o.play; sec = 9; draw(); sync(); gl.finish(); },
+  step(dt) { hands(dt); run(dt); sec = dt; draw(); sync(); gl.finish(); }, skip(s) { for (let k = 0; k < s / 0.016; k++) { hands(0.016); run(0.016); } }, get scale() { return fixedScale || scale; } };

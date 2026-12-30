@@ -1,6 +1,6 @@
 // Floating balls: every sentence and number on the page. Numbers come from the model.
-import * as M from './model.js?v=76187c7e';
-import { MARK } from './dots.js?v=76187c7e';
+import * as M from './model.js?v=9b83c750';
+import { MARK } from './dots.js?v=9b83c750';
 const num = (v) => Math.round(v).toLocaleString('en-US'), about = (v, d = 2) => num(+v.toPrecision(d)), OZ = 1 / (0.45359237 * 9.80665 / 16);      // ounces of push in a newton
 export const FACTS = { ounces: M.WEIGHT * OZ, oneIn: Math.round(M.ONE_IN), fast: M.FAST * M.MPH, hits: M.HITS * 1e-12 * 1e-9 / 1e6 };
 export const STOPS = ['Exhibit', 'Air', 'Skin', 'Molecules'];
@@ -13,7 +13,7 @@ export function caption(i, o) {
     if (o.n === 3) return ['Can you keep three up?', 'Each ball takes some of the stream, so less is left for the one above. Give them plenty of air, and catch a ball before it falls out.'];
     return [o.n > 1 ? 'Why don’t they fly away?' : 'Why doesn’t it fly away?', `The stream gets slower as it rises, so it pushes less higher up. ${o.n > 1 ? 'Each ball sits' : 'The ball sits'} where the push equals its weight. Drag a ball aside and let go.`];
   }
-  if (i === 1) return ['The air bends, and the ball goes back', 'Drag a ball to one side. The stream follows its curve and leaves toward that side. Turning the air that way pushes the ball back.'];
+  if (i === 1) return ['The room’s air pushes the ball back', 'Drag a ball to one side. The stream bends round it, and the pressure there drops. The room’s air presses harder on the other side, so the ball goes back.'];
   if (i === 2) return ['The push comes from below', `The air under the ball slows down and turns aside. That raises the pressure here by ${pct(o.here)}, and this holds the ball up. The low pressure at the sides pulls evenly all round.`];
   return [`One extra hit in ${num(FACTS.oneIn)}`, `Take the whole ball. For every ${num(FACTS.oneIn)} molecules that hit it from above, ${num(FACTS.oneIn + 1)} hit it from below, and that one extra holds it up. Here at the very bottom the extra is larger, about one in ${about(1 / o.here)}.`];
 }
@@ -29,7 +29,7 @@ export const numbers = (i, o) => [
 // slice: how thick a slice of air is drawn with every molecule in it, m, or 0
 export const note = (i, slice = 0) => [
   'Drawn after a museum exhibit. How the balls move is fitted to lab measurements of one ball, to a film of the exhibit and to a flow simulation.',
-  'Each dot is a bit of the air from the tube. The room’s own air is not drawn, and the room is drawn darker. The slider changes the whole stream at once.',
+  'Each streak is a bit of air. The room’s air is shown only in a thin slice through the middle. Slow air gets a longer streak than its speed gives, and the room is drawn darker.',
   ONE,
   slice ? `This is a slice of air ${(slice * 1e9).toFixed(0)} nm thick, with every molecule in it. They are drawn as balls, blurred by their motion. The ball’s own atoms, chlorine in green, are placed at random and held still.` : ONE,
 ][i];

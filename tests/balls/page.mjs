@@ -38,7 +38,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
   const state = () => page.evaluate(() => ({ ...window.__balls.st, busy: window.__balls.busy }));
   const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const put = async (v) => { await page.$eval('#zoom', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, v); await frame(); };
-  const landed = (z) => page.waitForFunction((z) => window.__balls.st.z === z, z, { timeout: 120000 });
+  const landed = async (z) => { await page.waitForFunction((z) => window.__balls.st.z === z, z, { timeout: 120000 }); await frame(); };      // the panel changes with the next picture
   const text = (id) => page.textContent('#' + id);
   const fits = async (when) => { const w = await page.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('panel').scrollWidth, document.getElementById('panel').clientWidth]); if (w[0] > width || w[1] > w[2]) fail(`${name}: something is wider than the screen ${when} (${w.join(', ')})`); };
 
@@ -73,7 +73,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
     // where a ball is on the screen: found by trying places, as a hand would
     const onScreen = (which) => page.evaluate((which) => { const B = window.__balls, b = which === 'low' ? B.hero : [...B.S.balls].sort((p, q) => q.p[1] - p.p[1])[0], v = B.view, d = b.p.map((x, c) => x - v.cam[c]), dot = (a, c) => a.reduce((s, x, i) => s + x * c[i], 0), z = dot(d, v.fw); const x = (v.cx + 1) * innerWidth / 2 + dot(d, v.rt) / z / v.tan * innerHeight / 2, y = (1 - v.cy) * innerHeight / 2 - dot(d, v.up) / z / v.tan * innerHeight / 2, perM = innerHeight / 2 / v.tan / z; return { x, y, perM, on: B.ballAt(x, y) === b }; }, which);
     await stops[0].click(); await landed(0); await frame();
-    for (const n of [3, 1, 2]) { await page.click(`#many button:nth-child(${n})`); await settled(n, `pressing ${n} does not put ${n} up`); await page.evaluate(() => { window.__balls.st.play = false; }); if (await page.getAttribute(`#many button:nth-child(${n})`, 'aria-pressed') !== 'true') fail(`${name}: button ${n} does not show that it is on`); await fits(`with ${n} balls`); }
+    for (const n of [3, 1, 2]) { await page.click(`#many button:nth-child(${n})`); await settled(n, `pressing ${n} does not put ${n} up`); await page.evaluate(() => { window.__balls.st.play = false; }); await frame(); if (await page.getAttribute(`#many button:nth-child(${n})`, 'aria-pressed') !== 'true') fail(`${name}: button ${n} does not show that it is on`); await fits(`with ${n} balls`); }
     { let most = 0; for (const n of [3, 1, 3, 2, 3, 1, 3, 2]) { await page.click(`#many button:nth-child(${n})`); for (let k = 0; k < 3; k++) await frame(); most = Math.max(most, await page.evaluate(() => window.__balls.S.balls.length)); } if (most > 3) fail(`${name}: quick presses make ${most} balls`); await settled(2, 'quick presses do not end with two balls up'); await page.evaluate(() => { window.__balls.st.play = false; }); }
     { const at = await onScreen('low'); if (!at.on) fail(`${name}: the lower ball is not where it is drawn`);
       const fire = (type, x, y) => page.evaluate(([type, x, y]) => document.getElementById('view').dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true })), [type, x, y]);

@@ -8,6 +8,7 @@
 //  - the air round a ball, in the middle or aside, does not go where the flow simulation has it (tests/balls/les.c), or takes another time to get there, or has another pressure there;
 //  - the stream leaves a gap to a ball that it runs along, goes round one side of it only, or turns sharply; or its rim is not slower than its middle, or its eddies do not grow with height;
 //  - the push on a ball that is held aside is far from the simulation's;
+//  - the room's air is not where it must be: a dot of it in a ball or the tube, a place with no air or crowded with it, still air beside the stream, or a speed far from the simulation's;
 //  - molecules gather or thin out anywhere, pass the ball's skin or each other, fly at the wrong speed, hit the skin at the wrong rate, or spread at the wrong rate;
 //  - a view has too many dots, or a sentence or a number on the page is not the model's.
 //
@@ -17,15 +18,16 @@ import * as A from '../../js/balls/air.js';
 import * as G from '../../js/balls/gas.js';
 import * as W from '../../js/balls/words.js';
 import { dots, byPressure, MAX, SIZE } from '../../js/balls/dots.js';
+import { longer, slice, THICK } from '../../js/balls/room.js';
 import { staleStamp } from '../stamp.mjs';
 import * as T from '../../js/balls/around.js';
-import { PART, HEIGHTS, middling } from './bake.mjs';
+import { PART, HEIGHTS, middling, ACROSS, UPWARD } from './bake.mjs';
 import fs from 'node:fs';
 
 let fails = 0; const seen = new Set();
 const ok = (cond, what) => { if (cond) return; fails++; const k = what.replace(/[\d.−-]+/g, '#'); if (seen.has(k)) return; seen.add(k); console.log('FAIL ' + what); };      // each kind of fault once
 const near = (a, b, part) => Math.abs(a - b) <= part * Math.abs(b), len = (a) => Math.hypot(...a), steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n), mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
-const { R, TUBE, SPEEDS } = M, START = SPEEDS.start; { const e = staleStamp('balls'); if (e) ok(false, e); }
+const { R, TUBE, SPEEDS, mix } = M, START = SPEEDS.start; { const e = staleStamp('balls'); if (e) ok(false, e); }
 
 // ---- the stream by itself keeps its momentum while it widens and slows
 { const J = M.momentum(START); ok(near(J, M.RHO * START ** 2 * Math.PI * TUBE.ri ** 2, 1e-9), 'the momentum at the mouth'); let was = 1e9;
@@ -102,14 +104,15 @@ const VIEW = 16e-9;
 // ---- the pictures: enough dots at every zoom, and never more than fit
 { const D = dots(), balls = M.rest(START, 2), s = M.stream(START, balls)[0], hero = { Uc: s.Uc, e: [0, 0], y: balls[0].p[1] - R, cp: 0.95 }; for (const h of steps(Math.log(0.62), Math.log(VIEW), 60).map(Math.exp)) { const z = h > 0.0044 ? 1 + Math.log(0.62 / h) / Math.log(0.62 / 0.0044) : 2 + Math.log(0.0044 / h) / Math.log(0.0044 / VIEW); D.fill({ P: [0, hero.y, 0], h, w: h * 1.12, box: h > 0.3 ? [-0.4, 0.4, -0.1, 0.8] : [-0.7 * h, 0.7 * h, hero.y - 0.85 * h, hero.y + 0.4 * h], top: 0.27, px: 800, z, U: START, A: 40, blur: 1e-4 * h, dot: 1.8, many: 2000, mols: 430, last: VIEW }, balls, hero, 0); let on = 0; for (let i = 0; i < D.n; i++) { const w = i * SIZE; ok(D.out.subarray(w, w + SIZE).every(isFinite), 'a dot is drawn nowhere'); if (Math.abs(D.out[w + 3]) < h * 0.56 && D.out[w + 4] > -0.73 * h && D.out[w + 4] < 0.3 * h) on += D.out[w + 9]; } ok(D.n < MAX, `${D.n} dots are too many at a view of ${h.toPrecision(2)} m`); ok(on > 60 && on < 3200, `${on.toFixed(0)} dots in a view of ${h.toPrecision(2)} m`); } }
 
-// ---- a dot goes on from where it was: with a blur as long as a frame, the tail of each dot is where a dot was in the frame before
+// ---- a dot goes on from where it was: with a blur as long as a frame, the tail of each dot is where a dot was in the frame before. A slow bit's streak is drawn longer (longer() in room.js), which is undone here
+const shorter = (seen) => { let a = 0, b = 1; if (seen >= 1) return 1; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (m * longer(m) < seen) a = m; else b = m; } return seen > 1e-9 ? a / seen : 1; };
 for (const [h, slow] of [[0.62, 33], [0.2, 80], [0.08, 200], [0.03, 400], [0.012, 700], [0.004, 1100], [1e-6, 1.3e8], [VIEW, 1 / 15e-12]]) {
   const D = dots(), S = { U: START, balls: M.rest(START, 2), rnd: M.randomness(5) }, dt = 1 / 60 / slow; let A0 = 40, was = null, P0 = null, off = 0, all = 0; M.step(S, 0.4);
   for (let k = 0; k < 12; k++) {
     if (k) { M.step(S, dt); A0 += START * dt; } const b = S.balls[0], s = M.stream(START, S.balls)[0], P = [b.p[0], b.p[1] - R, b.p[2]], hero = { Uc: s.Uc, e: [-s.e[0], -s.e[1]], y: P[1], cp: 0.95 };
-    D.fill({ P, h, w: h * 1.12, box: h > 0.3 ? [-0.35, 0.35, -0.03, 0.6] : [P[0] - 0.7 * h, P[0] + 0.7 * h, P[1] - 0.85 * h, P[1] + 0.4 * h], top: 0.27, px: 800, z: h > 0.0044 ? 1.5 : h > 2e-8 ? 2.5 : 3, U: START, A: A0, blur: dt, dot: 1.8, many: 1200, mols: 300, last: VIEW }, S.balls, hero, k ? dt : 0);
+    D.fill({ P, h, w: h * 1.12, box: h > 0.3 ? [-0.35, 0.35, -0.03, 0.6] : [P[0] - 0.7 * h, P[0] + 0.7 * h, P[1] - 0.85 * h, P[1] + 0.4 * h], top: 0.27, px: 800, z: h > 0.0044 ? 1.5 : h > 2e-8 ? 2.5 : 3, U: START, A: A0, blur: dt, dot: 1.8, many: 1200, mols: 300, last: VIEW, sec: k ? dt * slow : 9 }, S.balls, hero, k ? dt : 0);
     const cell = h * 0.004, heads = new Map(), key = (x, y, z) => `${x},${y},${z}`, at = (v) => Math.floor(v / cell); const shift = P0 ? P.map((v, c) => v - P0[c]) : null;
-    if (was) for (let i = 0; i < D.n; i++) { const w = i * SIZE, q = [0, 1, 2].map((c) => D.out[w + c] + (h > 1e-3 ? shift[c] : 0)); if (D.out[w + 9] < 0.3 || Math.abs(q[0]) > 0.45 * h || q[1] < -0.6 * h || h > 0.3 && P[1] + q[1] < 0.02) continue; all++; let hit = false; for (let a = -1; a < 2 && !hit; a++) for (let b2 = -1; b2 < 2 && !hit; b2++) for (let c = -1; c < 2 && !hit; c++) hit = (was.get(key(at(q[0]) + a, at(q[1]) + b2, at(q[2]) + c)) || []).some((o) => Math.hypot(o[0] - q[0], o[1] - q[1], o[2] - q[2]) < cell); if (!hit) off++; }
+    if (was) for (let i = 0; i < D.n; i++) { const w = i * SIZE, len = Math.hypot(D.out[w + 3] - D.out[w], D.out[w + 4] - D.out[w + 1], D.out[w + 5] - D.out[w + 2]), k3 = h > 0.0101 && D.out[w + 10] < 0 ? shorter(len / (dt * START)) : 1, q = [0, 1, 2].map((c) => mix(D.out[w + 3 + c], D.out[w + c], k3) + (h > 1e-3 ? shift[c] : 0)); if (D.out[w + 9] < 0.3 || Math.abs(q[0]) > 0.45 * h || q[1] < -0.6 * h || h > 0.3 && P[1] + q[1] < 0.02) continue; all++; let hit = false; for (let a = -1; a < 2 && !hit; a++) for (let b2 = -1; b2 < 2 && !hit; b2++) for (let c = -1; c < 2 && !hit; c++) hit = (was.get(key(at(q[0]) + a, at(q[1]) + b2, at(q[2]) + c)) || []).some((o) => Math.hypot(o[0] - q[0], o[1] - q[1], o[2] - q[2]) < cell); if (!hit) off++; }
     for (let i = 0; i < D.n; i++) { const w = i * SIZE, q = [D.out[w + 3], D.out[w + 4], D.out[w + 5]], k2 = key(...q.map(at)); if (!heads.has(k2)) heads.set(k2, []); heads.get(k2).push(q); } was = heads; P0 = P;
   }
   ok(all > 200 && off < 0.04 * all, `at a view of ${h.toPrecision(2)} m ${off} of ${all} dots start where no dot was`);
@@ -124,6 +127,27 @@ for (const U of steps(SPEEDS.min, SPEEDS.max, 8)) { const balls = M.rest(U, 2), 
 { let worst = 0, sum = 0, n = 0; for (let A0 = 30; A0 < 33; A0 += 0.11) { const b = M.rest(SPEEDS.max, 2), D = dots(); D.fill({ P: [0, 0, 0], h: 0.84, w: 0.8, box: [-0.4, 0.4, -0.03, 0.8], top: 0.27, px: 800, z: 1, U: SPEEDS.max, A: A0, blur: 5e-4, dot: 1.8, many: 1000, mols: 100, last: VIEW }, b, null, 0);
   for (let y = 0.0; y < 0.3; y += 0.05) { let x = 0, z = 0, k = 0, r2 = 0; for (let i = 0; i < D.n; i++) { const w = i * SIZE; if (D.out[w + 4] < y || D.out[w + 4] > y + 0.05) continue; x += D.out[w + 3]; z += D.out[w + 5]; r2 += D.out[w + 3] ** 2 + D.out[w + 5] ** 2; k++; } const off = k ? Math.hypot(x, z) / k / Math.sqrt(2 * r2 / k) : 9; worst = Math.max(worst, off); sum += off * Math.sqrt(k) / 0.443; n++; } }
   ok(worst < 0.5 && sum / n < 1.3, `the dots bunch up on one side of the stream: ${worst.toFixed(2)} of its width at worst, and ${(sum / n).toFixed(2)} times as much as so few dots would by chance`); }
+
+// ---- the room's air. It is one body with the tube's: its speed at every place in the middle plane is held to the simulation's
+{ const all = JSON.parse(fs.readFileSync(new URL('./room.json', import.meta.url))), S = slice(), off = [], calm = [], size = [];
+  for (const [name, rows] of Object.entries(all)) { const q = name === 'none' ? [] : [name.split(',').map(Number)]; S.set(START, q.map((p) => M.newBall([...p, 0]))); rows.forEach((row, j) => row.forEach((a, i) => { if (!a || a[0] === null) return; const v = S.look(ACROSS[i], UPWARD[j]), d = Math.hypot(v[0] / START - a[0] / 100, v[1] / START - a[1] / 100); off.push(d); size.push(Math.hypot(...a) / 100); if (Math.hypot(...a) < 6 && Math.abs(ACROSS[i]) > 0.1) calm.push(d); })); }
+  console.log(`  the air in the middle plane: ${(100 * mean(off)).toFixed(0)}% of the tube's speed off the simulation, where that is ${(100 * mean(size)).toFixed(0)}%; in the calm air beside the stream ${(100 * mean(calm)).toFixed(1)}%`);
+  ok(off.length > 400 && mean(off) < 0.09, `the air's speed is off the simulation by ${mean(off).toFixed(3)} of the tube's`); ok(calm.length > 150 && mean(calm) < 0.04, `the calm air's speed is off by ${mean(calm).toFixed(3)}`);
+  // all round the stream the room's air comes in toward it, also where a ball stands beside it
+  for (const q of [[], [[0.09, 0.105], [0.07, 0.395]], [[0, 0.21], [0, 0.44]]]) { S.set(START, q.map((p) => M.newBall([...p, 0]))); for (let y = 0.02; y < 0.6; y += 0.02) for (const s of [-1, 1]) { const v = S.look(s * 0.24, y); ok(-s * v[0] > 0.002 * START && -s * v[0] < 0.05 * START, `the room's air stands still or rushes, ${(-s * v[0]).toFixed(2)} m/s toward the stream`); } } }
+// Its dots: none in a ball, the tube or the table, no empty place, and no crowd away from the stream. Also when a ball is pulled through the air, with time stopped too.
+for (const [what, q, pull] of [['two balls', [[0, 0.2], [0.01, 0.45]], 0], ['a ball held aside', [[0.09, 0.105], [0.07, 0.395]], 0], ['a ball pulled along', [[0.02, 0.2], [0, 0.44]], 1], ['a ball pulled along in stopped time', [[0.02, 0.2], [0, 0.44]], 2]]) {
+  const D = dots(), balls = M.rest(START, 2), dt = 1 / 60 / 33, many = 2000, G = 0.06, nx = 12, ny = 10, n = new Float64Array(nx * ny), room = new Float64Array(nx * ny), full = many / (3.8 * Math.PI * TUBE.ri ** 2) * THICK * G * G; let A0 = 40, frames = 0, come = 0, kept = 0, was = null; q.forEach((p, i) => { balls[i].p = [...p, 0]; });
+  const still = (k) => pull && k > 100;
+  for (let k = 0; k < 260; k++) {
+    if (still(k)) balls[0].p = [0.02 + 0.10 * Math.sin((k - 100) / 25), 0.2, 0]; const real = pull === 2 && k > 100 ? 0 : dt; A0 += START * real;
+    D.fill({ P: [0, 0, 0], h: 0.62, w: 0.72, box: [-0.36, 0.36, -0.02, 0.6], top: 0.27, px: 800, z: 1, U: START, A: A0, blur: dt, dot: 1.8, many, mols: 100, last: VIEW, sec: 1 / 60 }, balls, null, k ? real : 0); if (k < 100) continue; frames++;
+    for (let i = 0; i < D.n; i++) { const w = i * SIZE, x = D.out[w + 3], y = D.out[w + 4], z = D.out[w + 5]; for (let e = 0; e < 4; e += 3) { const p = [D.out[w + e], D.out[w + e + 1], D.out[w + e + 2]], c = balls.some((b) => len(p.map((v, j) => v - b.p[j])) < R * 0.97); ok(!c, `${what}: air is drawn in a ball`); ok(p[1] >= M.TABLE - 1e-3 && !(p[1] < -0.012 && Math.hypot(p[0], p[2]) > TUBE.ri * 1.04 && Math.abs(p[0]) < TUBE.ro * 0.96 && Math.abs(p[2]) < 0.005), `${what}: air is drawn in the wall of the tube`); } if (Math.abs(z) > THICK / 2) continue; const a = Math.floor((x + 0.36) / G), b = Math.floor(y / G); if (a >= 0 && a < nx && b >= 0 && b < ny) n[b * nx + a]++; }
+    const C = D.still[0]; for (let i = 0; i < C.n; i++) { kept++; if (C.a[i] < 1) come++; } }
+  ok(come / kept < 0.12, `${what}: ${(100 * come / kept).toFixed(0)}% of the room's dots are just coming or going`); if (pull) { const all = n.reduce((s, v) => s + v, 0) / frames; ok(all > 0.75 * full * nx * ny * 0.85, `${what}: the air thins out`); continue; }
+  const side = []; for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) { let free = 0; for (let j = 0; j < 100; j++) { const x = -0.36 + (a + (j % 10 + 0.5) / 10) * G, y = (b + ((j / 10 | 0) + 0.5) / 10) * G; if (!balls.some((o) => Math.hypot(x - o.p[0], y - o.p[1]) < R)) free += 0.01; } if (free < 0.4) continue; const v = n[b * nx + a] / frames / (full * free); ok(v > 0.45, `${what}: hardly any air at ${(-0.33 + a * G).toFixed(2)}, ${((b + 0.5) * G).toFixed(2)} m, ${(100 * v).toFixed(0)}% of what belongs there`); if (Math.abs(-0.33 + a * G) > 0.2) side.push(v); }
+  ok(Math.abs(mean(side) - 1) < 0.12 && Math.max(...side) < 1.7, `${what}: the room's air is crowded or thin, ${(100 * mean(side)).toFixed(0)}% on average and ${(100 * Math.max(...side)).toFixed(0)}% at most`);
+}
 
 // ---- the words
 { const o = { n: 2, up: 2, over: 0.0024, here: 0.0023, time: 12.4, best: 20, push: M.WEIGHT, speed: 46, thin: 4.4e-4 }, all = [0, 1, 2, 3].flatMap((i) => [...W.caption(i, o), ...W.numbers(i, o).flat(), W.note(i), W.note(i, 2.2e-8), W.upText(o)]).join(' | ');
