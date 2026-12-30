@@ -33,10 +33,26 @@ Push is momentum handed over. What a ball takes from the stream, the stream no l
 
 - Every dot comes out of the tube. None starts or ends in the open: it fades only high up, where the stream has thinned out.
 - Dots go round a ball and never through one. They are closest together and fastest at its sides.
-- The air leaves the ball behind its middle, and closes again above it. The quiet patch on top is narrow.
+- The air leaves a centered ball all the way round, a little behind the middle of the ball. It closes in again above the ball, over about the ball's own radius. Until then it is a ring with quiet air inside.
 - The stream fills the tube. Its dots are spread evenly over the mouth, also where there are few of them.
 - Between two balls the air goes the way it is heading, so when the lower ball is off to one side, most of it goes round the upper one on that side.
 - A dot never goes much faster than the air at the tube, and never jumps from one side of a ball to the other.
+
+## A stream runs along a curved surface that it touches
+
+- The stream touches a ball that is pulled aside. No empty space opens between them, however far the ball is pulled, as long as the stream reaches it.
+- The air spreads over the skin before it gets round. Some of it goes round the front of the ball and some round the back, not only over the near side.
+- It bends over the whole height of the ball, and begins to bend below it. It never turns a sharp corner, neither at the tube nor above the ball.
+- Above the ball it comes together again, on the ball's side of the tube, and goes on up.
+- Air that has to bend round the ball comes later than air that passes farther out.
+- The stream is thickest where it runs up the ball. So a ball that is some way off the middle is lifted more than one in the middle.
+
+## A stream mixes with the still air from its rim inward
+
+- The room's air slows the rim first. Close to the tube the middle of the stream still goes straight up at full speed.
+- The rim rolls up into rings. The rings merge as they rise, so the eddies are small at the tube and as wide as the stream higher up.
+- Eddies throw the air at the rim farther than the air in the middle, and the higher up, the farther.
+- Dots that are close together move together, because the same eddy carries them.
 
 ## Things move only when something drives them
 

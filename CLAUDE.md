@@ -209,8 +209,10 @@ Before pushing:
   changing any file under `js/plasma/` or `css/plasma.css`, run `node tests/stamp.mjs plasma`.
 - For Floating balls, run `node tests/balls/model.mjs` (no browser, a few seconds) after changing the stream, the balls, the air, the
   molecules or the text: it fails if the air and the balls do not trade momentum evenly, a ball is not brought back when it is pulled aside, two balls do not stay up or
-  three do, they sway far from the rate in the film, a dot of air enters a ball or whips round it, molecules gather or pass the skin, or a number on screen is not the
-  model's. Then `node tests/balls/page.mjs` (`--quick` for the desktop only; run it in parts, such as `desktop sweep` and `phone press`, to finish sooner). The one
+  three do, they sway far from the rate in the film, a dot of air enters a ball or whips round it, the air is not where the flow simulation has it, there is a gap between the
+  stream and a ball that is pulled aside, molecules gather or pass the skin, or a number on screen is not the model's. What a ball does to the air is in `js/balls/around.js`, which
+  `tests/balls/bake.mjs` makes from runs of `tests/balls/les.c` (about an hour and a half on four cores; both say how at the top). Do not edit it by hand, and do not draw a path that the
+  simulation does not show. Then `node tests/balls/page.mjs` (`--quick` for the desktop only; run it in parts, such as `desktop sweep` and `phone press`, to finish sooner). The one
   slider zooms and slows time together, and time waits while it moves; a hand that drags a ball is slowed with everything else. After changing any file under `js/balls/` or
   `css/balls.css`, run `node tests/stamp.mjs balls`.
 - For Colored shadows, run `node tests/shadows/model.mjs` (no browser, about fifteen seconds) after changing the lamps, the light, the colors, the

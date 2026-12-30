@@ -1,7 +1,7 @@
 // Turns runs of the flow simulation (tests/balls/les.c) into js/balls/around.js, the small table from which js/balls/air.js knows how a ball bends the air round it.
 //
 //   gcc -O3 -march=native -ffast-math -fopenmp tests/balls/les.c -o /tmp/les -lm
-//   node tests/balls/bake.mjs run /tmp/runs /tmp/les        # every place of the ball, one after another: about an hour on four cores. A finished run is not repeated
+//   node tests/balls/bake.mjs run /tmp/runs /tmp/les        # every place of the ball, one after another: about an hour and a half on four cores. A finished run is not repeated
 //   node tests/balls/bake.mjs table /tmp/runs               # fits them and writes js/balls/around.js (a few seconds)
 //   node tests/stamp.mjs balls
 //
@@ -16,8 +16,8 @@ const BX = (c, s) => [1, c, c * c, s * s, c * c * c, c * s * s], BZ = (c, s) => 
 
 // ---- the runs. Close to the middle the layer of air on the ball is thin and needs a finer grid.
 function runs(dir, les) {
-  fs.mkdirSync(dir, { recursive: true }); const go = (name, h, fine, o) => { if (fs.existsSync(`${dir}/${name}.ok`)) return; const [D, W, T, avg] = fine ? [40, 2.2, 0.21, 0.09] : [32, 2.4, 0.24, 0.10], r = spawnSync(les, ['-D', D, '-W', W, '-H', Math.max(2.5, (h + 0.35) / 0.2).toFixed(2), '-T', T, '-avg', avg, '-stir', 0.1, '-cs', 0.08, '-bits', 110000, ...o, '-o', `${dir}/${name}`].map(String), { encoding: 'utf8' }); if (r.status) throw new Error(name + ': ' + r.stderr); fs.appendFileSync(`${dir}/log.txt`, r.stdout); fs.writeFileSync(`${dir}/${name}.ok`, ''); console.log(r.stdout.trim()); };
-  go('none', 0.4, false, ['-n', 0]); for (const e of [0.09, 0.06, 0, 0.12, 0.03, 0.16]) for (const h of HIGH) if (!misses(e, h)) go(NAME(e, h), h, e < 0.05, ['-x1', e, '-z1', h]);
+  fs.mkdirSync(dir, { recursive: true }); const go = (name, h, fine, o) => { if (fs.existsSync(`${dir}/${name}.ok`)) return; const [D, W, T, avg] = fine ? [40, 2.2, 0.19, 0.09] : [36, 2.4, 0.19, 0.09], r = spawnSync(les, ['-D', D, '-W', W, '-H', Math.max(2.5, (h + 0.35) / 0.2).toFixed(2), '-T', T, '-avg', avg, '-stir', 0.1, '-cs', 0.08, '-bits', 110000, ...o, '-o', `${dir}/${name}`].map(String), { encoding: 'utf8' }); if (r.status) throw new Error(name + ': ' + r.stderr); fs.appendFileSync(`${dir}/log.txt`, r.stdout); fs.writeFileSync(`${dir}/${name}.ok`, ''); console.log(r.stdout.trim()); };
+  go('none', 0.4, false, ['-n', 0]); for (const e of [0.09, 0.06, 0, 0.12, 0.03, 0.16]) for (const h of HIGH) if (!misses(e, h)) go(NAME(e, h), h, e < 0.08, ['-x1', e, '-z1', h]);
 }
 
 // ---- the fit
@@ -61,9 +61,10 @@ function pose(dir, name, e, h, free, time, press) {
   for (let i = 0; i < KNOTS; i++) { for (let q = 0; q < 6; q++) t[i * NC + q] = x[i * 6 + q]; for (let q = 0; q < 4; q++) t[i * NC + 6 + q] = z[i * 4 + q]; for (let q = 0; q < 4; q++) { t[i * NC + 10 + q] = late[i * 4 + q]; t[i * NC + 14 + q] = cp[i * 4 + q]; } if (e === 0) { const a = (t[i * NC + 1] + t[i * NC + 6]) / 2, b = (t[i * NC + 4] + t[i * NC + 5] + t[i * NC + 8] + t[i * NC + 9]) / 4; t.set([0, a, 0, 0, b, b, a, 0, b, b], i * NC); for (const o of [10, 14]) { const m = (t[i * NC + o + 2] + t[i * NC + o + 3]) / 2; t[i * NC + o + 1] = 0; t[i * NC + o + 2] = t[i * NC + o + 3] = m; } } }
   return t;
 }
+const pushed = (log, name) => log.match(new RegExp(`/${name} .*F (\\S+) (\\S+) (\\S+)`)).slice(1).map((v) => +v / J);
 function table(dir) {
   const free = alone(dir), time = stream(dir, (d) => d.t, even, 0.05), press = stream(dir, (d) => d.cp, even, 0.05), log = fs.readFileSync(`${dir}/log.txt`, 'utf8'), all = [], side = [], up = [];
-  for (const e of OFF) for (const h of HIGH) { const far = e === OFF.at(-1); let n = misses(e, h) ? 'none' : NAME(e, h), a = e, b = h; if (process.env.NEAREST && !far && !fs.existsSync(`${dir}/${n}.ok`)) { let best = 9; for (const p of OFF) for (const q of HIGH) { const d = Math.abs(p - e) + 0.3 * Math.abs(q - h); if (d < best && fs.existsSync(`${dir}/${NAME(p, q)}.ok`)) { best = d; n = NAME(p, q); a = p; b = q; } } } all.push(far ? new Float64Array(KNOTS * NC) : pose(dir, n, a, b, free, time, press)); const F = far || n === 'none' ? [0, 0, 0] : log.match(new RegExp(`/${n} .*F (\\S+) (\\S+) (\\S+)`)).slice(1).map((v) => +v / J); side.push((e ? F[0] : 0).toFixed(3)); up.push(F[2].toFixed(3)); console.log(n, 'push, as a share of the momentum: aside', side.at(-1), 'up', up.at(-1)); }
+  for (const e of OFF) for (const h of HIGH) { const far = e === OFF.at(-1); let n = misses(e, h) ? 'none' : NAME(e, h), a = e, b = h; if (process.env.NEAREST && !far && !fs.existsSync(`${dir}/${n}.ok`)) { let best = 9; for (const p of OFF) for (const q of HIGH) { const d = Math.abs(p - e) + 0.3 * Math.abs(q - h); if (d < best && fs.existsSync(`${dir}/${NAME(p, q)}.ok`)) { best = d; n = NAME(p, q); a = p; b = q; } } } all.push(far ? new Float64Array(KNOTS * NC) : pose(dir, n, a, b, free, time, press)); const F = far || n === 'none' ? [0, 0, 0] : pushed(log, n); side.push((e ? F[0] : 0).toFixed(3)); up.push(F[2].toFixed(3)); console.log(n, 'push, as a share of the momentum: aside', side.at(-1), 'up', up.at(-1)); }
   const big = Array(NC).fill(0); for (const t of all) t.forEach((v, i) => { big[i % NC] = Math.max(big[i % NC], Math.abs(v)); }); const b = Buffer.alloc(all.length * KNOTS * NC); all.forEach((t, n) => t.forEach((v, i) => b.writeInt8(Math.round(v / big[i % NC] * 127), n * KNOTS * NC + i)));
   fs.writeFileSync(root + '/js/balls/around.js', `// Floating balls: how a ball bends the tube's air round it, from a flow simulation. Made by tests/balls/bake.mjs; do not edit by hand.
 // For a ball OFF meters off the middle and HIGH meters over the tube, and at KNOTS heights (STEP apart from FROM, in radii of the ball, counted from its middle; the numbers of a cubic B-spline),

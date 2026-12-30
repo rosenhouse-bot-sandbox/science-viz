@@ -122,8 +122,8 @@ for (const U of steps(SPEEDS.min, SPEEDS.max, 8)) { const balls = M.rest(U, 2), 
   ok(high < M.TABLE + R + 0.02, `a ball let go beside the stream gets no lower than ${high.toFixed(3)} m`); }
 // ---- a few dots, as on a phone, still show a stream that fills the tube
 { let worst = 0, sum = 0, n = 0; for (let A0 = 30; A0 < 33; A0 += 0.11) { const b = M.rest(SPEEDS.max, 2), D = dots(); D.fill({ P: [0, 0, 0], h: 0.84, w: 0.8, box: [-0.4, 0.4, -0.03, 0.8], top: 0.27, px: 800, z: 1, U: SPEEDS.max, A: A0, blur: 5e-4, dot: 1.8, many: 1000, mols: 100, last: VIEW }, b, null, 0);
-  for (let y = 0.0; y < 0.3; y += 0.05) { let x = 0, z = 0, k = 0; for (let i = 0; i < D.n; i++) { const w = i * SIZE; if (D.out[w + 4] < y || D.out[w + 4] > y + 0.05) continue; x += D.out[w + 3]; z += D.out[w + 5]; k++; } const off = k ? Math.hypot(x, z) / k / TUBE.ri : 9; worst = Math.max(worst, off); sum += off; n++; } }
-  ok(worst < 0.5 && sum / n < 0.125, `the dots bunch up on one side of the stream: ${worst.toFixed(2)} of the tube at worst, ${(sum / n).toFixed(2)} on average`); }
+  for (let y = 0.0; y < 0.3; y += 0.05) { let x = 0, z = 0, k = 0, r2 = 0; for (let i = 0; i < D.n; i++) { const w = i * SIZE; if (D.out[w + 4] < y || D.out[w + 4] > y + 0.05) continue; x += D.out[w + 3]; z += D.out[w + 5]; r2 += D.out[w + 3] ** 2 + D.out[w + 5] ** 2; k++; } const off = k ? Math.hypot(x, z) / k / Math.sqrt(2 * r2 / k) : 9;      // against how wide the dots spread at that height: they go far out round a ball worst = Math.max(worst, off); sum += off; n++; } }
+  ok(worst < 0.5 && sum / n < 0.125, `the dots bunch up on one side of the stream: ${worst.toFixed(2)} of its width at worst, ${(sum / n).toFixed(2)} on average`); }
 
 // ---- the words
 { const o = { n: 2, up: 2, over: 0.0024, here: 0.0023, time: 12.4, best: 20, push: M.WEIGHT, speed: 46, thin: 4.4e-4 }, all = [0, 1, 2, 3].flatMap((i) => [...W.caption(i, o), ...W.numbers(i, o).flat(), W.note(i), W.note(i, 2.2e-8), W.upText(o)]).join(' | ');
