@@ -6,8 +6,8 @@
 //     K X (X - s) = p^2 (X + h^2),      s = (the ball's radius)^2 - h^2,   h: height above the ball's middle
 // This is zero flow at the skin, so nothing goes into a ball. K > 1 squeezes the air to a thinner, faster layer, as a jet that is narrower than
 // the ball makes. How fast the air rises follows from how much it was squeezed, so no air is made or lost. Eddies are added to p, not to the final place, so they too stay outside.
-import * as M from './model.js?v=37817e3d';
-import * as T from './around.js?v=37817e3d';
+import * as M from './model.js?v=a0eff595';
+import * as T from './around.js?v=a0eff595';
 const { R, RHO, TUBE, clamp, mix, smooth, hash } = M;
 export const NY = 90, DY = 0.01225, LOW = -6 * DY, TOP = LOW + (NY - 1) * DY;      // the heights at which paths are worked out: from inside the tube to where the air has thinned out
 export const LEAVE = 0.70, CLOSE = 1.34;                    // where the air leaves the back of a ball, and where it has closed again behind it, in radii above the middle
@@ -50,12 +50,14 @@ const FOOT = 0.008, LAYER = 0.055, STIR = 0.033, SIDEWAYS = 0.25;           // L
 export function flow(U, balls) {
   const S = M.stream(U, balls), F = { U, S, bs: [], wide: new Float32Array(NY), speed: new Float32Array(NY), stir: new Float32Array(NY), thin: new Float32Array(NY) }, top = T.HIGH[T.HIGH.length - 1];
   for (let k = 0; k < NY; k++) { const y = LOW + k * DY, b = y <= 0 ? TUBE.ri : M.widthAt(y); F.wide[k] = edgeOf(b); F.speed[k] = y <= 0 ? U : M.speedOf(S[0].J, b); F.thin[k] = Math.max(1e-4, LAYER * y); F.stir[k] = y <= 0 ? 0 : STIR * (1 - Math.exp(-y / 0.25)); }
+  // meets: how far from under the ball's middle the stream meets the ball. When a ball is well aside, that is on its side, just inside the edge of the stream
   let taken = 0; const mid = (y) => { let x = 0, z = 0; for (const q of F.bs) { const m = middle(q, y); x += m[0]; z += m[1]; } return [x, z]; };
   for (const s of S) if (s.ball >= 0) {
     const c = balls[s.ball].p, A = mid(c[1]), ex = c[0] - A[0], ez = c[2] - A[1], e = Math.hypot(ex, ez); if (e > 0.45) continue;
     // a ball over another one meets a stream like the one at the highest place in the table, only slower
-    const high = mix(c[1], top, taken), q = { c, s, take: s.take, hold: 1 - smooth(REACH[0], REACH[1], e), tab: tablesFor(edgeOf(s.b)), foot: Math.max(FOOT, c[1] - Math.sqrt(Math.max(0, R * R - Math.max(0, e - TUBE.ri) ** 2))), e, u: e > 1e-6 ? [ex / e, ez / e] : [1, 0], T: shift(e, high, new Float32Array(T.KNOTS * NC)), D: new Float32Array(NY * NC) }, full = smooth(0, 1, 0.0125 / q.foot), rate = M.speedOf(S[0].J, M.widthAt(high)) / s.Uc;
-    for (let k = 0; k < NY; k++) { const y = LOW + k * DY, i = spline((Math.max(y, 0.0125) - c[1]) / R), g = y <= 0 ? 0 : Math.min(1, smooth(0, 1, y / q.foot) / full); for (let p = 0; p < NC; p++) { let v = 0; for (let a = 0; a < 4; a++) v += W4[a] * q.T[(i + a) * NC + p]; q.D[k * NC + p] = p < 10 ? v * g : p < 14 ? (y <= 0 ? 0 : v * Math.min(1, y / 0.0125) * rate) : v / (rate * rate); } }
+    // from: where the air begins to turn. Over a ball that stands in the stream, that is not before the stream has gone round it. If the two are close, the stream is still a ring and meets the upper ball partway up
+    const last = F.bs[F.bs.length - 1], behind = last ? 1 - smooth(0.06, 0.13, last.e) : 0, close = behind * (last ? 1 - smooth(2.2 * R, 3.2 * R, c[1] - last.c[1]) : 0), from = last ? behind * mix(last.c[1] + 0.5 * R, (last.c[1] + c[1]) / 2, close) : 0, high = mix(c[1], top, taken), q = { c, s, take: s.take, hold: 1 - smooth(REACH[0], REACH[1], e), tab: tablesFor(edgeOf(s.b)), meets: Math.min(0.9 * R, e - 0.033 * Math.tanh(e / 0.033)), from, foot: Math.max(from + FOOT, c[1] - Math.sqrt(Math.max(0, R * R - Math.max(0.7 * R * close, e - TUBE.ri) ** 2))), e, u: e > 1e-6 ? [ex / e, ez / e] : [1, 0], T: shift(e, high, new Float32Array(T.KNOTS * NC)), D: new Float32Array(NY * NC) }, full = from ? 1 : smooth(0, 1, 0.0125 / q.foot), rate = M.speedOf(S[0].J, M.widthAt(high)) / s.Uc;
+    for (let k = 0; k < NY; k++) { const y = LOW + k * DY, i = spline((Math.max(y, 0.0125) - c[1]) / R), g = y <= 0 ? 0 : Math.min(1, smooth(0, 1, (y - from) / (q.foot - from)) / full); for (let p = 0; p < NC; p++) { let v = 0; for (let a = 0; a < 4; a++) v += W4[a] * q.T[(i + a) * NC + p]; q.D[k * NC + p] = p < 10 ? v * g : p < 14 ? (y <= 0 ? 0 : v * Math.min(1, y / 0.0125) * rate) : v / (rate * rate) * (from ? g : 1); } }
     F.bs.push(q); taken = Math.max(taken, s.take);
   }
   return F;
@@ -81,7 +83,7 @@ export function place(F, y, into, way, upTo = 9) {
       const i = (h + HR) / HS, i0 = Math.min(HN - 2, i | 0), fi = i - i0, j = (p / PS) | 0, a2 = j * j * PS * PS, span = (2 * j + 1) * PS * PS, g = (p2 - a2) / span, a = i0 * PN + j, b = a + PN; let T = q.tab[0], l = T[a] + (T[b] - T[a]) * fi, r = T[a + 1] + (T[b + 1] - T[a + 1]) * fi; D = l + (r - l) * g; J = (r - l) / span;
       if (into > 0 && h > 0) { T = q.tab[1]; l = T[a] + (T[b] - T[a]) * fi; r = T[a + 1] + (T[b + 1] - T[a + 1]) * fi; D += (l + (r - l) * g - D) * into; J += ((r - l) / span - J) * into; }
     }
-    let X = D + win - h2; const part = q.hold * (y < q.foot ? smooth(0, 1, y / q.foot) : 1); if (part < 1) { X = p2 + (X - p2) * part; J = 1 + (J - 1) * part; }
+    let X = D + win - h2; const part = q.hold * (y < q.foot ? smooth(0, 1, (y - q.from) / (q.foot - q.from)) : 1); if (part < 1) { X = p2 + (X - p2) * part; J = 1 + (J - 1) * part; }
     X = Math.max(X, p2 * 0.2, 1e-14); const k = Math.sqrt(X / p2); at[0] = cx + dx * k; at[1] = cz + dz * k; slow *= Math.max(0.12, J);
   }
   // nothing goes into a ball, also where two balls nearly touch and going round one leads into the other
@@ -130,7 +132,7 @@ function would(F, l, k) {
   let x = l.c * g, z = l.s * g, late = 0, cp = 0; for (const q of F.bs) { const u = q.u[0], v = q.u[1], c = l.c * u + l.s * v, s = l.s * u - l.c * v, D = q.D, o = k * NC, c2 = c * c, s2 = s * s, X = D[o] + D[o + 1] * c + D[o + 2] * c2 + D[o + 3] * s2 + D[o + 4] * c2 * c + D[o + 5] * c * s2, Z = s * (D[o + 6] + D[o + 7] * c + D[o + 8] * c2 + D[o + 9] * s2); x += X * u - Z * v; z += X * v + Z * u; late += D[o + 10] + D[o + 11] * c + D[o + 12] * c2 + D[o + 13] * s2; cp += D[o + 14] + D[o + 15] * c + D[o + 16] * c2 + D[o + 17] * s2; }
   l.px[k] = x; l.pz[k] = z; l.held[k] = late; l.cp[k] = cp;
 }
-const FARTHER = 1, FASTEST = 0.8, near = (x, z) => 1 - smooth(0.1 * R, 0.35 * R, Math.hypot(x, z));
+const FARTHER = 1, FASTEST = 0.8;
 // How long the air of each line takes to get to each height, and the pressure it has there, against the room's, as a share of 1/2 rho U^2 at the tube.
 // Only up to the height `top`: a close view needs no more.
 export function trace(F, L, top = TOP) {
@@ -143,10 +145,11 @@ export function trace(F, L, top = TOP) {
       const spread = mixed(F.wide[k]); at[0] = l.px[k]; at[1] = l.pz[k]; const slow = place(F, y, 0, l.way), rim = 0.5 * (1 + Math.tanh(TUBE.ri * (1 - l.r) / F.thin[k])), V = F.speed[k] * mix(rim, Math.max(0.42, Math.exp(-0.85 * l.r * l.r)), spread); l.x[k] = at[0]; l.z[k] = at[1];
       // how long it takes: as fast as the stream goes without a ball, held up or squeezed past by the ball, and never much faster than the air in the tube
       const wait = F.U / V + Math.min(5, slow) - 1; if (k) t += Math.max(FASTEST * Math.hypot(DY, at[0] - px, at[1] - pz), ((wait + was) / 2) * DY + l.held[k] - l.held[k - 1]) / F.U; l.t[k] = t; was = wait;
-      // right under a ball the air comes nearly to rest, and what it loses in speed it gains in pressure. The table is too coarse to hold that small place
-      for (const b of bs) { const h = (y - b.c[1]) / R; if (k && h < 0 && h > -2.2) { const calm = near(l.px[k] - b.c[0], l.pz[k] - b.c[2]) * smooth(-1.7, -1.1, h) * (1 - smooth(-0.95, -0.75, h)) * b.hold; if (calm > 0) { const fast = F.U / V / wait, dx = (at[0] - px) / DY, dz = (at[1] - pz) / DY, rest = clamp(1 - fast * fast * (1 + dx * dx + dz * dz), 0, 1) * (Math.min(V, b.s.Uc) / F.U) ** 2; if (rest > l.cp[k]) l.cp[k] += (rest - l.cp[k]) * calm; } } }
+      // where the stream meets a ball it comes nearly to rest, and what it loses in speed it gains in pressure. The table is too coarse to hold that small place
+      for (const b of bs) { const dx = at[0] - b.c[0] + b.meets * b.u[0], dy = y - b.c[1] + Math.sqrt(R * R - b.meets * b.meets), dz = at[1] - b.c[2] + b.meets * b.u[1], rest = 0.98 * (Math.min(V, b.s.Uc) / F.U) ** 2, near = Math.exp(-(dx * dx + dy * dy + dz * dz) / (0.5 * b.s.b * b.s.b)) * b.hold; if (y > 0 && rest > l.cp[k]) l.cp[k] += (rest - l.cp[k]) * near; }
       px = at[0]; pz = at[1]; if (plugged > 0.01) l.cp[k] += plugged * (1 - smooth(0.6 * TUBE.ri, 1.25 * TUBE.ri, Math.hypot(at[0], at[1]))) * (1 - smooth(0.002, 0.05, y));
-      for (const b of bs) if (b.s.over) { const h = (y - b.c[1]) / R, n = Math.hypot(at[0] - b.c[0], at[1] - b.c[2]); l.cp[k] += b.s.over / (0.5 * RHO * F.U * F.U * 0.0113) * smooth(0.6, 1.0, h) * (1 - smooth(1.3, 1.7, h)) * Math.max(0, 1 - (n / (0.75 * R)) ** 2); }      // the pocket between two balls: its push over the area it acts on
+      // between two balls that are close the air has to turn in and out again, so the pressure there is high. It is what the balls get from it, over the area it works on, and it is gone at the outer edge of the stream
+      for (let n = 0; n + 1 < bs.length; n++) { const b = bs[n], o = bs[n + 1], h = (y - b.c[1]) / R, up = (y - o.c[1]) / R; if (h > 0.5 && up < -0.3) l.cp[k] += (b.s.over + o.s.up * Math.exp(-Math.max(0, h - up - 2) / 0.35)) / (0.5 * RHO * F.U * F.U * Math.PI * 0.0064) * smooth(0.5, 0.9, h) * (1 - smooth(-0.8, -0.3, up)) * (1 - smooth(0.6 * R, 1.2 * R, Math.hypot(at[0] - mix(b.c[0], o.c[0], 0.5), at[1] - mix(b.c[2], o.c[2], 0.5)))); }
     }
   }
   return L;

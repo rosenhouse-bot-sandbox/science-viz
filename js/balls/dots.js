@@ -1,9 +1,9 @@
 // Floating balls: which dots of air are drawn, where, and in what color. A dot is a bit of the air that came out of the tube.
 // The whole stream has one set of dots. As the view closes in on the underside of the lower ball, more sets come in, each a finer
 // sample of the air that is in the view, and below about two centimeters they are single molecules (gas.js).
-import * as M from './model.js?v=37817e3d';
-import { flow, lines, trace, find, eddies, bit, LOW, TOP, NY, DY } from './air.js?v=37817e3d';
-import { gas, under } from './gas.js?v=37817e3d';
+import * as M from './model.js?v=a0eff595';
+import { flow, lines, trace, find, eddies, bit, LOW, TOP, NY, DY } from './air.js?v=a0eff595';
+import { gas, under } from './gas.js?v=a0eff595';
 const { clamp, mix, smooth, hash, R } = M;
 export const MAX = 9000, SIZE = 11;                        // dots at most, and numbers for each: from (3), to (3), color (3), strength, radius
 const NEAR = [0.30, 0.15, 0.075, 0.0375];                  // heights of view that bring in the finer samples of the stream
@@ -14,7 +14,7 @@ const FAR = (h) => smooth(0.010, 0.020, h);                 // below this the si
 export const HIGH = [1.0, 0.38, 0.10], EVEN = [0.86, 0.90, 1.0], LOWP = [0.20, 0.52, 1.0];      // as light, not as sRGB
 export const KINDS = [[0.36, 0.56, 1.0], [1.0, 0.27, 0.22], [0.72, 0.42, 1.0]];                  // nitrogen, oxygen, argon
 export const MARK = 2.5;                                  // the zoom at which the color of a molecule goes over from the pressure to its kind
-const tint = [0, 0, 0]; export function byPressure(cp) { const t = cp > 0 ? smooth(0.0, 0.45, cp) : smooth(0.0, 0.16, -cp), c = cp > 0 ? HIGH : LOWP; for (let k = 0; k < 3; k++) tint[k] = EVEN[k] + (c[k] - EVEN[k]) * t; return tint; }
+const tint = [0, 0, 0]; export function byPressure(cp) { const t = cp > 0 ? smooth(0.0, 0.25, cp) : smooth(0.0, 0.16, -cp), c = cp > 0 ? HIGH : LOWP; for (let k = 0; k < 3; k++) tint[k] = EVEN[k] + (c[k] - EVEN[k]) * t; return tint; }
 
 export function dots() {
   const out = new Float32Array(MAX * SIZE), base = lines(200, 1), finer = [], wide = []; let F = null, key = '', cache = [], G = null, tail = 1; const D = { out, n: 0, get gas() { return G; }, get flow() { return F; } };

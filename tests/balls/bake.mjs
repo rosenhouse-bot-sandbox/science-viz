@@ -10,14 +10,15 @@
 // The stream without a ball is subtracted, so the table holds only what the ball does.
 import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 const root = path.resolve(import.meta.dirname, '../..'), A = await import(root + '/js/balls/air.js'), M = await import(root + '/js/balls/model.js');
-export const OFF = [0, 0.03, 0.06, 0.09, 0.12, 0.16, 0.24], HIGH = [0.105, 0.13, 0.17, 0.23, 0.32, 0.44];      // where the ball is: off the middle, and over the tube, m
+export const OFF = [0, 0.06, 0.09, 0.12, 0.16, 0.24], HIGH = [0.105, 0.13, 0.17, 0.23, 0.32, 0.44];      // where the ball is: off the middle, and over the tube, m
 const { R } = M, J = M.momentum(15), LEVELS = 60, Y = (k) => 0.0125 * (k + 1), FROM = -2, TO = 5, STEP = 0.5, KNOTS = Math.round((TO - FROM) / STEP) + 3, NAME = (e, h) => `p${String(Math.round(e * 1000)).padStart(3, '0')}_${String(Math.round(h * 1000)).padStart(3, '0')}`;
 const BX = (c, s) => [1, c, c * c, s * s, c * c * c, c * s * s], BZ = (c, s) => [s, s * c, s * c * c, s * s * s], BS = (c, s) => [1, c, c * c, s * s], NC = 18, misses = (e, h) => e === 0.16 && h < 0.2;      // a ball that the stream does not touch
 
-// ---- the runs. Close to the middle the layer of air on the ball is thin and needs a finer grid.
+// ---- the runs. Close to the middle the layer of air on the ball is thin and needs a finer grid. Cells across a ball, width of the room in balls, how long it runs and from when it is averaged, s.
+const GRIDS = { 0: [40, 2.2, 0.19, 0.09], 0.06: [56, 2.1, 0.17, 0.09], 0.09: [36, 2.4, 0.19, 0.09], 0.12: [36, 2.9, 0.19, 0.09], 0.16: [36, 3.3, 0.19, 0.09] };      // the whole ball must be well inside the room
 function runs(dir, les) {
-  fs.mkdirSync(dir, { recursive: true }); const go = (name, h, fine, o) => { if (fs.existsSync(`${dir}/${name}.ok`)) return; const [D, W, T, avg] = fine ? [40, 2.2, 0.19, 0.09] : [36, 2.4, 0.19, 0.09], r = spawnSync(les, ['-D', D, '-W', W, '-H', Math.max(2.5, (h + 0.35) / 0.2).toFixed(2), '-T', T, '-avg', avg, '-stir', 0.1, '-cs', 0.08, '-bits', 110000, ...o, '-o', `${dir}/${name}`].map(String), { encoding: 'utf8' }); if (r.status) throw new Error(name + ': ' + r.stderr); fs.appendFileSync(`${dir}/log.txt`, r.stdout); fs.writeFileSync(`${dir}/${name}.ok`, ''); console.log(r.stdout.trim()); };
-  go('none', 0.4, false, ['-n', 0]); for (const e of [0.09, 0.06, 0, 0.12, 0.03, 0.16]) for (const h of HIGH) if (!misses(e, h)) go(NAME(e, h), h, e < 0.08, ['-x1', e, '-z1', h]);
+  fs.mkdirSync(dir, { recursive: true }); const go = (name, h, grid, o) => { if (fs.existsSync(`${dir}/${name}.ok`)) return; const [D, W, T, avg] = grid, r = spawnSync(les, ['-D', D, '-W', W, '-H', Math.max(2.5, (h + 0.35) / 0.2).toFixed(2), '-T', T, '-avg', avg, '-stir', 0.1, '-cs', 0.08, '-bits', 110000, ...o, '-o', `${dir}/${name}`].map(String), { encoding: 'utf8' }); if (r.status) throw new Error(name + ': ' + r.stderr); fs.appendFileSync(`${dir}/log.txt`, r.stdout); fs.writeFileSync(`${dir}/${name}.ok`, ''); console.log(r.stdout.trim()); };
+  go('none', 0.4, GRIDS[0.09], ['-n', 0]); for (const e of OFF.slice(0, -1).reverse()) for (const h of HIGH) if (!misses(e, h)) go(NAME(e, h), h, GRIDS[e], ['-x1', e, '-z1', h]);
 }
 
 // ---- the fit
@@ -51,6 +52,10 @@ const turned = (rnd, d) => { const q = 2 * Math.PI * rnd(), C = Math.cos(q), S =
 const stream = (dir, get, basis, wide) => { const { rows } = crossings(dir, 'none', 1500, 2), t = smoothFit(rows.map((d) => d.y / R + FROM), rows.map((d) => basis(d.c * d.c + d.s * d.s)), rows.map(get), wide, 0.005, 0); return (r2, y) => value(t, y / R + FROM, basis(r2)); }, even = (r2) => [1, r2, r2 * r2];
 export function alone(dir) { const { rows, rnd } = crossings(dir, 'none', 1500), q = rows.map((d) => turned(rnd, d)), t = smoothFit(q.map((d) => d.y / R + FROM), q.map((d) => round(d.c, d.c * d.c + d.s * d.s)), q.map((d) => d.x), 0.02, 0.005, 0); return (v, r2, y) => value(t, y / R + FROM, round(v, r2)); }      // the stream with no ball: how far out its air is; and below how long it has taken, and its pressure
 const slowOf = (e, h) => { const F = A.flow(M.SPEEDS.start, [M.newBall([e, h, 0])]); return (x, z, y) => { A.at[0] = x; A.at[1] = z; return Math.min(6, A.place(F, y, 0, null)); }; };
+// Behind a ball in the middle the simulation cannot be right. It lifts the ball about twice as hard as was measured, and spreads the air so widely behind it that a second ball could not float there, as one
+// does in the film. The layer of air on the ball is only one or two cells thick. So over the middle of such a ball the table ends, and the air closes in behind the ball as air.js has it. There it goes slower by
+// this share, as it has given up a part of its push.
+const SLOWER = 0.25;
 function pose(dir, name, e, h, free, time, press) {
   const { rows, rnd } = crossings(dir, name, 1200), back = Array.from({ length: LEVELS }, (_, k) => undo(e, h, Y(k))), S = [], B1 = [], V1 = [], B2 = [], V2 = [], B3 = [], V3 = [], V4 = [], D = [];
   for (let d of rows) { const [x, z] = back[d.k](d.x, d.z); d = { ...d, x, z }; if (e === 0) d = turned(rnd, d); const r2 = d.c * d.c + d.s * d.s; S.push((d.y - h) / R); B1.push(BX(d.c, d.s)); B2.push(BZ(d.c, d.s)); V1.push(d.x - free(d.c, r2, d.y)); V2.push(d.z - free(d.s, r2, d.y)); B3.push(BS(d.c, d.s)); V4.push(d.cp - press(r2, d.y)); D.push(d); }
@@ -59,6 +64,7 @@ function pose(dir, name, e, h, free, time, press) {
   for (const d of D) { const r2 = d.c * d.c + d.s * d.s; let more = 0; for (let y = 0.00625; y < d.y; y += 0.0125) { const s = (y - h) / R; more += (slow(free(d.c, r2, y) + value(x, s, BX(d.c, d.s)), free(d.s, r2, y) + value(z, s, BZ(d.c, d.s)), y) - 1) * 0.0125; } V3.push(d.t - time(r2, d.y) - more); }      // squeezing past the ball slows the air or speeds it up: air.js works that out, so it is not counted here
   const late = smoothFit(S, B3, V3, 0.08, 0.05, 0.002), cp = smoothFit(S, B3, V4, 0.15, 0.005, 0.002);
   for (let i = 0; i < KNOTS; i++) { for (let q = 0; q < 6; q++) t[i * NC + q] = x[i * 6 + q]; for (let q = 0; q < 4; q++) t[i * NC + 6 + q] = z[i * 4 + q]; for (let q = 0; q < 4; q++) { t[i * NC + 10 + q] = late[i * 4 + q]; t[i * NC + 14 + q] = cp[i * 4 + q]; } if (e === 0) { const a = (t[i * NC + 1] + t[i * NC + 6]) / 2, b = (t[i * NC + 4] + t[i * NC + 5] + t[i * NC + 8] + t[i * NC + 9]) / 4; t.set([0, a, 0, 0, b, b, a, 0, b, b], i * NC); for (const o of [10, 14]) { const m = (t[i * NC + o + 2] + t[i * NC + o + 3]) / 2; t[i * NC + o + 1] = 0; t[i * NC + o + 2] = t[i * NC + o + 3] = m; } } }
+  if (e === 0) for (let i = 0, last = 0; i < KNOTS; i++) { const s = FROM + (i - 1) * STEP, k = 1 - M.smooth(0, 1, s), o = i * NC; for (const q of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17]) t[o + q] *= k; if (s <= 0.5) last = t[o + 10]; else t[o + 10] = last + (s - 0.5) * R * SLOWER; }
   return t;
 }
 const pushed = (log, name) => log.match(new RegExp(`/${name} .*F (\\S+) (\\S+) (\\S+)`)).slice(1).map((v) => +v / J);
@@ -78,11 +84,11 @@ ${b.toString('base64').match(/.{1,180}/g).join('\n')}\`;
 export function numbers() { const s = atob(DATA.replace(/\\s/g, '')), out = new Float32Array(s.length); for (let i = 0; i < s.length; i++) out[i] = (s.charCodeAt(i) << 24 >> 24) * MOST[i % ${NC}]; return out; }
 `);
 }
-// What tests/balls/model.mjs holds the page to: at a few heights, the middle one of the places, times and pressures of the air from four parts of the tube.
+// What tests/balls/model.mjs holds the page to (for a ball in the middle, only below its middle): at a few heights, the middle one of the places, times and pressures of the air from four parts of the tube.
 export const PART = { near: (c, s) => c > 0.5, middle: (c, s) => c * c + s * s < 0.2, far: (c, s) => c < -0.5, across: (c, s) => Math.abs(s) > 0.6 && Math.abs(c) < 0.5 }, HEIGHTS = [1, 4, 7, 10, 13, 17, 22, 29];
 export const middling = (a) => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
 function sums(dir) {
-  const out = {}; for (const [e, h] of [[0, 0.17], [0, 0.23], [0.03, 0.23], [0.06, 0.105], [0.06, 0.23], [0.09, 0.105], [0.09, 0.17], [0.09, 0.32], [0.12, 0.23]]) { const { rows } = crossings(dir, NAME(e, h), 4000), P = out[`${e},${h}`] = {}; for (const k of HEIGHTS) for (const [n, is] of Object.entries(PART)) { const q = rows.filter((d) => d.k === k && is(d.c, d.s)); if (q.length > 150) P[`${k},${n}`] = [middling(q.map((d) => d.x * 1000)), middling(q.map((d) => Math.abs(d.z) * 1000)), middling(q.map((d) => d.t * 1000)), 100 * middling(q.map((d) => d.cp))].map(Math.round); } }
+  const out = {}; for (const [e, h] of [[0, 0.17], [0, 0.23], [0.06, 0.105], [0.06, 0.23], [0.09, 0.105], [0.09, 0.17], [0.09, 0.32], [0.12, 0.23]].filter(([e, h]) => !process.env.NEAREST || fs.existsSync(`${dir}/${NAME(e, h)}.ok`))) { const { rows } = crossings(dir, NAME(e, h), 4000), P = out[`${e},${h}`] = {}; for (const k of HEIGHTS) for (const [n, is] of Object.entries(PART)) { const q = rows.filter((d) => d.k === k && is(d.c, d.s)); if (q.length > 150 && (e || Y(k) < h)) P[`${k},${n}`] = [middling(q.map((d) => d.x * 1000)), middling(q.map((d) => Math.abs(d.z) * 1000)), middling(q.map((d) => d.t * 1000)), 100 * middling(q.map((d) => d.cp))].map(Math.round); } }
   fs.writeFileSync(path.join(import.meta.dirname, 'flow.json'), JSON.stringify(out).replace(/("\d[\d.]*,[\d.]+":\{)/g, '\n$1') + '\n');
 }
 if (process.argv[1] === import.meta.filename) { const [, , what, dir, les] = process.argv; if (what === 'run') runs(dir, les); else if (what === 'table') { table(dir); sums(dir); } else console.log('node tests/balls/bake.mjs run <folder> <les> | table <folder>'); }
