@@ -33,7 +33,7 @@ const PAGES = {
   plasma: { url: 'plasma/?res=0.2', slider: 'zoom', dir: 1, start: 0, ready: () => !!window.__plasma, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
   balls: { url: 'balls/?res=0.2', slider: 'zoom', dir: 1, start: 0, ready: () => !!window.__balls, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
   holo: { url: 'holo/?res=0.2', slider: 'zoom', dir: 1, start: 1, ready: () => !!window.__holo && window.__holo.ready, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
-  shadows: { url: 'shadows/?res=0.2', slider: 'zoom', dir: 1, start: 1, ready: () => !!window.__shadows && window.__shadows.still(), same: (v, s) => Math.abs(v - s.z) < 0.004 },
+  shadows: { url: 'shadows/?res=0.2', slider: 'zoom', dir: 1, start: 2, ready: () => !!window.__shadows && window.__shadows.still(), timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
   vesicle: { url: 'vesicle/', slider: 'zoom', dir: -1, ready: () => !!document.getElementById('zoomV').textContent },
   rainbows: { url: 'rainbows/?debug=1', slider: null, dir: -1, wide: 60, ready: () => !!window.__rainbows && !window.__rainbows.busy },       // no Zoom slider here: a pinch moves the camera within the scale
 };
@@ -80,8 +80,8 @@ for (const name of names) {
   // Time must be running for the check that it waits: every frame drawn from here on is watched for the zoom and the time both having moved.
   if (P.timed) {
     await page.waitForTimeout(2000);                    // these pages press Play themselves a moment after loading: let that happen first
-    if (!(await page.evaluate(() => (window.__maple || window.__engine || window.__saccade || window.__sky || window.__jet || window.__plasma || window.__balls || window.__holo).st.play))) await page.click('#play');
-    await page.evaluate(() => { const m = window.__maple || window.__engine || window.__saccade || window.__sky || window.__jet || window.__plasma || window.__balls || window.__holo, get = () => [m.drawn.z, window.__saccade || window.__sky || window.__jet || window.__plasma || window.__balls || window.__holo ? m.drawn.t : window.__maple ? m.drawn.s : m.drawn.phi]; let [z, t] = get(); window.__both = 0; window.__frames = 0; const tick = () => { const [z1, t1] = get(); if (z1 !== z && t1 !== t) window.__both++; if (t1 !== t) window.__frames++; z = z1; t = t1; requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+    if (!(await page.evaluate(() => (window.__maple || window.__engine || window.__saccade || window.__sky || window.__jet || window.__plasma || window.__balls || window.__holo || window.__shadows).st.play))) await page.click('#play');
+    await page.evaluate(() => { const m = window.__maple || window.__engine || window.__saccade || window.__sky || window.__jet || window.__plasma || window.__balls || window.__holo || window.__shadows, get = () => [m.drawn.z, window.__saccade || window.__sky || window.__jet || window.__plasma || window.__balls || window.__holo || window.__shadows ? m.drawn.t : window.__maple ? m.drawn.s : m.drawn.phi]; let [z, t] = get(); window.__both = 0; window.__frames = 0; const tick = () => { const [z1, t1] = get(); if (z1 !== z && t1 !== t) window.__both++; if (t1 !== t) window.__frames++; z = z1; t = t1; requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
     await page.waitForFunction(() => window.__frames > 2, null, { timeout: 300000 }).catch(() => fail(`${name}: time did not run before the pinch`));
   }
   const s0 = await look();

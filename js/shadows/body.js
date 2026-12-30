@@ -1,6 +1,6 @@
 // Colored shadows: the person at the wall. Reads shadows/data/body.bin (made by tests/shadows/bake/body.py from the MakeHuman base mesh, CC0),
 // works out how the arm must bend to put the hand somewhere, and says what a straight line runs into.
-import { clamp, dot, sub, add, cross, len, unit, mix } from './model.js?v=99e01544';
+import { clamp, dot, sub, add, cross, len, unit, mix } from './model.js?v=80a78aef';
 
 export const PARTS = 5;      // 0 the body, 1 the head, 2 the upper arm, 3 the forearm, 4 the hand. Each moves as one stiff piece, and the skin between two is shared.
 export function unpack(buf) {
@@ -50,20 +50,19 @@ export function corners(B, parts, out = new Float32Array(B.P.length)) {      // 
 // ---- what stands in the light. The triangles are kept in groups of neighbors, each with a ball round it, so that most are never tried.
 const GROUP = 48;
 export function solid(B, T = B.few) {
-  const n = T.length / 3, groups = Math.ceil(n / GROUP), ball = new Float32Array(groups * 4), P = new Float32Array(B.P.length), head = new Uint8Array(n);
-  for (let i = 0; i < n; i++) head[i] = B.W[PARTS * T[3 * i] + 1] > 0.5 ? 1 : 0;
-  const me = { P, T, head, last: -1, set(parts) {
+  const n = T.length / 3, groups = Math.ceil(n / GROUP), ball = new Float32Array(groups * 4), P = new Float32Array(B.P.length);
+  const me = { P, T, last: -1, set(parts) {
     corners(B, parts, P);
     for (let g = 0; g < groups; g++) { let x0 = 9, x1 = -9, y0 = 9, y1 = -9, z0 = 9, z1 = -9; const a = g * GROUP * 3, b = Math.min(T.length, a + GROUP * 3); for (let i = a; i < b; i++) { const k = 3 * T[i], x = P[k], y = P[k + 1], z = P[k + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } ball[4 * g] = (x0 + x1) / 2; ball[4 * g + 1] = (y0 + y1) / 2; ball[4 * g + 2] = (z0 + z1) / 2; ball[4 * g + 3] = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2; }
     return me;
   },
-  // the first thing on the way from p to q, as a share of the way (1 when nothing is there). noHead: for the person's own eyes. `last` says which triangle it was.
-  hit(p, q, noHead = false) {
+  // the first thing on the way from p to q, as a share of the way (1 when nothing is there). `last` says which triangle it was.
+  hit(p, q) {
     const dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], dd = dx * dx + dy * dy + dz * dz; let best = 1; me.last = -1;
     for (let g = 0; g < groups; g++) {
       const bx = ball[4 * g] - p[0], by = ball[4 * g + 1] - p[1], bz = ball[4 * g + 2] - p[2], r = ball[4 * g + 3], s = clamp((bx * dx + by * dy + bz * dz) / dd); if ((bx - s * dx) ** 2 + (by - s * dy) ** 2 + (bz - s * dz) ** 2 > r * r) continue;
       for (let i = g * GROUP * 3, e = Math.min(T.length, i + GROUP * 3); i < e; i += 3) {
-        if (noHead && head[i / 3]) continue; const a = 3 * T[i], b = 3 * T[i + 1], c = 3 * T[i + 2], ax = P[a], ay = P[a + 1], az = P[a + 2], ux = P[b] - ax, uy = P[b + 1] - ay, uz = P[b + 2] - az, vx = P[c] - ax, vy = P[c + 1] - ay, vz = P[c + 2] - az;
+        const a = 3 * T[i], b = 3 * T[i + 1], c = 3 * T[i + 2], ax = P[a], ay = P[a + 1], az = P[a + 2], ux = P[b] - ax, uy = P[b + 1] - ay, uz = P[b + 2] - az, vx = P[c] - ax, vy = P[c + 1] - ay, vz = P[c + 2] - az;
         const hx = dy * vz - dz * vy, hy = dz * vx - dx * vz, hz = dx * vy - dy * vx, det = ux * hx + uy * hy + uz * hz; if (Math.abs(det) < 1e-14) continue; const f = 1 / det, sx = p[0] - ax, sy = p[1] - ay, sz = p[2] - az, m = f * (sx * hx + sy * hy + sz * hz); if (m < 0 || m > 1) continue;
         const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, w = f * (dx * qx + dy * qy + dz * qz); if (w < 0 || m + w > 1) continue; const t = f * (vx * qx + vy * qy + vz * qz); if (t > 0.0005 && t < best) { best = t; me.last = i / 3; }
       }

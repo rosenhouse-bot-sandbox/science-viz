@@ -1,6 +1,6 @@
-// Colored shadows: the room, the lamps, the light and the eye, as numbers. Nothing here draws. Lengths are in meters unless a name says otherwise.
+// Colored shadows: the room, the lamps, what is inside a lamp, and the light, as numbers. Nothing here draws. Lengths are in meters unless a name says otherwise.
 // x runs to the right of someone who faces the wall, y runs up, and z runs from the wall (0) into the room.
-import { EYE, FROM, STEP } from './eyedata.js?v=99e01544';
+import { EYE, FROM, STEP } from './colordata.js?v=80a78aef';
 
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -47,27 +47,11 @@ export const light = (amount) => NM.map((nm) => amount.reduce((s, a, i) => s + a
 
 // ---- brightness. All three sliders at START give LUX on the wall, about what three such lamps give at this distance.
 export const START = 0.7, LUX = 100, FULL = 1 / START;      // amounts are counted so that 1 is a lamp at START
-export const PUPIL = 4, FOCAL = 16.7, WINDOW = 3.0;          // mm, mm, µm: the pupil in light like this, from the eye's middle point to the retina, and how wide a cone's opening is
-const LUMENS = 683;
-// The light that a cone catches in a second, for each kind, when it looks at a wall that gets `amount` of each lamp's light.
-// It starts from the light that leaves the wall, through the pupil and onto one cone's opening. A cone's best wavelength is caught with chance BEST (light lost in the eye is counted).
-export const BEST = [0.55, 0.53, 0.18], PLANCK = 1.986e-16;      // J nm: the energy of a photon times its wavelength
-const PER_W = (LUX / LUMENS) * WALL.rho / Math.PI * (Math.PI * (PUPIL / 2) ** 2) / FOCAL ** 2 * (Math.PI * (WINDOW / 2 * 1e-6) ** 2);      // watts on one cone for each unit of energy in light()
-const top = [3, 4, 5].map((c) => { let m = 0; for (let nm = FROM; nm <= 700; nm++) m = Math.max(m, at(nm, c) / nm); return m; });
-export const chance = (nm, c) => BEST[c] * at(nm, 3 + c) / nm / top[c];      // that a photon of this wavelength, on its way to a cone of kind c, is caught there
-const per = LAMPS.map((_, i) => [0, 1, 2].map((c) => gather((nm) => spectrumOf(i, nm) * BEST[c] / top[c], 3 + c) * PER_W / PLANCK));      // catches a second, by lamp and kind of cone
-const land = LAMPS.map((_, i) => { let s = 0; for (let nm = FROM; nm <= 700; nm += FINE) s += spectrumOf(i, nm) * nm * FINE; return s * PER_W / PLANCK; });      // photons a second that set out for one cone, by lamp
-export const catches = (a) => [0, 1, 2].map((c) => a[0] * per[0][c] + a[1] * per[1][c] + a[2] * per[2][c]), arrivals = (a) => a.map((v, i) => v * land[i]);
-export { per as PER };
-
-// ---- one wavelength that the L and M cones answer to in the same way, if there is one. alone(a): { nm, rate, catches, off } or null.
-// off: how far the three catches are from the lamps', as a share of the largest. Between red and violet there is no such wavelength.
-export const sees = (nm, rate) => [0, 1, 2].map((c) => rate * chance(nm, c));      // rate: photons a second that set out for one cone
-export function alone(a) {
-  const want = catches(a), most = Math.max(...want); if (most < 1) return null; let best = null;
-  for (let nm = 420; nm <= 680; nm += 0.5) { const s = sees(nm, 1), k = dot(s, want) / dot(s, s), off = Math.hypot(...s.map((v, c) => (v * k - want[c]) / most)); if (!best || off < best.off) best = { nm, rate: k, off, catches: s.map((v) => v * k) }; }
-  return best.off < 0.09 ? best : null;
-}
+export const STRAY_WALL = 0.02;                              // light from the rest of the room that reaches even a full shadow, as a share of each lamp's light
+const LUMENS = 683, PLANCK = 1.986e-16, C = 2.998e8;         // lumens in a watt of light at 555 nm; J nm, the energy of a photon times its wavelength; m/s
+export { C };
+// photons a second on each square meter of the wall at AIM, from each lamp at START
+export const RAIN = LAMPS.map((_, i) => { let s = 0; for (let nm = FROM; nm <= 700; nm += FINE) s += spectrumOf(i, nm) * nm * FINE; return s * LUX / LUMENS / PLANCK; });
 
 // ---- color: what the eye makes of the mix
 export const rgbOf = (a) => [0, 1, 2].map((c) => a[0] * RGB[0][c] + a[1] * RGB[1][c] + a[2] * RGB[2][c]), LUM = [0.2126, 0.7152, 0.0722];
@@ -81,16 +65,25 @@ export function lch(a) {      // lightness, colorfulness and hue (OKLab), agains
   const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s; return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, Math.hypot(A, B), (Math.atan2(B, A) * 180 / Math.PI + 360) % 360];
 }
 
-// ---- the eye, in millimeters. X to the owner's right, Y up, Z out through the pupil, from the middle of the ball.
-export const BALL = 11.6, RETINA = 10.45, CORNEA = { r: 7.8, z: 4.84 }, FRONT = CORNEA.z + CORNEA.r, IRIS = { z: 9.05, r: 5.9 }, LENS_AT = { z: 7.1, front: 1.9, back: 1.9, r: 4.6 }, NODE = FOCAL - RETINA;      // NODE: the point that lines from a thing to its picture on the retina go through
-const WET = 1.336, BEND = 0.043;      // how much slower light is in the eye, and how strongly the front of the eye bends it (per mm)
-// A ray that comes in from the spot at height h above the middle, as the places where it bends: the front of the eye, the lens, the retina.
-export function ray(h, far = 800) {
-  const zc = CORNEA.z + Math.sqrt(CORNEA.r ** 2 - h * h), u0 = h / far, u1 = (u0 - h * BEND) / WET, hl = h + u1 * (zc - LENS_AT.z), u2 = -hl / (LENS_AT.z + RETINA);
-  return { at: [[h, zc], [hl, LENS_AT.z], [0, -RETINA]], lens: h ? (u1 - u2) * WET / hl * 1000 : 0 };      // lens: how strongly the lens has to bend it, in diopters
-}
-export const onRetina = (mm, away) => mm * FOCAL / away;      // how large something is on the retina
-// Cones near the middle of the retina, in micrometers. w runs back from the cones' tips, the way the light goes.
-export const CONE = { gap: 3.8, inner: 30, outer: 68, r: 1.5, rOuter: 0.72, skin: 82, choroid: 330, white: 1230 }, KINDS = ['L', 'M', 'S'], SHARE = [0.62, 0.34, 0.04];
-export const SLOW = 5e4;                      // at the Cones stop a second on the screen is 20 millionths of a second
-export const STRAY_WALL = 0.02;               // light from the rest of the room that reaches even a full shadow, as a share of each lamp's light
+// ---- inside a lamp. Everything is measured from the middle of the layer that gives light: s runs toward the glass, along the way the lamp points. The chip sits where a mirror of this
+// shape turns its light straight forward, and the bumps on the glass spread it into the beam. The lamp's own sizes are the page's choice; the chip and its layers have ordinary sizes.
+export const CUP = { f: 0.0095, r: 0.050, glass: 0.0623 };                      // the mirror's focal length and its radius at the front; from the chip to the glass
+export const cupAt = (r) => r * r / (4 * CUP.f) - CUP.f;                          // how far forward the mirror is at radius r: 0 beside the chip, where r is 2 f
+export const DIE = { w: 1e-3, thick: 150e-6, dome: 1.7e-3, base: 3.45e-3, board: 0.8e-3 };      // the chip, the clear drop over it, the ceramic square under it and how thick that is
+// The chip's layers, in micrometers along s from the middle of the wells: the mirror, the p side, the wells, the n side with a rough face, then the clear drop.
+export const LAYER = { mirror: -0.30, wells: -0.10, n: 0.10, face: 2.70, rough: 0.55 };
+export const INDEX = [3.5, 2.43, 2.47], DROP = 1.41;                             // how many times slower light is in each lamp's crystal (AlGaInP, then GaN twice), and in the drop
+export const drop = (i) => 1239.84 / LAMPS[i].nm;                                // electron volts: what an electron gives up to make light of this wavelength
+export const train = (i) => 0.4413 * LAMPS[i].nm ** 2 / LAMPS[i].wide / (C * 1e-6);      // femtoseconds: how long a wave train is that has the lamp's band of wavelengths and no more
+// The lamp's own directions in the room: X along the row of lamps, Y out of the plane that all three lamps' middles lie in, A the way it points. side: -1 to 1, along the row.
+export function frameOf(side, apart = APART) { const q = [side * apart, BAR.y, BAR.z], A = unit(sub(AIM, q)), Y = unit(cross([1, 0, 0], unit(sub(AIM, [0, BAR.y, BAR.z])))), X = cross(A, Y).map((v) => v); return { q, A, Y: Y[1] < 0 ? Y.map((v) => -v) : Y, X, O: add(q, A, -CUP.glass) }; }
+// photons a second that a lamp at START sends out, counted over the whole beam, and electrons that fall in its chip for them (the rest of the light is lost in the lamp)
+export const SENT = RAIN.map((v) => { let s = 0; const k = sub(AIM, lampAt(2)), far = dot(k, k), cs = -unit(k)[2]; for (let j = 0; j < 400; j++) { const t = (j + 0.5) / 400 * Math.PI / 2; s += beam(Math.cos(t)) * 2 * Math.PI * Math.sin(t) * (Math.PI / 800); } return v / cs * far * s; }), GOT_OUT = 0.6;
+export const FALLS = SENT.map((v) => v / GOT_OUT);
+
+// ---- how much time passes in the picture in one second at each stop, in seconds. Between two stops it changes evenly with the zoom.
+export const PACE = [4e-15, 2e-10, 4e-9, 1.2e-9, 15e-12];
+export const pace = (z) => { const i = Math.min(PACE.length - 2, Math.max(0, Math.floor(z))); return Math.exp(mix(Math.log(PACE[i]), Math.log(PACE[i + 1]), clamp(z - i))); };
+// The slice through the light: the plane through the three lamps and the place on the wall that was chosen. D: from the lamps to the place. N: straight out of the slice.
+export const SLAB = 0.01;                                                        // the moving light that is drawn is what flies within this distance of the slice (m)
+export const sliceOf = (spot) => { const d = [0, spot[1] - BAR.y, -BAR.z], L = len(d), D = unit(d); return { D, L, N: [0, -D[2], D[1]] }; };
