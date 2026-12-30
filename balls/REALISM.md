@@ -9,7 +9,7 @@ Push is momentum handed over. What a ball takes from the stream, the stream no l
 - Above a ball the stream is weaker, slower and wider. The next ball up floats on what is left.
 - A ball that is pushed to one side sends the air to the other side. Off the middle, the stream leans toward the ball after it has passed, and the ball is pushed back to the middle. The two always go together, at the same moment.
 - A ball held still in the hand bends the air just as much. When it is let go, it starts back from rest.
-- Three balls ask for about all that the blower gives. They do not stay up for long.
+- Three balls ask for about all that the blower gives. At the starting speed one of them falls out within seconds. With the most air they last about a minute.
 
 ## A ball rests where the push equals its weight
 

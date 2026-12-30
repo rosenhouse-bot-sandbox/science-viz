@@ -1142,7 +1142,7 @@ the screen is at the exhibit.
 - **Close to the tube, far off the middle and for two balls** nobody has measured. Those terms are fitted to a flow simulation made for this page (`tests/balls/les.c`) and to a film of the exhibit. The two disagree on one thing: in the simulation nothing brings the upper ball back to the middle, and in the film it does come back. The page follows the film.
 - **The sway** comes from random shoves that stand for the eddies. The lower ball sways about 3 times a second and the upper about 1.6 times, against 3.4 and 1.5 in the film.
 - **The paths of the dots** (`air.js`) come from the same simulation. It was run with a ball in 27 places, and marked bits of air were followed from the tube round the ball. What the ball does to them is kept in a small table (`around.js`, 19 KB): how far it moves the air, how much later the air comes, and its pressure. The page looks up the table for where the ball is now. A formula on top of it lets no air through a ball.
-- **The simulation** solves the flow of air on a grid of cubes, about 5 mm wide, and adds the friction of eddies that are smaller than a cube (a lattice Boltzmann large-eddy simulation). A cube is thicker than the layer of air that is slowed by the ball's skin, so that layer is not worked out but put in. It is a guide, not a measurement.
+- **The simulation** solves the flow of air on a grid of cubes, 4 to 6 mm wide, and adds the friction of eddies that are smaller than a cube (a lattice Boltzmann large-eddy simulation). A cube is thicker than the layer of air that is slowed by the ball's skin, so that layer is not worked out but put in. It is a guide, not a measurement.
 - **Behind a ball in the middle** the page does not follow the simulation. There the simulation lifts the ball about twice as hard as was measured, and it spreads the air so widely that a second ball could not float above, as one does in the film. So the page lets the air follow the skin to 44° past the ball's side, which fits the measured lift, and then close in over about one more radius of the ball.
 - **The eddies** are small at the tube and grow as they rise. They come in rings at first, and throw the air at the rim farther than the air in the middle.
 - **The air under the ball** (`gas.js`) is the known flow of a stream that meets a surface, with friction ([Homann 1936](https://doi.org/10.1002/zamm.19360160304)).
@@ -1152,7 +1152,7 @@ the screen is at the exhibit.
 
 - The room's own air is not drawn, though much of it is dragged along. The dots' paths are the average flow with eddies added. A real jet is more ragged, and its eddies change when they pass a ball.
 - The slider for the air changes the whole stream at once. A real blower takes a moment, and its air takes time to rise.
-- The simulation has one ball. When the stream meets a second one, the page uses the same table again, for the weaker stream that is left.
+- The table is made from one ball. When the stream meets a second one, the page uses it again, for the weaker stream that is left.
 - The dots go where the average air goes. Air that is caught in the quiet place above a ball for a while is not drawn.
 - How much the tube's air turns about its axis is set so that the balls turn as fast as in the film.
 - The hands that bring a ball, or take one away, are not drawn.
@@ -1163,7 +1163,7 @@ the screen is at the exhibit.
 ### Files and tests
 
 - `model.js` the jet, the balls and what they run into; `air.js` the paths of the air; `around.js` the table of what a ball does to them; `gas.js` the molecules; `dots.js` which dots to draw; `look.js` the shaders; `scene.js` draws; `words.js` every sentence and number; `main.js` the camera, the clock, the hand and the panel.
-- `node tests/balls/model.mjs` (no browser, a few seconds) checks that the air and the balls trade momentum evenly, that balls come back and sway as in the film, that two stay up and three do not, that no dot enters a ball or jumps, that the air is where the simulation has it in nine poses (`tests/balls/flow.json`), that it touches a ball that is pulled aside, how the molecules spread and hit, and every number in the words.
+- `node tests/balls/model.mjs` (no browser, a few seconds) checks that the air and the balls trade momentum evenly, that balls come back and sway as in the film, that two stay up and three do not, that no dot enters a ball or jumps, that the air is where the simulation has it in eight poses (`tests/balls/flow.json`), that it touches a ball that is pulled aside, how the molecules spread and hit, and every number in the words.
 - `node tests/balls/page.mjs` presses every control at a desktop and a phone size, drags a ball by mouse, finger and keyboard, and compares each picture with the one before through the whole zoom and through half a second at several zooms. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
 - After changing any file under `js/balls/` or `css/balls.css`, run `node tests/stamp.mjs balls`.
 - `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.
