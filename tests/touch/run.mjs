@@ -37,6 +37,7 @@ const PAGES = {
   jet: { url: 'jet/?res=0.2', ready: () => !!window.__jet && !!window.__jet.st, own: { zoom: '__jet' } },
   plasma: { url: 'plasma/?res=0.2', ready: () => !!window.__plasma && !!window.__plasma.st, own: { zoom: '__plasma' } },
   holo: { url: 'holo/?res=0.2', ready: () => !!window.__holo && window.__holo.ready, own: { zoom: '__holo' } },
+  shadows: { url: 'shadows/?res=0.2', ready: () => !!window.__shadows && window.__shadows.still(), own: { zoom: '__shadows' } },
   gears: { url: 'gears/', ready: () => document.querySelectorAll('input[type=range]').length > 0 },
   gearsmake: { url: 'gears/make.html', ready: () => !!document.getElementById('timeV')?.textContent },
 };
