@@ -1181,46 +1181,49 @@ the screen is at the exhibit.
 ## Colored shadows
 
 A page at `shadows/`: a person holds up a hand in front of a white wall that three colored lamps light, as in a museum exhibit called
-Shadow Play. Each lamp throws its own shadow, and each shadow takes its color from the lamps that still reach it.
+Shadow Play. Each lamp throws its own shadow, and each shadow takes its color from the lamps that still reach it. One slider follows the light, from inside a lamp's chip to the wall.
 
-| Stop | What you see |
-| --- | --- |
-| Room | The person, the wall and the three lamps, with thin lines from the lamps to the place looked at |
-| Shadows | The hand and its three shadows on the wall, seen from beside the person's head |
-| Eye | The right eye, cut open from the side: the front of the eye and the lens bend the light from that place to one point on the retina, in an upside-down picture of the wall |
-| Cones | The retina beside its middle: photons from the lamps arrive, and three kinds of cones catch them. Slowed 50,000 times |
+| Stop | One second here is | What you see |
+| --- | --- | --- |
+| Chip | 4 femtoseconds | The layers of a lamp's chip, cut through. An electron meets a hole and gives up energy, and a wave of light spreads from there |
+| Lamp | 200 picoseconds | The lamp, cut open: light leaves the chip, and the mirror and the glass aim it |
+| Room | 4 nanoseconds | The person, the wall and the three lamps. A thin slice of the air shows where each lamp's light goes and what color the mix is there |
+| Shadows | 1.2 nanoseconds | The hand, its three shadows on the wall, and the paths of the light past the hand to the chosen place |
+| Wall | 15 picoseconds | A few millimeters of the wall. Every photon that lands there is drawn |
 
-- **Move things.** Drag the hand. Press the wall to choose the place the person looks at. Sliders set each lamp, the distance from the hand to the wall and the distance between the lamps. The eight colored buttons go to a place that just those lamps light.
-- **One wavelength.** At the Cones stop the lamps' mix can be swapped for light of a single wavelength that the three kinds of cones catch almost equally. The two look almost the same. White, magenta and cyan have no such wavelength, and the page says so.
-- It is one 3D world. The camera moves from the room into the person's eye and nothing is swapped for another picture. Photons wait while the zoom moves. With reduced motion they start paused.
+- **Move things.** Drag the hand. Press the wall to choose a place: the slice goes through the three lamps and that place. Sliders set each lamp, the distance from the hand to the wall and the distance between the lamps. The eight colored buttons go to a place where that many lamps are blocked.
+- **Look inside each lamp.** At the Chip and Lamp stops, three buttons go to the red, the green or the blue lamp.
+- It is one 3D world. The camera moves from one stop to the next, and nothing is swapped for another picture. Time slows with the zoom and waits while the zoom moves. With reduced motion it starts paused.
 
 ### The model
 
 `js/shadows/model.js`, in meters.
 
 - **The lamps** are three LED reflector lamps, 11 cm across the lens, 2.55 m up and 3 m from the wall. Their colors are those of common LEDs: 630, 525 and 465 nm, and 17, 32 and 23 nm wide at half their height ([Avago data sheet](https://datasheetq.com/pdf-view/HLMP-HB61-AVAGO.pdf)). Each lamp's power is set so that all three together look white when their sliders match.
+- **Inside a lamp** there is one chip 1 mm wide, where a mirror of this shape turns its light straight forward. Bumps on the glass then spread it into the beam. The model gives 0.5 to 0.9 ampere through each chip, which such chips carry.
+- **The chip's layers** are 0.2 µm on the side of the holes, 0.2 µm where the light is made and 2.6 µm on the other side, as in [US patent 7,589,355](https://patents.google.com/patent/US7589355B2/en), with a mirror behind them and a rough face in front. Light is 2.43 and 2.47 times slower in the gallium nitride of the green and blue chips, about 3.5 times slower in the red chip's [aluminum gallium indium phosphide](https://pubs.rsc.org/en/content/articlehtml/2014/ra/c4ra11390j), and 1.41 times slower in the clear silicone.
+- **The wave** (`js/shadows/wave.js`) follows Maxwell's equations on a grid of points 18 nm apart, in the flat plane of the cut. The mirror, the rough face and the silicone bend it and send it back. Each electron's wave is as long as the lamp's band of wavelengths allows: 34, 13 and 14 femtoseconds. The energy of the electron is that of one photon of the lamp's wavelength.
 - **The shadows.** For each lamp, the person's shape is drawn onto the wall from up to 64 points of the lens. The share of the points that are blocked is the share of the light that is missing. That is also what makes the edges soft. Light then falls off with distance, slant and the lamp's beam. 2% of each lamp's light reaches every place on the wall after bouncing off the room.
+- **The slice** is worked out the same way, in its own plane: how far light gets from each of 16 places across each lens before it meets the person.
+- **The photons.** 100 lux at the middle of the wall is 4.7, 3.4 and 2.5 × 10¹⁷ red, green and blue photons a second on each square meter. At the Wall stop as many are drawn. Farther out each streak stands for many photons, and the page says how many. A streak starts at a random place on the chip, goes by way of the mirror or straight to the glass, and on in a straight line. The person or the wall stops it, or sends it off some other way.
 - **Color.** The amounts of the three lamps are kept apart until the end. Then the CIE 1931 color matching functions turn them into the screen's red, green and blue. LED light is purer than any color on a screen, so such a color is made paler until the screen can show it, with its hue and brightness kept.
-- **The eye** is an average adult eye with a pupil 4 mm wide. Its middle point is 16.7 mm in front of the retina.
-- **The cones** have the sensitivities that [Stockman and Sharpe (2000)](http://www.cvrl.org/) measured. The number of photons goes from the light on the wall (100 lux) through the pupil and onto one cone's opening ([how it is worked out](http://psychtoolbox.org/docs/RetIrradianceToIsoRecSec)). Cones stand 3.8 µm apart, as they do a little beside the middle of the retina ([Curcio and others 1990](https://pubmed.ncbi.nlm.nih.gov/2324310/)).
 - **The person** is the [MakeHuman](https://static.makehumancommunity.org/) base mesh with an average adult shape (CC0). The clothes and hair are made by the script in `tests/shadows/bake/`. See `shadows/data/README.md`.
 
 ### What is simplified
 
-- The lamps' size, spacing, height and brightness are the page's choice. The exhibit's were not measured.
-- The thin lines show where light goes. Clean air would not show them.
-- The head and the near side of the eye fade away as the view goes in. The picture on the retina is drawn much brighter than it is: less than 2% of the light on the wall.
-- The cones are drawn in orange, green and violet to tell the kinds apart. Real cones are clear. The nerve cells in front of them are clear too, and they fade away on the way in.
-- A cone flashes when it catches a photon. The steady glow shows how much it catches on average.
-- A photon is drawn as a short bright streak in the color its wavelength has. A real one cannot be seen on its way.
+- The lamps' size, shape, spacing, height and brightness are the page's choice. The exhibit's were not measured. The layers of a real chip vary, and so does the share of the light that gets out of the lamp. The page counts 60%.
+- The slice and the lines show where light goes. Clean air would not show them. The light near a lamp is much stronger than the slice shows it.
+- The wave is worked out in a flat plane. In a real chip it spreads in every direction. One electron at a time falls here. In a real chip thousands do in the time that one wave takes to leave.
+- An electron and a hole are not dots and rings. The marks show where they are.
+- A photon is drawn as a short streak in the color that its wavelength has. A real one cannot be seen on its way. The speck of paint that it lights is drawn larger than it is, and stays lit for a moment.
 - Light that has bounced is the same everywhere on the wall. In a real room it varies a little, and a hand near the wall reflects some light onto it.
 - The wall has a fine paint texture. It is made up.
 
 ### Files and tests
 
-- `eyedata.js` the measured tables; `model.js` the lamps, the light, the eye and the cones; `body.js` the person and the arm; `figure.js` what each lamp and the eye can see; `eye.js` the eye's shape, the cones and the photons; `look.js` the shaders; `scene.js` draws; `chart.js` the chart in the panel; `words.js` every sentence and number; `main.js` the camera and the controls.
-- `node tests/shadows/model.mjs` (no browser, about fifteen seconds) checks the light, the shadows, the colors' names, the person, the rays in the eye, the cones and every sentence.
-- `node tests/shadows/page.mjs` presses every control at a desktop and a phone size, compares the light drawn on the wall with a second count, and compares each picture with the one before through every slider. It takes sizes and parts (`desktop zoom`), so that several can run side by side.
+- `colordata.js` the measured color table; `model.js` the lamps, the light and the clock; `wave.js` the light inside a chip; `flight.js` which photons are drawn; `lamp.js` the lamp's shape; `body.js` the person and the arm; `figure.js` what each lamp's light runs into; `look.js` the shaders; `scene.js` draws; `chart.js` the chart in the panel; `words.js` every sentence and number; `main.js` the camera and the controls.
+- `node tests/shadows/model.mjs` (no browser, about half a minute) checks the light, the shadows, the colors' names, the person, the lamp's mirror, the wave in each chip, the number of photons and every sentence.
+- `node tests/shadows/page.mjs` presses every control at a desktop and a phone size, compares the light drawn on the wall, in the air and in the chip with a second count, and compares each picture with the one before through every slider. It takes sizes and parts (`desktop zoom`), so that several can run side by side.
 - After changing any file under `js/shadows/`, `css/shadows.css` or `shadows/data/`, run `node tests/stamp.mjs shadows`.
 - `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.
 

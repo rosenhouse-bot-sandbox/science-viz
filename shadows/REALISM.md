@@ -10,9 +10,38 @@ Three lamps of different colors light one white wall, and a person stands in bet
 - The three shadows of a thing that touches the wall lie on top of each other and are black. They part in proportion as the thing leaves the wall, and as the lamps move apart.
 - With one lamp on, all shadows are dark. With all lamps off, there are no shadows.
 - The light on the hand comes from the same lamps. A side that faces away from a lamp does not get that lamp's light, so the hand has colored shadows on itself.
-- The eye sees the wall past the hand. What the hand covers cannot be looked at. The eye moves when the head turns, so this holds for the head as it is once it has turned.
 - A lamp that is off throws no shadow. What would block it makes no difference.
 - Light keeps its color on its way, whatever is behind it in the picture. Lines of light are drawn over the background and never added to it. Where lines of different colors lie on top of each other, they show the mix.
+- A slice through the air is lit by a lamp where a straight line from that lamp gets past the person, and only there. It is dark behind whatever part of the person it cuts, in the shape of that cut. Where the slice meets the wall, each lamp reaches both or neither.
+- Two lamps that light the same air do not change each other's light. Their beams cross and go on.
+- Only a photon that flies in the slice, or very near it, is drawn there. So it goes dark where the slice is dark.
+
+## Light takes time
+
+- Light goes 30 cm in a nanosecond through air. Every streak at one zoom moves at that one speed, whatever its color.
+- Time slows with the zoom, for all light together. What light goes in a second on the screen is the speed of light times the time that the page says.
+- A speck on the wall lights up when a photon gets there, at the place where it lands, and not before.
+
+## Light comes from somewhere
+
+- Every photon starts in a chip. It leaves the lamp by the glass, straight or by way of the mirror. Nothing starts in the air or on the metal.
+- The chip, the mirror, the glass and the beam of a lamp share one axis. The outer lamps are turned in to face the same place on the wall as the middle one, and their mirrors and glasses turn with them. No part of a lamp goes through another part, or through the bar that holds it.
+- A beam is as wide as the glass where it leaves it.
+- A lamp that is off has no electrons that meet holes, and no light in its chip.
+- A mirror sends light off at the angle at which it came. A mirror shaped like this one, with the chip at its focus, sends it straight forward.
+- One electron that meets one hole gives one photon, and the photon has the energy that the electron lost. More energy means a shorter wave. So the crystal's makeup sets the wavelength, and a lamp cannot send out another one.
+- A lamp turned down sends out fewer photons a second. Each has the same wavelength as before.
+- As many photons land on a patch of the wall as the lamps that reach it send there.
+- A photon that lands is taken up by the paint or leaves again, in any direction. White paint sends back every wavelength alike.
+
+## A wave spreads, bends and comes back
+
+- A wave starts at the electron and spreads evenly in the crystal. Its crests are rings round that place, each as far from the next as the wavelength in the crystal: the wavelength in air divided by how many times slower light goes there.
+- Where it goes into the silicone, its crests move apart and bend, and it keeps its rhythm.
+- At the mirror the field is always zero. The wave comes back turned over, and crosses the one that is still arriving.
+- At a face that it meets at too low an angle, all of it turns back into the crystal. The rough face lets more of it out.
+- No wave is stronger than the electron's energy allows. As it spreads it gets weaker, and when the electron has given up its energy no more comes.
+- The wave train is as long as the band of wavelengths allows: a wider band makes a shorter train.
 
 ## A lamp is not a point
 
@@ -27,26 +56,11 @@ Three lamps of different colors light one white wall, and a person stands in bet
 - Light falls off with the square of the distance, with the slant of the wall and away from the middle of the beam. The three lamps hang at different places, so the wall is not perfectly even: a little redder toward one side and greener toward the other.
 - A little light has bounced off the room first. It reaches full shadows too, so they are not perfectly black.
 
-## Wavelength is in the light, color is in the eye
+## Wavelength is in the light, color is what we see
 
-- Each lamp sends out one narrow band of wavelengths. Light from two lamps is still two bands. It never turns into one band in between.
+- Each lamp sends out one narrow band of wavelengths. Light from two lamps is still two bands. It never turns into one band in between: no photon in a yellow place has a wavelength of its own that we see as yellow.
 - A white wall sends every wavelength back equally, so it does not change the mix.
-- A cone catches a photon or it does not. The chance goes by the photon's wavelength. After the catch nothing is left that tells the wavelength.
-- So two lights that make the three kinds of cones catch the same amounts look the same, whatever their wavelengths are. Red, orange, yellow and green mixes have a single wavelength that comes very close. White, magenta and this cyan have none: every single wavelength is a purer color than they are.
-- Photons come at random times and places. Over a long time their numbers are the ones that the lamps' amounts give.
-- Every photon arrives along a line from the pupil. A photon that is caught ends in the outer part of a cone. One that is missed goes on into the dark layer behind.
-- A cone flashes when it catches a photon, and only then. A steady glow may stand for the average, if the page says so.
-- The numbers beside single-wavelength light are what that light gives, not what the lamps give.
-
-## The eye makes a picture
-
-- All the light that enters the pupil from one place on the wall meets again at one place on the retina, when the eye looks at that distance.
-- The picture is upside down and left is right. It is smaller than the wall by the ratio of the two distances.
-- The place that is looked at falls on the middle of the retina. The head and the eyes turn when the place moves, and each only as far as a person's can.
-- The front of the eye bends the light most. The lens adds the rest. The view shows both places.
-- The lids follow the eye up and down. They never cover the pupil while the person looks at something.
-- From outside, the pupil is black. The light that goes in does not come back out toward the viewer.
-- The place where the vessels leave the eye is on the side toward the nose.
+- The color of a mix is the sum of what its parts look like, worked out in light and not on the screen's scale.
 
 ## The body
 
@@ -56,19 +70,26 @@ Three lamps of different colors light one white wall, and a person stands in bet
 
 ## One object at every zoom
 
-- The place that the view goes into is the place looked at. The wall, the ray, the retina and the cones all have that place's light at every zoom.
-- The cones are 3.8 µm apart and stand side by side, all pointing at the pupil. S cones are few and keep apart from each other. They go on in every direction, so no edge of the patch is ever in view.
-- Each layer of the eye's wall keeps its thickness from zoom to zoom. The dark layer behind the cones is about 12 µm thick, the layer of blood vessels about a quarter of a millimeter and the white about 1 mm.
+- The place that the view goes into is the chosen place. The wall, the slice, the lines and the photons all have that place's light at every zoom.
+- The lamp that the view goes into hangs in its own place in the row. The way from inside one lamp to inside another is out, along the row and in again.
+- The chip, the drop over it, the mirror and the glass keep their sizes from zoom to zoom.
+- There is light on its way at every zoom from the lamp's outside to the wall.
 - The scale bar measures the wall as long as the wall is what the view shows.
-- Motion at the Cones stop is the photons'. Nothing else moves by itself, and photons wait while the zoom moves.
+- Motion is the light's. Nothing else moves by itself, and light waits while the zoom moves.
 
 ## Looks wrong, is right
 
+- In the crystal, red light has the closest crests of the three, though it has the longest wave in air. Light goes slower in the red chip's crystal than in the other two.
+- The slice is about as bright near a lamp as near the wall. It shows which light is where, not how strong it is, and the page says so.
 - No shadow is red, green or blue where only one lamp is blocked. These colors come only where two shadows lie on top of each other.
 - A finger far from the wall throws a shadow with no dark middle.
 - The brightest places look white and not gray, even though no lamp is white.
-- A nail or a wet eye can show a green, a red and a blue spot side by side. They are the three lamps, each in its own mirror image.
+- A nail or an eye can show a green, a red and a blue spot side by side. They are the three lamps, each in its own mirror image.
 - A wall with less light on it is still called white. The eye judges it by what is around it.
-- Two people would see the same shadows from different sides. The shadows belong to the wall, not to the eye.
+- Two people see the same shadows from different sides. The shadows belong to the wall.
 - The green lamp's light looks brighter than the blue lamp's, at the same setting. The eye is more sensitive to it.
-- A cone here catches at most about 20,000 photons a second, and a second on the screen is 20 microseconds. So a single cone is seldom hit. The picture shows more than one cone so that catches can be seen.
+- In a yellow place at the Wall stop there is nothing yellow, only red and green specks. There are more red photons than green ones, though the green lamp looks brighter.
+- A few blue photons land in a yellow place. They have bounced off the room.
+- Hardly any streaks show between the Chip and the Lamp stops. The light there is as strong as anywhere, and the view is so small that few photons are in it at one moment.
+- The wave in the chip looks uneven behind its front. That is light from the mirror and from the rough face, crossing it.
+- The three wave trains differ in length, and the red one is much the longest.

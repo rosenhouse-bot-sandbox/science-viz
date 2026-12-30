@@ -21,7 +21,7 @@ const SHOTS = {
   plasma: { url: 'plasma/?res=1', hide: '.scalebar', clip: [400, 66, 880], wait: 9000 },
   balls: { url: 'balls/?res=1#z=0.62', hide: '.scalebar', clip: [430, 175, 850], wait: 5000 },
   holo: { url: 'holo/#z=1', hide: '.scalebar, .scenes', clip: [430, 80, 860], wait: 9000 },
-  shadows: { url: 'shadows/#z=1', hide: '.scalebar', clip: [400, 120, 880], wait: 9000 },
+  shadows: { url: 'shadows/#z=2.75', hide: '.scalebar', clip: [400, 120, 880], wait: 9000 },
   dag: { url: 'dag/', clip: [420, 140, 850], wait: 6000 },
   maple: { url: 'maple/#z=0.00&s=0.660', clip: [470, 100, 790], wait: 15000 },
   optics: { url: 'optics/', clip: [640, 235, 610], wait: 6000 },

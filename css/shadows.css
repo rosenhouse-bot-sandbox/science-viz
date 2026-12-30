@@ -7,7 +7,7 @@
   --display:'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;
   --body:'Source Sans 3','Segoe UI',Roboto,sans-serif;
   --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
-  --l:#ffb463; --m:#52dda8; --s:#a59cff; --red:#ff5a6a; --green:#2fd38a; --blue:#6f8cff;
+  --red:#ff5a6a; --green:#2fd38a; --blue:#6f8cff;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -30,7 +30,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 .scalebar i{display:block;height:6px;border:1.5px solid rgba(234,240,255,.85);border-top:0;width:80px}
 .scalebar b{font-family:var(--mono);font-weight:500;font-size:0.75rem;color:var(--ink);font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(3,5,12,.95),0 0 8px rgba(3,5,12,.8)}
 
-.panel{grid-auto-rows:max-content;position:fixed;left:0;right:0;bottom:0;z-index:2;height:47%;display:grid;gap:12px;align-content:start;padding:12px max(14px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border-top:1px solid var(--line);border-radius:20px 20px 0 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.panel{grid-auto-rows:max-content;position:fixed;left:0;right:0;bottom:0;z-index:2;height:47%;display:grid;gap:9px;align-content:start;padding:12px max(14px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border-top:1px solid var(--line);border-radius:20px 20px 0 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .title h1,.title span{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .title h1{font-family:var(--display);font-weight:600;font-size:1.625rem;letter-spacing:-.025em;line-height:1;margin:0}
 .title span{font-size:0.875rem;color:var(--ink3)}
@@ -38,7 +38,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 .lab,label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:0.8125rem;color:var(--ink2)}
 .lab b{font-family:var(--mono);font-weight:500;font-size:0.7812rem;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .zoom{display:grid;gap:0}
-/* the four scale names sit under the slider where its thumb stops for each (the thumb's centre travels 9px short of each end) */
+/* the names of the stops sit under the slider where its thumb stops for each (the thumb's centre travels 9px short of each end) */
 .stops{position:relative;height:26px;margin:0 9px}
 .stops button{position:absolute;top:0;transform:translateX(-50%);padding:5px 6px;border:0;background:transparent;color:var(--ink3);font:inherit;font-size:0.75rem;cursor:pointer;border-radius:8px;white-space:nowrap}
 .stops button:first-child{transform:translateX(-12px)}
@@ -47,21 +47,23 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 .stops button[aria-current="true"]{color:var(--ink);font-weight:600}
 
 .clock{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:center}
-.clock p{margin:0;display:grid;gap:0;font-size:0.8125rem;color:var(--ink2)}
-.clock b{font-family:var(--display);font-weight:600;font-size:1.25rem;letter-spacing:-.01em;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock p{margin:0;display:grid;gap:1px;font-size:0.8125rem;color:var(--ink2)}
+.clock b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .play{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:rgba(234,240,255,.09);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
 @media (hover:hover){.play:hover{background:rgba(234,240,255,.18)}}
 .play .i-pause{display:none}.play[aria-pressed="true"] .i-play{display:none}.play[aria-pressed="true"] .i-pause{display:block}
-/* at the Cones scale only: time, and (under the caption) which light */
-.cones{display:grid;gap:10px}
-.pick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.pick button{font:inherit;font-weight:600;font-size:0.875rem;color:var(--ink);background:rgba(234,240,255,.10);border:1px solid var(--line);border-radius:12px;min-block-size:44px;padding:0 8px;cursor:pointer}
-.pick button[aria-pressed="true"]{background:rgba(111,182,255,.26);border-color:rgba(111,182,255,.75)}
-.pick button:disabled{color:var(--ink3);background:transparent;cursor:default}
-@media (hover:hover){.pick button:not(:disabled):hover{background:rgba(234,240,255,.2)}.pick button[aria-pressed="true"]:not(:disabled):hover{background:rgba(111,182,255,.36)}}
+/* which lamp to go into. It stands where the mixes stand, and is as tall, so that nothing under it moves */
+.which{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-content:center;min-height:62px}
+.which button{font:inherit;font-weight:600;font-size:0.875rem;color:var(--ink);background:rgba(234,240,255,.08);border:1px solid var(--line);border-radius:12px;min-block-size:44px;padding:0 8px;cursor:pointer;display:flex;justify-content:center;align-items:center;gap:8px}
+.which button::before{content:'';width:12px;height:12px;border-radius:50%;background:var(--fill)}
+.which .red{--fill:var(--red)}.which .green{--fill:var(--green)}.which .blue{--fill:var(--blue)}
+.which button[aria-pressed="true"]{background:rgba(159,180,255,.24);border-color:rgba(159,180,255,.8)}
+@media (hover:hover){.which button:hover{background:rgba(234,240,255,.18)}.which button[aria-pressed="true"]:hover{background:rgba(159,180,255,.32)}}
 /* the mixes on the wall: each button is a finger wide, and its color is drawn a little smaller */
 .look{display:grid;gap:2px}
-#lookLab{font-size:0.8125rem;color:var(--ink2)}
+#lookLab,#pickLab{font-size:0.8125rem;color:var(--ink2)}
+.count{display:grid;grid-template-columns:1fr 3fr 3fr 1fr;margin:0 -10px;height:18px}
+.count b{font-weight:400;font-size:0.75rem;line-height:1.2;text-align:center;color:var(--ink3);margin:0 6px;border-bottom:1px solid var(--line)}
 .mixes{display:grid;grid-template-columns:repeat(8,1fr);margin:0 -10px}
 .mixes button{min-inline-size:44px;min-block-size:44px;padding:0;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;border-radius:12px}
 .mixes i{display:block;width:32px;height:32px;border-radius:50%;border:1.5px solid rgba(234,240,255,.4);transition:none}
@@ -113,10 +115,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 .chart{margin:0;display:grid;gap:4px}
 .chart canvas{display:block;width:100%;height:auto;aspect-ratio:672/206}
 .chart figcaption{font-size:0.75rem;line-height:1.35;color:var(--ink3)}
-.nums.kinds dd::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--l)}   /* the color that marks each kind of cone */
-.nums.kinds div:nth-child(2) dd::before{background:var(--m)}
-.nums.kinds div:nth-child(3) dd::before{background:var(--s)}
 @media (max-width:899px){.nums{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:700px) and (max-width:899px){.chart canvas{max-width:420px}}
 
 /* ---- tablets and touch (see CLAUDE.md, "Tablets") ---- */
 /* A finger needs a 44px target (WCAG 2.5.5). */
