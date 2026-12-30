@@ -215,11 +215,12 @@ Before pushing:
   simulation does not show. Then `node tests/balls/page.mjs` (`--quick` for the desktop only; run it in parts, such as `desktop sweep` and `phone press`, to finish sooner). The one
   slider zooms and slows time together, and time waits while it moves; a hand that drags a ball is slowed with everything else. After changing any file under `js/balls/` or
   `css/balls.css`, run `node tests/stamp.mjs balls`.
-- For Colored shadows, run `node tests/shadows/model.mjs` (no browser, about fifteen seconds) after changing the lamps, the light, the colors, the
-  person, the eye, the cones or the text: it fails if the three lamps are not white together, a shadow is not where a straight line from the lamp puts it or
-  its edge is not as soft as the lamp makes it, a colored button's place is not lit by just those lamps, rays do not meet on the retina, the cones catch
-  more than arrives, or a sentence does not fit the model. Then `node tests/shadows/page.mjs` (`--quick` for the desktop only; run it in parts, such as
-  `desktop zoom` and `phone press`, to finish sooner). Every color on the wall is added up from how much of each lamp's light gets there; do not type a
+- For Colored shadows, run `node tests/shadows/model.mjs` (no browser, about half a minute) after changing the lamps, the light, the colors, the
+  person, the chip, the photons or the text: it fails if the three lamps are not white together, a shadow is not where a straight line from the lamp puts it or
+  its edge is not as soft as the lamp makes it, a colored button's place is not lit by just those lamps, the wave in a chip has the wrong length or gains energy, more or
+  fewer photons are drawn at the wall than land there, or a sentence does not fit the model. Then `node tests/shadows/page.mjs` (`--quick` for the desktop only; run it in
+  parts, such as `desktop light`, `desktop zoom` and `phone press`, to finish sooner). The one slider follows the light from a chip to the wall and slows time together, and time
+  waits while it moves. Every color on the wall and in the air is added up from how much of each lamp's light gets there; do not type a
   shadow's color in. After changing any file under `js/shadows/`, `css/shadows.css` or `shadows/data/`, run `node tests/stamp.mjs shadows`.
 - For Holotheater, run `node tests/holo/model.mjs` (no browser, under a second) after changing the room, the projectors, the net, how
   an animal moves, the rain, leaves or plankton, or the text: it fails if leftover light lands on the jungle at 15 feet, light is made or
