@@ -6,21 +6,22 @@
 //     K X (X - s) = p^2 (X + h^2),      s = (the ball's radius)^2 - h^2,   h: height above the ball's middle,      and behind the ball s is the wake's radius^2 and h^2 dies out
 // This is zero flow at the skin, so nothing goes into a ball. K > 1 squeezes the air to a thinner, faster layer, as a jet that is narrower than
 // the ball makes. How fast the air rises follows from how much it was squeezed, so no air is made or lost. Eddies are added to p, not to the final place, so they too stay outside.
-import * as M from './model.js?v=24ad3f6c';
-import * as T from './around.js?v=24ad3f6c';
+import * as M from './model.js?v=cc2ed9f7';
+import * as T from './around.js?v=cc2ed9f7';
 const { R, RHO, TUBE, clamp, mix, smooth, hash } = M;
 export const NY = 90, DY = 0.01225, LOW = -6 * DY, TOP = LOW + (NY - 1) * DY;      // the heights at which paths are worked out: from inside the tube to where the air has thinned out
 export const LEAVE = 0.70, CLOSE = 1.7;                     // where the air leaves the back of a ball, and where it has closed again behind it, in radii above the middle
 const wake = (h) => { const u = clamp((h - LEAVE) / (CLOSE - LEAVE), 0, 1), w0 = Math.sqrt(1 - LEAVE * LEAVE); return (1 - u) ** 2 * ((1 + 2 * u) * w0 - u * (CLOSE - LEAVE) * LEAVE / w0); };      // how wide the quiet place behind the ball is: it goes on in the direction of the skin and closes smoothly
 const HN = 73, HR = 3, HS = 2 * HR / (HN - 1), PN = 26, PS = 0.1, NEARER = 6;      // the table for one ball: heights in steps of HS radii, and places in steps of PS radii
+const winAt = (h) => 1 - smooth(2, 3, Math.abs(h)), BASE = Float64Array.from({ length: HN }, (_, i) => winAt(-HR + i * HS) - (-HR + i * HS) ** 2);
 
 // What one ball does to air that passes it. a: the radius of the stream there. Two tables: air that goes round the wake, and air that is drawn into it.
 function around(a) {
   const out = [new Float32Array(HN * PN), new Float32Array(HN * PN)], ta = clamp(1.2 * a / R, 0.3, 1.5);
   for (let w = 0; w < 2; w++) for (let i = 0; i < HN; i++) {
-    const h = -HR + i * HS, win = 1 - smooth(2, 3, Math.abs(h)), back = w === 0 && h > LEAVE, h2 = h * h;
+    const h = -HR + i * HS, win = winAt(h), back = w === 0 && h > LEAVE, h2 = h * h;
     for (let j = 0; j < PN; j++) {
-      const p2 = (j * PS) ** 2, near = back ? 1 - smooth(1.2, 2.4, j * PS) : 0, s = mix(win - h2, wake(h) ** 2, near), m = mix(h2, LEAVE * LEAVE * (1 - smooth(LEAVE, 2.1, h)), near); let K = 1, X = 0;
+      const p2 = (j * PS) ** 2, near = back ? 1 - smooth(1.2, 2.4, j * PS) : 0, s = mix(win - h2, wake(h) ** 2, near), m = mix(h2, LEAVE * LEAVE * (wake(h) / wake(LEAVE)) ** 4, near); let K = 1, X = 0;
       for (let n = 0; n < 7; n++) {
         const q = K * s + p2; X = (q + Math.sqrt(q * q + 4 * K * p2 * m)) / (2 * K); const r2 = X + h2, r = Math.sqrt(r2) || 1e-6, th = Math.atan2(Math.sqrt(X), Math.abs(h)), t = th / (h < 0 ? ta : 0.95), sn = Math.max(1e-3, Math.sin(th));
         const c = Math.max(1, Math.min(3.5, t / Math.cbrt(1 + t * t * t) / sn)); K = 1 + (c - 1) * Math.min(1, r ** -NEARER);
@@ -75,15 +76,15 @@ export function place(F, y, into, way, upTo = 9) {
   let slow = 1; const bs = F.bs;
   for (let n = 0; n < bs.length && n < upTo; n++) {
     const q = bs[n], cx = q.c[0], cz = q.c[2], h = (y - q.c[1]) / R; if (h <= -HR || h >= HR - 1e-6 || y <= 0 || q.hold <= 0) continue; let dx = at[0] - cx, dz = at[1] - cz, p2 = Math.max(1e-14, (dx * dx + dz * dz) / (R * R)), p = Math.sqrt(p2);
-    if (way && h > -1.5 && h < 2.2 && p < 1.6) { const wx = way[2 * n], wz = way[2 * n + 1], d = dx * wx + dz * wz, least = 0.3 * R * smooth(-1, -0.3, h), k = smooth(-1.5, -1.02, h) * (1 - smooth(1.2, 2.2, h)) * (1 - smooth(1, 1.6, p)), more = (least + softly(d - least, 0.02 * R + 0.25 * least) - d) * k; if (more > 1e-9) { dx += wx * more; dz += wz * more; p2 = Math.max(1e-14, (dx * dx + dz * dz) / (R * R)); p = Math.sqrt(p2); } }
+    if (way && h > -1.5 && h < 2.2 && p < 1.6) { const wx = way[2 * n], wz = way[2 * n + 1], d = dx * wx + dz * wz, least = 0.3 * R * smooth(-1, -0.3, h), k = smooth(-1.5, -1.02, h) * (1 - smooth(1.2, 2.2, h)) * (1 - smooth(1, 1.6, p)), more = (least + softly(d - least, 0.02 * R + 0.25 * least) - d) * k; if (more > 1e-9) { dx += wx * more; dz += wz * more; const far = Math.hypot(dx, dz) || 1, g = mix(Math.max(p * R, 1e-7), far, smooth(0, 0.7, h)) / far; dx *= g; dz *= g; p2 = Math.max(1e-14, (dx * dx + dz * dz) / (R * R)); p = Math.sqrt(p2); } }
     const h2 = h * h, ah = h < 0 ? -h : h, win = ah < 2 ? 1 : 1 - smooth(2, 3, ah);
-    let D, J;
+    let D, J, base = win - h2;      // D: how far outside the ball, X - base. At its skin D changes evenly from one height of the table to the next, but before and behind the ball X does
     if (p >= (PN - 1) * PS) { const s = win - h2, r = s + p2, w = Math.sqrt(r * r + 4 * p2 * h2); D = (r + w) / 2 + h2 - win; J = 0.5 * (1 + (r + 2 * h2) / w); }
     else {
-      const i = (h + HR) / HS, i0 = Math.min(HN - 2, i | 0), fi = i - i0, j = (p / PS) | 0, a2 = j * j * PS * PS, span = (2 * j + 1) * PS * PS, g = (p2 - a2) / span, a = i0 * PN + j, b = a + PN; let T = q.tab[0], l = T[a] + (T[b] - T[a]) * fi, r = T[a + 1] + (T[b + 1] - T[a + 1]) * fi; D = l + (r - l) * g; J = (r - l) / span;
+      const i = (h + HR) / HS, i0 = Math.min(HN - 2, i | 0), fi = i - i0; if (h < -1 || h > 0.75) base = BASE[i0] + (BASE[i0 + 1] - BASE[i0]) * fi; const j = (p / PS) | 0, a2 = j * j * PS * PS, span = (2 * j + 1) * PS * PS, g = (p2 - a2) / span, a = i0 * PN + j, b = a + PN; let T = q.tab[0], l = T[a] + (T[b] - T[a]) * fi, r = T[a + 1] + (T[b + 1] - T[a + 1]) * fi; D = l + (r - l) * g; J = (r - l) / span;
       if (into > 0 && h > 0) { T = q.tab[1]; l = T[a] + (T[b] - T[a]) * fi; r = T[a + 1] + (T[b + 1] - T[a + 1]) * fi; D += (l + (r - l) * g - D) * into; J += ((r - l) / span - J) * into; }
     }
-    let X = D + win - h2; const part = q.hold * (y < q.foot ? smooth(0, 1, (y - q.from) / (q.foot - q.from)) : 1); if (part < 1) { X = p2 + (X - p2) * part; J = 1 + (J - 1) * part; }
+    let X = D + base; const part = q.hold * (y < q.foot ? smooth(0, 1, (y - q.from) / (q.foot - q.from)) : 1); if (part < 1) { X = p2 + (X - p2) * part; J = 1 + (J - 1) * part; }
     X = Math.max(X, p2 * 0.2, 1e-14); const k = Math.sqrt(X / p2); at[0] = cx + dx * k; at[1] = cz + dz * k; slow *= Math.max(0.12, J);
   }
   // nothing goes into a ball, also where two balls nearly touch and going round one leads into the other

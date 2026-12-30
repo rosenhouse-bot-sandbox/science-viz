@@ -1,6 +1,6 @@
 // Floating balls: every sentence and number on the page. Numbers come from the model.
-import * as M from './model.js?v=24ad3f6c';
-import { MARK } from './dots.js?v=24ad3f6c';
+import * as M from './model.js?v=cc2ed9f7';
+import { MARK } from './dots.js?v=cc2ed9f7';
 const num = (v) => Math.round(v).toLocaleString('en-US'), about = (v, d = 2) => num(+v.toPrecision(d)), OZ = 1 / (0.45359237 * 9.80665 / 16);      // ounces of push in a newton
 export const FACTS = { ounces: M.WEIGHT * OZ, oneIn: Math.round(M.ONE_IN), fast: M.FAST * M.MPH, hits: M.HITS * 1e-12 * 1e-9 / 1e6 };
 export const STOPS = ['Exhibit', 'Air', 'Skin', 'Molecules'];
