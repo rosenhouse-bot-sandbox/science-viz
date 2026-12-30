@@ -6,8 +6,8 @@
 //     K X (X - s) = p^2 (X + h^2),      s = (the ball's radius)^2 - h^2,   h: height above the ball's middle
 // This is zero flow at the skin, so nothing goes into a ball. K > 1 squeezes the air to a thinner, faster layer, as a jet that is narrower than
 // the ball makes. How fast the air rises follows from how much it was squeezed, so no air is made or lost. Eddies are added to p, not to the final place, so they too stay outside.
-import * as M from './model.js?v=c5ec0293';
-import * as T from './around.js?v=c5ec0293';
+import * as M from './model.js?v=03a93952';
+import * as T from './around.js?v=03a93952';
 const { R, RHO, TUBE, clamp, mix, smooth, hash } = M;
 export const NY = 90, DY = 0.01225, LOW = -6 * DY, TOP = LOW + (NY - 1) * DY;      // the heights at which paths are worked out: from inside the tube to where the air has thinned out
 export const LEAVE = 0.70, CLOSE = 1.34;                    // where the air leaves the back of a ball, and where it has closed again behind it, in radii above the middle
@@ -98,7 +98,7 @@ function vnoise(x, y, z, k) {
 }
 // The eddies that one bit of air is caught in, from the tube to the top. Bits that leave the tube at about the same place and time are caught in the same ones.
 // At the rim the stream rolls up into rings. They pair up as they rise, so the eddies grow with height, from about as wide as the rim's slow layer to about as wide as the stream.
-const SIZES = [0.045, 0.09, 0.18, 0.36], BAND = [2.6, 1.9, 1.3, 1], NE = 4, E = new Float64Array(NE * 3 + 2), LEAN = new Float64Array(6);      // SIZES: meters of the stream from one eddy to the next
+const SIZES = [0.045, 0.09, 0.18, 0.36], BAND = [3, 2.7, 2.4, 1.9], NE = 4, E = new Float64Array(NE * 3 + 2), LEAN = new Float64Array(6);      // SIZES: meters of the stream from one eddy to the next
 export function eddies(F, l, t0) {
   const c = l.c, s = l.s, r = l.r; for (let j = 0; j < NE; j++) {
     const e = t0 * F.U / SIZES[j], b = BAND[j], ring = 2.4 * vnoise(3.3 * j + 0.5, 0.5, e, 5), fine = 1.3; const x = 2.2 * vnoise(c * b + 9 + 17 * j, s * b, e, 1) + fine * vnoise(c * b * 2.3, s * b * 2.3 + 17 * j, e * 2.1, 3), z = 2.2 * vnoise(c * b, s * b + 9 + 17 * j, e, 2) + fine * vnoise(c * b * 2.3 + 17 * j, s * b * 2.3, e * 2.1, 4);
@@ -129,7 +129,7 @@ function would(F, l, k) {
   let x = l.c * g, z = l.s * g, late = 0, cp = 0; for (const q of F.bs) { const u = q.u[0], v = q.u[1], c = l.c * u + l.s * v, s = l.s * u - l.c * v, D = q.D, o = k * NC, c2 = c * c, s2 = s * s, X = D[o] + D[o + 1] * c + D[o + 2] * c2 + D[o + 3] * s2 + D[o + 4] * c2 * c + D[o + 5] * c * s2, Z = s * (D[o + 6] + D[o + 7] * c + D[o + 8] * c2 + D[o + 9] * s2); x += X * u - Z * v; z += X * v + Z * u; late += D[o + 10] + D[o + 11] * c + D[o + 12] * c2 + D[o + 13] * s2; cp += D[o + 14] + D[o + 15] * c + D[o + 16] * c2 + D[o + 17] * s2; }
   l.px[k] = x; l.pz[k] = z; l.held[k] = late; l.cp[k] = cp;
 }
-const FARTHER = 0.9, FASTEST = 0.8;
+const FARTHER = 1, FASTEST = 0.8, near = (x, z) => 1 - smooth(0.1 * R, 0.35 * R, Math.hypot(x, z));
 // How long the air of each line takes to get to each height, and the pressure it has there, against the room's, as a share of 1/2 rho U^2 at the tube.
 // Only up to the height `top`: a close view needs no more.
 export function trace(F, L, top = TOP) {
@@ -137,12 +137,14 @@ export function trace(F, L, top = TOP) {
   for (const l of L) {
     for (let k = 0; k < NY; k++) if (LOW + k * DY <= top + 2 * DY) would(F, l, k); else { l.px[k] = l.px[k - 1]; l.pz[k] = l.pz[k - 1]; }
     for (let n = 0; n < bs.length; n++) sideOf(F, l, n, l.way, false);
-    let t = 0, was = 0; for (let k = 0; k < NY; k++) {
+    let t = 0, was = 0, px = 0, pz = 0; for (let k = 0; k < NY; k++) {
       const y = LOW + k * DY; if (y > top + 2 * DY) { t += 1; l.t[k] = t; l.x[k] = l.x[k - 1]; l.z[k] = l.z[k - 1]; l.cp[k] = l.cp[k - 1]; continue; }
       const spread = mixed(F.wide[k]); at[0] = l.px[k]; at[1] = l.pz[k]; const slow = place(F, y, 0, l.way), rim = 0.5 * (1 + Math.tanh(TUBE.ri * (1 - l.r) / F.thin[k])), V = F.speed[k] * mix(rim, Math.max(0.42, Math.exp(-0.85 * l.r * l.r)), spread); l.x[k] = at[0]; l.z[k] = at[1];
       // how long it takes: as fast as the stream goes without a ball, held up or squeezed past by the ball, and never much faster than the air in the tube
       const wait = F.U / V + Math.min(5, slow) - 1; if (k) t += Math.max(FASTEST, (wait + was) / 2 + (l.held[k] - l.held[k - 1]) / DY) * DY / F.U; l.t[k] = t; was = wait;
-      if (plugged > 0.01) l.cp[k] += plugged * (1 - smooth(0.6 * TUBE.ri, 1.25 * TUBE.ri, Math.hypot(at[0], at[1]))) * (1 - smooth(0.002, 0.05, y));
+      // right under a ball the air comes nearly to rest, and what it loses in speed it gains in pressure. The table is too coarse to hold that small place
+      for (const b of bs) { const h = (y - b.c[1]) / R; if (k && h < 0 && h > -2.2) { const calm = near(l.px[k] - b.c[0], l.pz[k] - b.c[2]) * smooth(-1.7, -1.1, h) * (1 - smooth(-0.95, -0.75, h)) * b.hold; if (calm > 0) { const fast = F.U / V / wait, dx = (at[0] - px) / DY, dz = (at[1] - pz) / DY, rest = clamp(1 - fast * fast * (1 + dx * dx + dz * dz), 0, 1) * (Math.min(V, b.s.Uc) / F.U) ** 2; if (rest > l.cp[k]) l.cp[k] += (rest - l.cp[k]) * calm; } } }
+      px = at[0]; pz = at[1]; if (plugged > 0.01) l.cp[k] += plugged * (1 - smooth(0.6 * TUBE.ri, 1.25 * TUBE.ri, Math.hypot(at[0], at[1]))) * (1 - smooth(0.002, 0.05, y));
       for (const b of bs) if (b.s.over) { const h = (y - b.c[1]) / R, n = Math.hypot(at[0] - b.c[0], at[1] - b.c[2]); l.cp[k] += b.s.over / (0.5 * RHO * F.U * F.U * 0.0113) * smooth(0.6, 1.0, h) * (1 - smooth(1.3, 1.7, h)) * Math.max(0, 1 - (n / (0.75 * R)) ** 2); }      // the pocket between two balls: its push over the area it acts on
     }
   }

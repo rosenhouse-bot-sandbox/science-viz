@@ -33,7 +33,7 @@ typedef struct{float p[3],c,s,t;int k;}Bit;
 #define LEVELS 60
 #define LEVEL(k) (0.0125*((k)+1))
 int main(int c,char**v){
-  double D=arg(c,v,"-D",26),U0=arg(c,v,"-U",15),T=arg(c,v,"-T",0.24),avg0=arg(c,v,"-avg",0.09),W0=arg(c,v,"-W",2.8),Hh=arg(c,v,"-H",4.1),Cs=arg(c,v,"-cs",0.12),stir=arg(c,v,"-stir",0.05),ulb=arg(c,v,"-ulb",0.11),CF=arg(c,v,"-cf",0.005),turn=arg(c,v,"-turn",0)*M_PI/180;int nb=arg(c,v,"-n",1);const char*out="out";for(int i=1;i<c-1;i++)if(!strcmp(v[i],"-o"))out=v[i+1];
+  double D=arg(c,v,"-D",26),U0=arg(c,v,"-U",15),T=arg(c,v,"-T",0.24),avg0=arg(c,v,"-avg",0.10),W0=arg(c,v,"-W",2.8),Hh=arg(c,v,"-H",4.1),Cs=arg(c,v,"-cs",0.12),stir=arg(c,v,"-stir",0.05),ulb=arg(c,v,"-ulb",0.11),CF=arg(c,v,"-cf",0.005),turn=arg(c,v,"-turn",0)*M_PI/180;int nb=arg(c,v,"-n",1);const char*out="out";for(int i=1;i<c-1;i++)if(!strcmp(v[i],"-o"))out=v[i+1];
   double x1=arg(c,v,"-x1",0),z1=arg(c,v,"-z1",0.13),x2=arg(c,v,"-x2",0),z2=arg(c,v,"-z2",0.35),dx=0.2/D,dt=ulb*dx/U0,rho=1.2,nu=1.5e-5*dt/dx/dx,tubeH=0.09,ri=0.03895;
   { int i=0;for(int a=-1;a<2;a++)for(int b=-1;b<2;b++)for(int e=-1;e<2;e++){cx[i]=e;cy[i]=b;cz[i]=a;w[i]=(e?1.f/6:2.f/3)*(b?1.f/6:2.f/3)*(a?1.f/6:2.f/3);i++;} }
   NX=((int)(W0*D)+7)/8*8;NY=NX;double zm=tubeH/dx;NZ=(int)(zm+Hh*D);N=(long)NX*NY*NZ;A=aligned_alloc(64,((N*Q*4)/64+1)*64);B=aligned_alloc(64,((N*Q*4)/64+1)*64);V=malloc(N*16);
@@ -56,7 +56,7 @@ int main(int c,char**v){
       float f[Q][MAXX] __attribute__((aligned(64)));double lf[2][3]={{0}};
       #pragma omp for schedule(static)
       for(int z=0;z<NZ;z++)for(int y=0;y<NY;y++){long row=ID(0,y,z);float R[MAXX],a[MAXX],b[MAXX],e[MAXX],xx[MAXX],yy[MAXX],zz[MAXX],xy[MAXX],xz[MAXX],yz[MAXX],om[MAXX];
-        if(z==0||y==0||z==NZ-1||y==NY-1){int Y=y<1?1:y>NY-2?NY-2:y,Z=z<1?1:z>NZ-2?NZ-2:z;for(int x=0;x<NX;x++){int X=x<1?1:x>NX-2?NX-2:x;const float*q=V+4*ID(X,Y,Z);float in=z==0&&hypot(x-xc,y-yc)<rt?ulb:0;for(int i=0;i<Q;i++)B[row+x+N*i]=feq(i,1,q[0],q[1],in?in:q[2]);}continue;}
+        if(z==0||y==0||z==NZ-1||y==NY-1){int Y=y<1?1:y>NY-2?NY-2:y,Z=z<1?1:z>NZ-2?NZ-2:z;for(int x=0;x<NX;x++){int X=x<1?1:x>NX-2?NX-2:x;const float*q=V+4*ID(X,Y,Z);float in=z==0&&hypot(x-xc,y-yc)<rt?ulb:0;for(int i=0;i<Q;i++)B[row+x+N*i]=z?feq(i,1,q[0],q[1],q[2]):feq(i,1,0,0,in);}continue;}      // nothing comes up through the floor but the air in the tube; at the sides and the top air may come and go
         for(int i=0;i<Q;i++){const float*src=A+N*i+ID(0,y-cy[i],z-cz[i])-cx[i];memcpy(f[i]+1,src+1,(NX-2)*4);}
         memset(R,0,sizeof R);memset(a,0,sizeof a);memset(b,0,sizeof b);memset(e,0,sizeof e);memset(xx,0,sizeof xx);memset(yy,0,sizeof yy);memset(zz,0,sizeof zz);memset(xy,0,sizeof xy);memset(xz,0,sizeof xz);memset(yz,0,sizeof yz);
         for(int i=0;i<Q;i++){const float X=cx[i],Y=cy[i],Z=cz[i],*g=f[i];
@@ -70,7 +70,7 @@ int main(int c,char**v){
         // the air in the tube, driven until shortly before the mouth
         if(z<zm-rt*0.8){double yy_=y-yc;float hold=z<zm-rt*1.2?0.5f:0.1f;for(int x=1;x<NX-1;x++){double r=hypot(x-xc,yy_);if(r>rt+0.3)continue;float g=r<rt-0.7?1:(rt+0.3-r),L=0.45f*rt,X=x/L,Y=y/L,Z=(z-run)/L;float tx=ulb*stir*2.2f*noise(X,Y,Z,1),ty=ulb*stir*2.2f*noise(X,Y,Z,2),tz=ulb*(1+stir*2.2f*noise(X,Y,Z,3));hold=z<zm-rt*1.2?0.5f:0.1f;a[x]+=hold*g*(tx-a[x]);b[x]+=hold*g*(ty-b[x]);e[x]+=hold*g*(tz-e[x]);}}
         // near the sides and the top the air is brought gently to rest, so that eddies do not come back from the edge
-        for(int x=1;x<NX-1;x++){int k=x<NX-1-x?x:NX-1-x;if(y<k)k=y;if(NY-1-y<k)k=NY-1-y;int up=NZ-1-z;if(k>7&&up>7)continue;int m=k<up?k:up;float q=1-0.02f*(8-m);R[x]=1+(R[x]-1)*q;a[x]*=q;b[x]*=q;if(up>7)e[x]*=q;else if(e[x]<0)e[x]=0;}
+        for(int x=1;x<NX-1;x++){int k=x<NX-1-x?x:NX-1-x;if(y<k)k=y;if(NY-1-y<k)k=NY-1-y;int up=NZ-1-z;if(k>7&&up>7)continue;int m=k<up?k:up;float q=1-0.02f*(8-m);R[x]=1+(R[x]-1)*q;if(up>7)e[x]*=q;else if(e[x]<0)e[x]=0;}
         for(int x=1;x<NX-1;x++){float m=a[x]*a[x]+b[x]*b[x]+e[x]*e[x];if(!(m<0.09f)){float q=m<1e3f?0.3f/sqrtf(m):0;a[x]=m<1e3f?a[x]*q:0;b[x]=m<1e3f?b[x]*q:0;e[x]=m<1e3f?e[x]*q:0;om[x]=0;if(!(R[x]>0.5f&&R[x]<2.f))R[x]=1;}}
         for(int x=1;x<NX-1;x++){float*q=V+4*(row+x);q[0]=a[x];q[1]=b[x];q[2]=e[x];q[3]=R[x];}
         // collision: the full equilibrium, and what is left over rebuilt from its second moments, with third moments that follow from them
@@ -87,13 +87,13 @@ int main(int c,char**v){
       for(int k=0;k<2;k++)for(int j=0;j<3;j++)fx[k][j]+=lf[k][j];
     }
     float*sw=A;A=B;B=sw;if(s*dt>avg0){navg++;for(int k=0;k<nb;k++)for(int j=0;j<3;j++)Fs[k][j]+=fx[k][j];}
-    if(perStep>0&&s*dt>avg0-0.06&&s%every==0){
+    if(perStep>0&&s*dt>avg0-0.05&&s%every==0){
       owed+=perStep*every;while(owed>1&&nbit<MB){owed-=1;double r1=rt*sqrt(rand_r(&rs)/(double)RAND_MAX)*0.985,a1=rand_r(&rs)/(double)RAND_MAX*2*M_PI;Bit*q=&bits[nbit++];q->p[0]=xc+r1*cos(a1);q->p[1]=yc+r1*sin(a1);q->p[2]=zm-0.4*rt+rand_r(&rs)/(double)RAND_MAX*ulb*every;q->c=r1/rt*cos(a1-turn);q->s=r1/rt*sin(a1-turn);q->t=-1;q->k=0;}
       #pragma omp parallel for schedule(static)
       for(int i=0;i<nbit;i++){double u[3],r,h[3];float m[3],*p=bits[i].p;flowAt(p,u,&r);for(int j=0;j<3;j++)m[j]=p[j]+0.5*every*u[j];flowAt(m,h,&r);for(int j=0;j<3;j++)p[j]+=every*h[j];
         for(int k=0;k<nb;k++){double d[3],l=0;for(int j=0;j<3;j++){d[j]=p[j]-P[k][j];l+=d[j]*d[j];}l=sqrt(l);if(l<RB+0.02)for(int j=0;j<3;j++)p[j]+=d[j]/l*(RB+0.02-l);}
         if(p[2]<zm){double X=p[0]-xc,Y=p[1]-yc,l=hypot(X,Y);if(l>rt*0.995&&l<rt+3){p[0]=xc+X/l*rt*0.995;p[1]=yc+Y/l*rt*0.995;}}}
-      for(int i=0;i<nbit;i++){Bit*q=&bits[i];double h=(q->p[2]-zm)*dx;if(q->t<0){if(h>=0)q->t=s*dt;else continue;}if(q->k<LEVELS&&h>=LEVEL(q->k)){double u[3],r,X=(q->p[0]-xc)*dx,Y=(q->p[1]-yc)*dx;flowAt(q->p,u,&r);while(q->k<LEVELS&&h>=LEVEL(q->k)){float o[7]={q->k,q->c,q->s,X*ct+Y*st,Y*ct-X*st,(s*dt-q->t)*U0,r/3/(0.5*ulb*ulb)};if(q->t>avg0-0.03&&s*dt>avg0)fwrite(o,4,7,fc);q->k++;}}}
+      for(int i=0;i<nbit;i++){Bit*q=&bits[i];double h=(q->p[2]-zm)*dx;if(q->t<0){if(h>=0)q->t=s*dt;else continue;}if(q->k<LEVELS&&h>=LEVEL(q->k)){double u[3],r,X=(q->p[0]-xc)*dx,Y=(q->p[1]-yc)*dx;flowAt(q->p,u,&r);while(q->k<LEVELS&&h>=LEVEL(q->k)){float o[7]={q->k,q->c,q->s,X*ct+Y*st,Y*ct-X*st,(s*dt-q->t)*U0,r/3/(0.5*ulb*ulb)};if(q->t>avg0-0.03&&q->t<T-0.06)fwrite(o,4,7,fc);q->k++;}}}
       int m=0;for(int i=0;i<nbit;i++){Bit q=bits[i];if(q.p[0]<3||q.p[1]<3||q.p[2]<1||q.p[0]>NX-4||q.p[1]>NY-4||q.p[2]>NZ-4)continue;bits[m++]=q;if(s*dt>avg0){int X=(int)(q.p[0]+0.5)/2,Y=(int)(q.p[1]+0.5)/2,Z=(int)(q.p[2]+0.5)/2;if(X<mx&&Y<my&&Z<mz)mean[5*(X+(long)mx*(Y+(long)my*Z))+4]+=1;}}
       nbit=m;
       if(s*dt>avg0&&(s/every)%4==0){nm++;

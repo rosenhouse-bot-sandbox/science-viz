@@ -5,6 +5,9 @@
 //  - a ball enters another, the tube, the table or the panel, or bounces back higher than it fell;
 //  - a dot of air enters a ball, jumps, or rises faster or slower than the room that the balls leave it says it must;
 //  - the pressure is not highest under the ball and lowest at its side;
+//  - the air round a ball, in the middle or aside, does not go where the flow simulation has it (tests/balls/les.c), or takes another time to get there, or has another pressure there;
+//  - the stream leaves a gap to a ball that it runs along, goes round one side of it only, or turns sharply; or its rim is not slower than its middle, or its eddies do not grow with height;
+//  - the push on a ball that is held aside is far from the simulation's;
 //  - molecules gather or thin out anywhere, pass the ball's skin or each other, fly at the wrong speed, hit the skin at the wrong rate, or spread at the wrong rate;
 //  - a view has too many dots, or a sentence or a number on the page is not the model's.
 //
@@ -15,6 +18,9 @@ import * as G from '../../js/balls/gas.js';
 import * as W from '../../js/balls/words.js';
 import { dots, byPressure, MAX, SIZE } from '../../js/balls/dots.js';
 import { staleStamp } from '../stamp.mjs';
+import * as T from '../../js/balls/around.js';
+import { PART, HEIGHTS, middling } from './bake.mjs';
+import fs from 'node:fs';
 
 let fails = 0; const seen = new Set();
 const ok = (cond, what) => { if (cond) return; fails++; const k = what.replace(/[\d.−-]+/g, '#'); if (seen.has(k)) return; seen.add(k); console.log('FAIL ' + what); };      // each kind of fault once
@@ -54,6 +60,24 @@ for (const p of POSES) for (const U of [12, START, 26]) {
   for (const l of L) for (let k = 0; k < 7; k++) { A.eddies(F, l, k * 0.013); let was = null; const end = l.t[A.NY - 1]; for (const tau of steps(1e-5, end * 0.999, 90)) { if (!A.find(F, l, tau)) continue; const [x, y, z, cp, a] = A.bit; ok([x, y, z, cp, a].every(isFinite), 'a dot has a place'); for (const b of balls) if (b.p[1] > 0) ok(Math.hypot(x - b.p[0], y - b.p[1], z - b.p[2]) > R - 1e-4, 'a dot of air is in a ball'); if (y < 0) ok(Math.hypot(x, z) < TUBE.ri + 1e-3, 'air goes through the wall of the tube'); if (y > 0.004) { high = Math.max(high, cp); low = Math.min(low, cp); } if (was) { const d = Math.hypot(x - was[0], y - was[1], z - was[2]) / (end / 90); ok(d < 3.2 * U, `a dot moves at ${(d / U).toFixed(1)} times the speed in the tube`); } was = [x, y, z]; } }
   ok(high > 0.3 && high < 1.35, `the highest pressure is ${high.toFixed(2)} of the stream's`); ok(low < -0.05 && low > -1.3, `the lowest pressure is ${low.toFixed(2)} of the stream's`);
 }
+// ---- the air against the flow simulation: the middle place, time and pressure of the air from each part of the tube, at each height, in nine poses
+const passing = (balls, U, heights, lines, times) => { const F = A.flow(U, balls), L = A.trace(F, A.lines(lines, 1)), out = []; for (const l of L) for (let j = 0; j < times; j++) { A.eddies(F, l, j * 0.0137 + 5); for (const y of heights) { let a = 0, b = l.t[A.NY - 1] * 0.9999; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (!A.find(F, l, m) || A.bit[1] > y) b = m; else a = m; } if (A.find(F, l, a)) out.push({ y, l, c: l.c, s: l.s, r: l.r, x: A.bit[0], z: A.bit[2], t: a * U + A.LOW, cp: A.bit[3] }); } } return out; };
+{ const D = JSON.parse(fs.readFileSync(new URL('./flow.json', import.meta.url))), off = [[], [], [], []], Y = HEIGHTS.map((k) => 0.0125 * (k + 1)); let n = 0;
+  for (const [p, H] of Object.entries(D)) { const [e, h] = p.split(',').map(Number), P = passing([M.newBall([e, h, 0])], 15, Y, 200, 6); for (const [key, v] of Object.entries(H)) { const [k, part] = key.split(','), q = P.filter((d) => d.y === Y[HEIGHTS.indexOf(+k)] && PART[part](d.c, d.s)); n++; [middling(q.map((d) => d.x * 1000)), middling(q.map((d) => Math.abs(d.z) * 1000)), middling(q.map((d) => d.t * 1000)), 100 * middling(q.map((d) => d.cp))].forEach((w, i) => off[i].push(Math.abs(w - v[i]))); } }
+  ok(n > 230, `only ${n} numbers from the simulation`); const text = off.map((a, i) => { a.sort((p, q) => p - q); const mid = a[a.length >> 1], far = a[Math.floor(a.length * 0.95)], [m, f] = [[5, 28], [5, 28], [14, 95], [5, 16]][i], what = ['toward the ball', 'across', 'late', 'pressure'][i]; ok(mid < m && far < f, `${what}: the air is typically ${mid.toFixed(0)}, and in one case of 20 ${far.toFixed(0)}, from the simulation`); return `${what} ${mid.toFixed(0)} (${far.toFixed(0)})`; }); console.log(`  off the simulation, typically (one in 20): ${text.join(', ')}; mm, and hundredths of the stream's pressure`); }
+// the push on a ball that is held aside
+{ const J = M.momentum(15); let bad = [0]; T.OFF.forEach((e, i) => T.HIGH.forEach((h, j) => { if (e < 0.05 || e > 0.13) return; const k = i * T.HIGH.length + j, s = M.stream(15, [M.newBall([e, h, 0])])[0], a = Math.abs(s.up / J - T.UP[k]), b = Math.abs(s.side[0] / J - T.SIDE[k]); for (const v of [a, b]) if (v > bad[0]) bad = [v, e, h]; })); ok(bad[0] < 0.075, `with the ball ${bad[1]} m aside and ${bad[2]} m up, the push is ${bad[0].toFixed(2)} of the stream's momentum off the simulation`); }
+// the stream runs along a ball that is pulled aside, in front of it and behind it too, and does not turn sharply
+for (const [e, h] of [[0.04, 0.15], [0.05, 0.25], [0.06, 0.11], [0.07, 0.2], [0.08, 0.13], [0.093, 0.102], [0.09, 0.18]]) for (const way of [0, 2.2]) {
+  const b = M.newBall([e * Math.cos(way), h, e * Math.sin(way)]), P = passing([b], START, [h - 0.02], 240, 5).map((d) => { const x = d.x - b.p[0], z = d.z - b.p[2]; return { gap: Math.hypot(x, z) - Math.sqrt(R * R - 0.0004), aside: -x * Math.sin(way) + z * Math.cos(way), toward: x * Math.cos(way) + z * Math.sin(way) }; }), close = P.filter((d) => d.gap < 0.03);
+  const facing = P.filter((d) => Math.abs(d.aside) < 0.02 && d.toward < 0).map((d) => d.gap), at5 = facing.sort((p, q) => p - q)[Math.floor(facing.length * 0.05)]; ok(facing.length > 20 && at5 < 0.004, `pulled ${e} m aside, there is a gap of ${(at5 * 1000).toFixed(0)} mm between the ball and the stream`);
+  for (const s of [-1, 1]) { const part = close.filter((d) => d.aside * s > 0.045).length / P.length; ok(part > 0.05, `pulled ${e} m aside at ${h} m, only ${(100 * part).toFixed(0)}% of the air goes round ${s > 0 ? 'one' : 'the other'} side of the ball`); }
+  const F = A.flow(START, [b]); for (const l of A.trace(F, A.lines(80, 2))) for (let k = 8; k < A.NY - 22; k++) { const y = A.LOW + k * A.DY; if (y < h + 0.12) continue; const bend = Math.hypot(l.x[k + 1] - 2 * l.x[k] + l.x[k - 1], l.z[k + 1] - 2 * l.z[k] + l.z[k - 1]) / A.DY; ok(bend < 0.45, `above a ball ${e} m aside the air turns by ${bend.toFixed(2)} in ${(A.DY * 100).toFixed(1)} cm`); }
+}
+// the stream by itself: as wide as such a stream is, slower at its rim, with eddies that are bigger higher up and stronger at the rim
+{ const P = passing([], START, [0.05, 0.2, 0.5], 240, 12), at = (y) => P.filter((d) => d.y === y), part = (y, f) => { const a = at(y).map((d) => Math.hypot(d.x, d.z) * 1000).sort((p, q) => p - q); return a[Math.floor(a.length * f)]; }, stray = (y, lo, hi) => Math.sqrt(mean(at(y).filter((d) => d.r > lo && d.r < hi).map((d) => { const k = Math.min(A.NY - 2, Math.floor((y - A.LOW) / A.DY)); return ((d.x - d.l.x[k]) ** 2 + (d.z - d.l.z[k]) ** 2) * 1e6; }))), late = (y, lo, hi) => mean(at(y).filter((d) => d.r > lo && d.r < hi).map((d) => d.t));
+  ok(part(0.05, 0.9) < 46 && part(0.2, 0.5) > 25 && part(0.2, 0.5) < 32 && part(0.2, 0.9) > 45 && part(0.2, 0.9) < 60 && part(0.5, 0.5) > 29 && part(0.5, 0.5) < 45 && part(0.5, 0.9) > 58 && part(0.5, 0.9) < 90, `the stream alone is ${[0.05, 0.2, 0.5].map((y) => `${part(y, 0.5).toFixed(0)} and ${part(y, 0.9).toFixed(0)} mm`).join(', ')} wide`);
+  ok(late(0.5, 0.9, 1) > 1.3 * late(0.5, 0, 0.4), 'the rim of the stream is not slower than its middle'); ok(stray(0.2, 0.8, 1) > 2 * stray(0.05, 0.8, 1) && stray(0.5, 0, 0.4) > 2 * stray(0.2, 0, 0.4), 'the eddies do not grow with height'); ok(stray(0.2, 0.8, 1) > 2 * stray(0.2, 0, 0.4), 'the eddies are not strongest at the rim'); }
 { // where the pressure is highest and lowest
   const balls = pose([[0, 0.21, 0]]), F = A.flow(START, balls), L = A.trace(F, A.lines(200, 1)); let hi = [-9], lo = [9]; for (const l of L) for (let k = 0; k < A.NY; k++) { const y = A.LOW + k * A.DY; if (l.cp[k] > hi[0]) hi = [l.cp[k], y]; if (l.cp[k] < lo[0]) lo = [l.cp[k], y]; } ok(hi[1] < 0.12 && hi[1] > 0.02, `the highest pressure is at ${hi[1].toFixed(2)} m, not just under the ball`); ok(Math.abs(lo[1] - 0.21) < 0.06, `the lowest pressure is at ${lo[1].toFixed(2)} m, not at the ball's side`); }
 { // no air is made or lost: where the balls leave less room, it goes faster by just that much

@@ -32,8 +32,9 @@ export const speedOf = (J, b) => Math.sqrt(Math.max(J, 0) / (RHO * Math.PI * b *
 const D2 = 2 * TUBE.ri;
 const plug = (gap) => 0.45 * Math.exp(-gap / 0.007);        // a ball that all but shuts the tube: the pressure builds up under it, in the tube too
 export const liftShare = (x, gap = 1) => 0.0755 * x ** -0.6 / Math.sqrt(1 + (x / 2.2) ** 2) + 0.252 * Math.exp(-gap / (1.2 * D2)) + plug(gap);      // the part of the momentum it takes
-export const steer = (x, gap = 1) => 0.44 * (0.64 / x) ** 1.6 / Math.sqrt(1 + (x / 1.7) ** 4) + 3.0 * Math.exp(-gap / (0.6 * D2));      // how stiffly it is held to the middle, in units of momentum / diameter
-export const catchOf = (e, b) => Math.exp(-((e / (0.85 * R + 0.5 * b)) ** 4));      // how much of the stream still meets a ball that is e off its middle
+export const steer = (x, gap = 1) => 0.44 * (0.64 / x) ** 1.6 / Math.sqrt(1 + (x / 1.7) ** 4) + 1.5 * Math.exp(-gap / (0.6 * D2));      // how stiffly it is held to the middle, in units of momentum / diameter
+export const catchOf = (e, l) => Math.exp(-((e / (0.105 + 0.135 * Math.min(l, 0.45))) ** 5));      // how much of the stream still meets a ball that is e off its middle, l along a free jet: the farther up, the wider the stream
+const ASIDE = 0.13, aside = (e, l) => ASIDE * smooth(0.02, 0.07, e) * (1 - 0.6 * smooth(0.3, 0.5, l));      // off the middle the stream is thicker where it runs up the ball, and does not cling to it as far round: it lifts more
 // The highest pressure on a ball, where the stream is stopped, and the pressure over the tube's mouth when a ball nearly shuts it. Against the room's, as shares of 1/2 rho U^2 at the tube.
 export const backed = (st) => 2 * plug(st.gap) * st.take, topPressure = (U, st) => 0.98 * (st.Uc / U) ** 2 + backed(st);
 const steerFade = (e, b) => 1 / (1 + (e / (0.9 * R + 0.5 * b)) ** 2) ** 2;
@@ -46,10 +47,10 @@ export function stream(U, balls) {
   const order = balls.map((b, i) => i).filter((i) => balls[i].p[1] > -0.02).sort((a, b) => balls[a].p[1] - balls[b].p[1]), out = [];
   let J = momentum(U), y0 = 0, p = [0, 0], m = [0, 0], s0 = 0, under = null;
   for (const i of order) {
-    const b = balls[i], c = b.p, d = c[1] - y0, A = [p[0] + m[0] * d, p[1] + m[1] * d], ex = c[0] - A[0], ez = c[2] - A[1], e = Math.hypot(ex, ez), w = widthAt(s0 + Math.max(0, d)), x = w / R, take = catchOf(e, w), Uc = speedOf(J, w);
+    const b = balls[i], c = b.p, d = c[1] - y0, A = [p[0] + m[0] * d, p[1] + m[1] * d], ex = c[0] - A[0], ez = c[2] - A[1], e = Math.hypot(ex, ez), w = widthAt(s0 + Math.max(0, d)), x = w / R, take = catchOf(e, s0 + Math.max(0, d)), Uc = speedOf(J, w);
     const gap = under ? 1 : Math.max(0, Math.hypot(c[1], e) - R), rel = 1 - b.v[1] / Uc, wind = rel * Math.abs(rel);
-    const st = { ball: i, y0, p, m, J, s0, b: w, Uc, A, e: [ex, ez], off: e, take, gap, up: Math.min(0.9, liftShare(x, gap)) * J * take * wind, side: [0, 0], F: [0, 0, 0], pocket: 0 };
-    const near = under ? POCKET_HOLD * Math.exp(-Math.max(0, Math.hypot(c[0] - under.c[0], c[1] - under.c[1], c[2] - under.c[2]) - 2 * R) / POCKET_GAP) : 0, k = J * (steer(x, gap) + near) / (2 * R) * steerFade(e, w), drag = (st.up + 0.5 * J * take) / Uc; st.side = [-k * ex - drag * b.v[0], -k * ez - drag * b.v[2]];
+    const st = { ball: i, y0, p, m, J, s0, b: w, Uc, A, e: [ex, ez], off: e, take, gap, up: Math.min(0.9, liftShare(x, gap) + aside(e, s0 + Math.max(0, d))) * J * take * wind, side: [0, 0], F: [0, 0, 0], pocket: 0 };
+    const near = under ? POCKET_HOLD * Math.exp(-Math.max(0, Math.hypot(c[0] - under.c[0], c[1] - under.c[1], c[2] - under.c[2]) - 2 * R) / POCKET_GAP) : 0, k = J * (steer(x, gap) + near) / (2 * R) * steerFade(e, w) * take ** 0.7, drag = (st.up + 0.5 * J * take) / Uc; st.side = [-k * ex - drag * b.v[0], -k * ez - drag * b.v[2]];
     st.F = [st.side[0], st.up, st.side[1]]; const taken = st.F;      // what the air gives up here; the pocket between two balls only hands push from one to the other
     if (under) {      // the pocket pushes the two apart
       const q = under.c, n = [c[0] - q[0], c[1] - q[1], c[2] - q[2]], l = Math.hypot(...n), P = J * POCKET * Math.exp(-Math.max(0, l - 2 * R) / POCKET_GAP) * under.st.take * take * Math.max(0, n[1] / l) ** 2;

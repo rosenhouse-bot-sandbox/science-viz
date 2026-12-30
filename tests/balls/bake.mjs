@@ -16,8 +16,8 @@ const BX = (c, s) => [1, c, c * c, s * s, c * c * c, c * s * s], BZ = (c, s) => 
 
 // ---- the runs. Close to the middle the layer of air on the ball is thin and needs a finer grid.
 function runs(dir, les) {
-  fs.mkdirSync(dir, { recursive: true }); const go = (name, h, fine, o) => { if (fs.existsSync(`${dir}/${name}.ok`)) return; const [D, W, T, avg] = fine ? [52, 2, 0.1, 0.05] : [36, 2.2, 0.125, 0.055], r = spawnSync(les, ['-D', D, '-W', W, '-H', Math.max(2.3, (h + 0.3) / 0.2).toFixed(2), '-T', T, '-avg', avg, '-stir', 0.1, '-cs', 0.08, '-bits', 150000, ...o, '-o', `${dir}/${name}`].map(String), { encoding: 'utf8' }); if (r.status) throw new Error(name + ': ' + r.stderr); fs.appendFileSync(`${dir}/log.txt`, r.stdout); fs.writeFileSync(`${dir}/${name}.ok`, ''); console.log(r.stdout.trim()); };
-  go('none', 0.45, false, ['-n', 0]); for (const e of OFF.slice(0, -1)) for (const h of HIGH) if (!misses(e, h)) go(NAME(e, h), h, e < 0.05, ['-x1', e, '-z1', h]);
+  fs.mkdirSync(dir, { recursive: true }); const go = (name, h, fine, o) => { if (fs.existsSync(`${dir}/${name}.ok`)) return; const [D, W, T, avg] = fine ? [40, 2.2, 0.21, 0.09] : [32, 2.4, 0.24, 0.10], r = spawnSync(les, ['-D', D, '-W', W, '-H', Math.max(2.5, (h + 0.35) / 0.2).toFixed(2), '-T', T, '-avg', avg, '-stir', 0.1, '-cs', 0.08, '-bits', 110000, ...o, '-o', `${dir}/${name}`].map(String), { encoding: 'utf8' }); if (r.status) throw new Error(name + ': ' + r.stderr); fs.appendFileSync(`${dir}/log.txt`, r.stdout); fs.writeFileSync(`${dir}/${name}.ok`, ''); console.log(r.stdout.trim()); };
+  go('none', 0.4, false, ['-n', 0]); for (const e of [0.09, 0.06, 0, 0.12, 0.03, 0.16]) for (const h of HIGH) if (!misses(e, h)) go(NAME(e, h), h, e < 0.05, ['-x1', e, '-z1', h]);
 }
 
 // ---- the fit
@@ -54,6 +54,7 @@ const slowOf = (e, h) => { const F = A.flow(M.SPEEDS.start, [M.newBall([e, h, 0]
 function pose(dir, name, e, h, free, time, press) {
   const { rows, rnd } = crossings(dir, name, 1200), back = Array.from({ length: LEVELS }, (_, k) => undo(e, h, Y(k))), S = [], B1 = [], V1 = [], B2 = [], V2 = [], B3 = [], V3 = [], V4 = [], D = [];
   for (let d of rows) { const [x, z] = back[d.k](d.x, d.z); d = { ...d, x, z }; if (e === 0) d = turned(rnd, d); const r2 = d.c * d.c + d.s * d.s; S.push((d.y - h) / R); B1.push(BX(d.c, d.s)); B2.push(BZ(d.c, d.s)); V1.push(d.x - free(d.c, r2, d.y)); V2.push(d.z - free(d.s, r2, d.y)); B3.push(BS(d.c, d.s)); V4.push(d.cp - press(r2, d.y)); D.push(d); }
+  for (let q = 0, m = S.length; q < m; q++) if (D[q].k === 0) for (let s = S[q] - 0.25; s > FROM - 0.3; s -= 0.25) if (rnd() < 0.5) { S.push(Math.max(s, FROM)); B1.push(B1[q]); B2.push(B2[q]); V1.push(V1[q]); V2.push(V2[q]); B3.push(B3[q]); V4.push(V4[q]); D.push(D[q]); }      // below the lowest height that was written down, down to the mouth, nothing changes
   const x = smoothFit(S, B1, V1, 0.025, 0.05, 0.002), z = smoothFit(S, B2, V2, 0.025, 0.05, 0.002), t = new Float64Array(KNOTS * NC), slow = slowOf(e, h);
   for (const d of D) { const r2 = d.c * d.c + d.s * d.s; let more = 0; for (let y = 0.00625; y < d.y; y += 0.0125) { const s = (y - h) / R; more += (slow(free(d.c, r2, y) + value(x, s, BX(d.c, d.s)), free(d.s, r2, y) + value(z, s, BZ(d.c, d.s)), y) - 1) * 0.0125; } V3.push(d.t - time(r2, d.y) - more); }      // squeezing past the ball slows the air or speeds it up: air.js works that out, so it is not counted here
   const late = smoothFit(S, B3, V3, 0.08, 0.05, 0.002), cp = smoothFit(S, B3, V4, 0.15, 0.005, 0.002);
@@ -76,4 +77,11 @@ ${b.toString('base64').match(/.{1,180}/g).join('\n')}\`;
 export function numbers() { const s = atob(DATA.replace(/\\s/g, '')), out = new Float32Array(s.length); for (let i = 0; i < s.length; i++) out[i] = (s.charCodeAt(i) << 24 >> 24) * MOST[i % ${NC}]; return out; }
 `);
 }
-if (process.argv[1] === import.meta.filename) { const [, , what, dir, les] = process.argv; if (what === 'run') runs(dir, les); else if (what === 'table') table(dir); else console.log('node tests/balls/bake.mjs run <folder> <les> | table <folder>'); }
+// What tests/balls/model.mjs holds the page to: at a few heights, the middle one of the places, times and pressures of the air from four parts of the tube.
+export const PART = { near: (c, s) => c > 0.5, middle: (c, s) => c * c + s * s < 0.2, far: (c, s) => c < -0.5, across: (c, s) => Math.abs(s) > 0.6 && Math.abs(c) < 0.5 }, HEIGHTS = [1, 4, 7, 10, 13, 17, 22, 29];
+export const middling = (a) => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
+function sums(dir) {
+  const out = {}; for (const [e, h] of [[0, 0.17], [0, 0.23], [0.03, 0.23], [0.06, 0.105], [0.06, 0.23], [0.09, 0.105], [0.09, 0.17], [0.09, 0.32], [0.12, 0.23]]) { const { rows } = crossings(dir, NAME(e, h), 4000), P = out[`${e},${h}`] = {}; for (const k of HEIGHTS) for (const [n, is] of Object.entries(PART)) { const q = rows.filter((d) => d.k === k && is(d.c, d.s)); if (q.length > 150) P[`${k},${n}`] = [middling(q.map((d) => d.x * 1000)), middling(q.map((d) => Math.abs(d.z) * 1000)), middling(q.map((d) => d.t * 1000)), 100 * middling(q.map((d) => d.cp))].map(Math.round); } }
+  fs.writeFileSync(path.join(import.meta.dirname, 'flow.json'), JSON.stringify(out).replace(/("\d[\d.]*,[\d.]+":\{)/g, '\n$1') + '\n');
+}
+if (process.argv[1] === import.meta.filename) { const [, , what, dir, les] = process.argv; if (what === 'run') runs(dir, les); else if (what === 'table') { table(dir); sums(dir); } else console.log('node tests/balls/bake.mjs run <folder> <les> | table <folder>'); }
