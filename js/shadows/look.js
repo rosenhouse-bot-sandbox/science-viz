@@ -1,8 +1,8 @@
 // Colored shadows: the shaders. Three lamps are the only light in the room, so a place is described by how much of each lamp's light reaches it.
 // One matrix, uMix, turns those three amounts into the screen's red, green and blue, with the lamps' sliders in it. Those numbers can fall
 // below 0, because LEDs make purer colors than a screen can. The last step finds the nearest color that the screen has.
-import { BAR, CUP, DIE, LAYER, LENS, WALL, STRAY_WALL, LUM, KNEE, TIP } from './model.js?v=80a78aef';
-import { FACE, STEP } from './wave.js?v=80a78aef';
+import { BAR, CUP, DIE, LAYER, LENS, WALL, STRAY_WALL, LUM, KNEE, TIP } from './model.js?v=caeb45ee';
+import { FACE, STEP } from './wave.js?v=caeb45ee';
 const f = (v, d = 5) => v.toFixed(d), v3 = (a) => `vec3(${a.map((v) => f(v)).join(', ')})`;
 export const PATCH = 12;      // the wall, as this many squares that send light back into the room
 
@@ -73,8 +73,8 @@ precision lowp float; out vec4 o; void main() { o = vec4(1.0); }`;
 
 // ---- the room: flat sheets. Stuff: 0 the white wall, 1 the far wall, 2 floor, 3 ceiling, 4 white paint on wood, 5 a lamp's lens, 6 its rim, 7 the side walls, 8 bare wood
 export const ROOM_VS = `#version 300 es
-precision highp float; layout(location = 0) in vec3 aP; layout(location = 1) in vec3 aN; layout(location = 2) in vec3 aM; uniform mat4 uVP; uniform vec3 uCam, uMove[4]; out vec3 vP, vN, vM;
-void main() { vec3 p = aP + uMove[int(aM.z + 0.5)]; vP = p; vN = aN; vM = aM; gl_Position = uVP * vec4(p - uCam, 1.0); }`;
+precision highp float; layout(location = 0) in vec3 aP; layout(location = 1) in vec3 aN; layout(location = 2) in vec3 aM; uniform mat4 uVP; uniform vec3 uCam, uQ[3], uAx[3]; out vec3 vP, vN, vM;      // aM.z: the lamp that this belongs to, or 3. A lamp's own parts are turned the way it points
+void main() { int i = int(aM.z + 0.5); vec3 p = aP, n = aN; if (i < 3) { vec3 y = vec3(0.0, ${f(TIP[0])}, ${f(-TIP[1])}); mat3 t = mat3(cross(uAx[i], y), y, -uAx[i]); p = uQ[i] + t * (aP - vec3(0.0, ${f(BAR.y)}, ${f(BAR.z)})); n = t * aN; } vP = p; vN = n; vM = aM; gl_Position = uVP * vec4(p - uCam, 1.0); }`;
 // how much of each lamp's light the person keeps from a place on the wall
 const BLOCKED = `uniform highp sampler2D uWide, uFine; uniform vec4 uWideAt, uFineAt; vec3 blocked(vec2 p) { vec3 a = texture(uWide, (p - uWideAt.xy) / uWideAt.zw * 0.5 + 0.5).rgb; vec2 q = (p - uFineAt.xy) / uFineAt.zw, e = smoothstep(1.0, 0.95, abs(q)); return mix(a, texture(uFine, q * 0.5 + 0.5).rgb, e.x * e.y); }
 `;
@@ -86,16 +86,17 @@ void main() {
   int m = int(vM.x + 0.5); vec3 N = normalize(vN), V = normalize(uCam - vP), amt; float all = 1.0;
   if ((m == 3 || m == 7) && dot(N, V) < 0.0) discard;      // from outside the room, the near walls and the ceiling are left out
   bool lamp = m == 5 || m == 6 || m == 8 || (m == 4 && vP.z > 2.0), upper = lamp && dot(vP - vec3(0.0, ${f(BAR.y)}, ${f(BAR.z)}), vec3(0.0, ${f(TIP[0])}, ${f(-TIP[1])})) > 0.0; if (uPass == 0 ? upper && uOpen > 0.0 : !upper) discard; if (upper) all = 1.0 - uOpen; if (all < 0.004) discard;
+  if (m == 4 && lamp) for (int i = 0; i < 3; i++) { vec3 d = vP - uQ[i]; if (length(d - uAx[i] * dot(d, uAx[i])) < 0.0625) discard; }      // the bar has a hole for each lamp
   if (m == 0) {      // the wall: the shadows were worked out beforehand, from many points on each lamp
     float g = 1.0 - smoothstep(0.0004, 0.002, length(fwidth(vP.xy))), t = noise(vec3(vP.xy * 420.0, 1.0)), big = noise(vec3(vP.xy * 2.3, 4.0)); vec3 b = blocked(vP.xy);
     for (int i = 0; i < 3; i++) amt[i] = lands(i, vP, N, 0.0) * (1.0 - b[i]) + ${f(STRAY_WALL, 3)}; o = vec4(uMix * (amt * (0.985 + 0.03 * big + 0.05 * (t - 0.5) * g)) * uSlow, 1.0); return;
   }
   if (m == 5) {      // a lamp's lens: bright, with rows of small bumps
-    int i = int(vM.y + 0.5); vec2 q = (vP - uQ[i]).xy / vec2(1.0, ${f(TIP[0])}), c = q * 210.0; vec2 a = fract(c * vec2(1.0, 0.57735)) - 0.5, b = fract(c * vec2(1.0, 0.57735) + 0.5) - 0.5; a.y *= 1.732; b.y *= 1.732; float d = min(dot(a, a), dot(b, b)), r = length(q) / 0.055, seen = smoothstep(0.008, 0.002, length(fwidth(q)));
+    int i = int(vM.y + 0.5); vec3 y = vec3(0.0, ${f(TIP[0])}, ${f(-TIP[1])}); vec2 q = vec2(dot(vP - uQ[i], cross(uAx[i], y)), dot(vP - uQ[i], y)), c = q * 210.0; vec2 a = fract(c * vec2(1.0, 0.57735)) - 0.5, b = fract(c * vec2(1.0, 0.57735) + 0.5) - 0.5; a.y *= 1.732; b.y *= 1.732; float d = min(dot(a, a), dot(b, b)), r = length(q) / 0.055, seen = smoothstep(0.008, 0.002, length(fwidth(q)));
     vec3 to = uCam - vP; float off = beam(max(dot(normalize(to), uAx[i]), 0.0)); amt = vec3(0.0); amt[i] = (4.0 + 60.0 * off) * (1.0 - 0.45 * seen * smoothstep(0.02, 0.25, d)) * (0.75 + 0.35 * exp(-r * r * 5.0)) * smoothstep(1.02, 0.93, r) * (1.0 - 0.93 * uOpen); o = vec4(uMix * amt, 1.0) * all; return;
   }
   vec3 base = vec3(0.5); float soft = 0.05; if (m == 1) base = vec3(0.060, 0.085, 0.105); else if (m == 7) base = vec3(0.050, 0.072, 0.092); else if (m == 2) { float c = noise(vP * 260.0), w = noise(vP * 3.0); base = vec3(0.055, 0.056, 0.064) * (0.75 + 0.3 * c * smoothstep(0.02, 0.002, length(fwidth(vP))) + 0.25 * w); soft = 0.06; } else if (m == 3) base = vec3(0.30); else if (m == 4) base = vP.z > 2.0 ? vec3(0.16) : vec3(0.70); else if (m == 6) base = vec3(0.10); else if (m == 8) { float w = noise(vec3(vP.x * 60.0, vP.y * 9.0, vP.z * 60.0)); base = mix(vec3(0.36, 0.24, 0.15), vec3(0.50, 0.36, 0.24), w); }
-  for (int i = 0; i < 3; i++) amt[i] = lands(i, vP, N, 0.0) * (m == 2 || m == 1 ? clear(i, vP, N, soft) : 1.0);
+  for (int i = 0; i < 3; i++) amt[i] = lamp ? 0.0 : lands(i, vP, N, 0.0) * (m == 2 || m == 1 ? clear(i, vP, N, soft) : 1.0);
   o = vec4(uMix * (base * (amt + bounced(vP, N))) * uRoom, 1.0) * all;
 }`;
 
@@ -129,9 +130,16 @@ export const SHEET_FS = `#version 300 es
 precision highp float; in vec3 vP; in float vW; out vec4 o; uniform float uFar, uShow, uOn[3];
 ${LIGHT}${ROWS}
 void main() {
-  vec3 amt = vec3(0.0); float full = 0.0; if (vW < 0.02) discard;
-  for (int i = 0; i < 3; i++) { if (uOn[i] < 0.02) continue; vec3 end = vec3(uQ[i].x + (vP.x - uQ[i].x) * uFar / vW, uQ[i].yz + (vP.yz - uQ[i].yz) * uFar / vW); if (abs(end.x) > 4.0) continue; float all = min(lands(i, end, vec3(0.0, 0.0, 1.0), 0.0), 1.2), s = 0.0; for (int k = 0; k < ${RAYS}; k++) s += step(vW * 0.998, reach(i, k, (vP.x - uQ[i].x - uAcross[k]) / vW)); amt[i] = all * s / ${f(RAYS, 1)}; full = max(full, all); }
-  float a = uShow * smoothstep(0.05, 0.5, full); if (a < 0.004) discard; o = vec4(uMix * amt * 0.40, 1.0) * a;
+  vec3 amt = vec3(0.0); float full = 0.0, wide = 1.0 - smoothstep(0.6, 1.2, vW), near = sqrt(1.0 + wide * 0.0112 / (vW * vW)); if (vW < 0.001) discard;      // wide: near the glass, each place on it throws its own beam. near: as bright there as farther on, as everywhere in the sheet, where light is not drawn dimmer as it spreads
+  for (int i = 0; i < 3; i++) {
+    if (uOn[i] < 0.02 || (vW < 0.03 && dot(vP - uQ[i], uAx[i]) < 0.0)) continue; float all = 0.0, s = 0.0, sum = 0.0;
+    for (int k = 0; k < ${RAYS}; k++) {
+      float across = uAcross[k]; if (k == 0 || wide > 0.0) { float x = uQ[i].x + across * wide + (vP.x - uQ[i].x - across * wide) * uFar / vW; all = abs(x) > 4.0 ? 0.0 : min(lands(i, vec3(x, uQ[i].yz + (vP.yz - uQ[i].yz) * uFar / vW), vec3(0.0, 0.0, 1.0), 0.0), 1.2) * near; }
+      sum += all; s += all * step(vW * 0.998, reach(i, k, (vP.x - uQ[i].x - across) / vW));
+    }
+    amt[i] = s / ${f(RAYS, 1)}; full = max(full, sum / ${f(RAYS, 1)});
+  }
+  float a = uShow * smoothstep(0.05, 0.5, full); if (a < 0.004) discard; o = vec4(uMix * amt * 0.70, 1.0) * a;
 }`;
 
 // ---- light on the move: each streak is one photon, or stands for many. Nothing is stored: where a streak is follows from its number, the time and what stands in the way.
@@ -144,9 +152,9 @@ uint s0; float rnd() { s0 = s0 * 747796405u + 2891336453u; uint w = ((s0 >> ((s0
 struct Way { bool alive, wall; vec3 a, b, c, d, e; float ab, bc, cd, gone; };      // places: chip or start, mirror, glass, end, and where it goes off to; the lengths between them; how far it has gone
 Way way(out int i) {
   Way w; w.alive = false; i = gl_InstanceID % 3; s0 = uint(gl_InstanceID) * 1973u + uint(uSeed) * 9277u + 26699u; rnd(); float turn = uStep + rnd(), n = floor(turn); w.gone = (turn - n) * uPeriod; s0 ^= (uint(uTurn) + uint(n)) * 2654435769u; rnd(); rnd();
-  int k = int(rnd() * ${f(RAYS, 1)}); vec3 glass = uQ[i] + vec3(uAcross[k], 0.0, 0.0); float x = rnd() * 2.0 - 1.0, y = rnd() * 2.0 - 1.0, lot = rnd(), side = rnd(); vec3 to = vec3(uMid.x + uR.x * x, uMid.y + uR.y * y + uLean * uR.x * x, 0.0);
+  int k = int(rnd() * ${f(RAYS, 1)}); vec3 glass = uQ[i] + uX[i] * uAcross[k]; float x = rnd() * 2.0 - 1.0, y = rnd() * 2.0 - 1.0, lot = rnd(), side = rnd(); vec3 to = vec3(uMid.x + uR.x * x, uMid.y + uR.y * y + uLean * uR.x * x, 0.0);
   vec3 u = to - uQ[i]; float r2 = dot(u, u), c = dot(u, uA[i]) / sqrt(r2), a = acos(min(1.0, c)) / 0.36652, strong = (exp2(-a * a) * 0.98 + 0.02 * c) * (-u.z / sqrt(r2)) / r2 / uFlat; if (lot > uOn[i] * strong) return w;
-  float far = reach(i, k, (to.x - glass.x) / uFar), part = min(1.0, far / uFar); bool stray = uMode == 1 && side < ${f(STRAY_WALL)}; w.wall = part > 0.998; if (uMode == 1) { bool open = stray || rnd() >= blocked(to.xy)[i]; if (!open && w.wall) return w; w.wall = open; } if (w.wall) part = 1.0;      /* near the wall, the wall's own shadows say what gets there */ vec3 end = mix(glass, to, part), dir = normalize(to - glass);
+  float far = reach(i, k, (to.x - uQ[i].x - uAcross[k]) / uFar), part = min(1.0, far / uFar); bool stray = uMode == 1 && side < ${f(STRAY_WALL)}; w.wall = part > 0.998; if (uMode == 1) { bool open = stray || rnd() >= blocked(to.xy)[i]; if (!open && w.wall) return w; w.wall = open; } if (w.wall) part = 1.0;      /* near the wall, the wall's own shadows say what gets there */ vec3 end = mix(glass, to, part), dir = normalize(to - glass);
   if (uMode == 0) {      // all the way from the chip
     float off = (rnd() * 2.0 - 1.0) * min(${f(DIE.w * 0.47, 6)}, uMost); w.a = uO[i] + uX[i] * off; float r = dot(glass - uO[i], uX[i]), q = abs(r); bool bent = q > ${f(2 * CUP.f + 0.0005)} && q < ${f(CUP.r)} && side < 0.6; w.c = glass; w.b = bent ? uO[i] + uX[i] * r + uA[i] * (r * r / ${f(4 * CUP.f)} - ${f(CUP.f)}) : glass;
   } else { if (stray) { float t = 6.2831853 * rnd(), z = sqrt(rnd()); dir = -vec3(sqrt(1.0 - z * z) * vec2(cos(t), sin(t)), z); } float all = distance(glass, end), back = min(uBack, all); if (!w.wall && distance(end, to) > uBack) return w; w.a = w.wall ? to - dir * uBack : to - dir * uBack; w.b = w.c = w.a; if (!w.wall && dot(end - w.a, dir) <= 0.0) return w; }
@@ -195,7 +203,7 @@ const FACE_AT = `uniform float uFace[32]; uniform vec3 uFrom, uFwL, uRtL, uUpL, 
 float face(float x) { float u = x * 1e6 / ${f(STEP)} + 16.0, k = floor(u); int n = int(mod(k, 32.0)); return ${f(LAYER.face)} + ${f(LAYER.rough)} * (mix(uFace[n], uFace[(n + 1) % 32], u - k) - 0.5); }
 vec2 meet(vec2 q, out float far) { vec3 r = uFwL + uRtL * q.x * uView.x * uView.y + uUpL * q.y * uView.x; far = -uFrom.y / r.y; return uFrom.xz + r.xz * far; }      // across, and forward`;
 export const CUT_FS = `#version 300 es
-precision highp float; in vec2 q; out vec4 o; uniform mat4 uVP; uniform mat3 uTurn; uniform vec2 uPx, uMiddle; uniform vec3 uGlow; uniform float uSteady, uToe; ${NOISE}${FACE_AT}
+precision highp float; in vec2 q; out vec4 o; uniform mat4 uVP; uniform mat3 uTurn; uniform vec2 uPx, uMiddle; uniform vec3 uGlow; uniform float uSteady; ${NOISE}${FACE_AT}
 vec4 stuff(vec2 p, float px) {      // color, and how solid
   float x = p.x, s = p.y, a = abs(x), um = s * 1e6, d = length(p), near = 1.0 / (1.0 + (d / 0.006) * (d / 0.006)); vec3 warm = uGlow * uSteady * near;
   if (a < ${f(DIE.w / 2, 6)} && um > ${f(-DIE.thick * 1e6, 2)}) {
@@ -208,7 +216,7 @@ vec4 stuff(vec2 p, float px) {      // color, and how solid
   if (s > ${f(-DIE.thick - DIE.board, 6)}) {
     if (a < ${f(DIE.base / 2, 6)} && s < ${f(-DIE.thick, 6)}) return vec4(vec3(0.060, 0.058, 0.053) + warm * 0.10, 1.0);
     float r = sqrt(${f(4 * CUP.f)} * max(s + ${f(CUP.f)}, 0.0)), t = 0.0014; if (s < 0.0) r = ${f(2 * CUP.f)}; if (s < ${f(CUP.r ** 2 / (4 * CUP.f) - CUP.f)} && a > r && a < r + t) return vec4(vec3(0.17, 0.175, 0.19), 1.0);
-    float g = (s - ${f(CUP.glass)}) * cos(uToe) - x * sin(uToe); if (g < 0.0 && g > -0.003 && a < ${f(LENS)}) return vec4(vec3(0.10, 0.12, 0.13) + uGlow * uSteady * 0.10, 1.0); return vec4(0.0);
+    float g = s - ${f(CUP.glass)}; if (g < 0.0 && g > -0.003 && a < ${f(LENS)}) return vec4(vec3(0.10, 0.12, 0.13) + uGlow * uSteady * 0.10, 1.0); return vec4(0.0);
   }
   if (a > 0.044) return vec4(0.0); if (s > ${f(-DIE.thick - DIE.board - 0.0016, 6)}) return vec4(s > ${f(-DIE.thick - DIE.board - 0.0002, 6)} ? vec3(0.22) : vec3(0.22, 0.13, 0.075), 1.0);
   if (s < -0.040 || (s < -0.012 && fract(x / 0.0055 + 0.5) > 0.42)) return vec4(0.0); return vec4(vec3(0.070, 0.073, 0.080), 1.0);

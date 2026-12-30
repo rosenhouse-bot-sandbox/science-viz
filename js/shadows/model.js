@@ -1,6 +1,6 @@
 // Colored shadows: the room, the lamps, what is inside a lamp, and the light, as numbers. Nothing here draws. Lengths are in meters unless a name says otherwise.
 // x runs to the right of someone who faces the wall, y runs up, and z runs from the wall (0) into the room.
-import { EYE, FROM, STEP } from './colordata.js?v=80a78aef';
+import { EYE, FROM, STEP } from './colordata.js?v=caeb45ee';
 
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -21,9 +21,9 @@ export function lands(i, p, n, apart = APART) { const q = lampAt(i, apart), d = 
 export const shadowOf = (i, p, apart = APART) => { const q = lampAt(i, apart), k = q[2] / (q[2] - p[2]); return [q[0] + (p[0] - q[0]) * k, q[1] + (p[1] - q[1]) * k]; };
 export const shift = (d, apart = APART) => apart * d / (BAR.z - d);      // from one lamp's shadow of a thing d from the wall to the next lamp's
 export const blur = (d) => 2 * LENS * d / (BAR.z - d);
-// The lamps are tipped down to face the wall at AIM. TIP: how far, as a cosine and a sine. lensAt: the place on lamp i's lens that is a and b (-1 to 1) from its middle.
+// The lamps are tipped down to face the wall at AIM, and the outer two are turned in. TIP: how far down, as a cosine and a sine. lensAt: the place on lamp i's lens that is a and b (-1 to 1) from its middle.
 export const TIP = (() => { const d = unit(sub(AIM, [0, BAR.y, BAR.z])); return [-d[2], -d[1]]; })();
-export const lensAt = (i, a, b, apart = APART) => { const q = lampAt(i, apart); return [q[0] + a * LENS, q[1] + b * LENS * TIP[0], q[2] - b * LENS * TIP[1]]; };
+export const lensAt = (i, a, b, apart = APART) => { const f = frameOf(LAMPS[i].side, apart); return add(add(f.q, f.X, a * LENS), f.Y, b * LENS); };
 // points spread evenly over a lamp's lens, for soft edges: n of them, as places across it (-1 to 1)
 export const onLens = (n) => Array.from({ length: n }, (_, k) => { const r = Math.sqrt((k + 0.5) / n), a = k * 2.399963; return [r * Math.cos(a), r * Math.sin(a)]; });
 

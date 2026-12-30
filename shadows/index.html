@@ -18,19 +18,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="modulepreload" href="../js/shadows/model.js?v=80a78aef">
-<link rel="modulepreload" href="../js/shadows/colordata.js?v=80a78aef">
-<link rel="modulepreload" href="../js/shadows/body.js?v=80a78aef">
-<link rel="modulepreload" href="../js/shadows/figure.js?v=80a78aef">
-<link rel="modulepreload" href="../js/shadows/look.js?v=80a78aef">
-<link rel="modulepreload" href="../js/shadows/wave.js?v=80a78aef">
-<link rel="modulepreload" href="../js/shadows/lamp.js?v=80a78aef">
-<link rel="modulepreload" href="../js/shadows/flight.js?v=80a78aef">
-<link rel="modulepreload" href="../js/shadows/scene.js?v=80a78aef">
-<link rel="modulepreload" href="../js/shadows/chart.js?v=80a78aef">
-<link rel="modulepreload" href="../js/shadows/words.js?v=80a78aef">
+<link rel="modulepreload" href="../js/shadows/model.js?v=caeb45ee">
+<link rel="modulepreload" href="../js/shadows/colordata.js?v=caeb45ee">
+<link rel="modulepreload" href="../js/shadows/body.js?v=caeb45ee">
+<link rel="modulepreload" href="../js/shadows/figure.js?v=caeb45ee">
+<link rel="modulepreload" href="../js/shadows/look.js?v=caeb45ee">
+<link rel="modulepreload" href="../js/shadows/wave.js?v=caeb45ee">
+<link rel="modulepreload" href="../js/shadows/lamp.js?v=caeb45ee">
+<link rel="modulepreload" href="../js/shadows/flight.js?v=caeb45ee">
+<link rel="modulepreload" href="../js/shadows/scene.js?v=caeb45ee">
+<link rel="modulepreload" href="../js/shadows/chart.js?v=caeb45ee">
+<link rel="modulepreload" href="../js/shadows/words.js?v=caeb45ee">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/shadows.css?v=80a78aef">
+<link rel="stylesheet" href="../css/shadows.css?v=caeb45ee">
 </head>
 <body>
 <canvas id="view" tabindex="0" role="img" aria-label="Picture of three colored lamps, a person whose hand is in their light, and the colored shadows on the wall, or of the inside of a lamp or a close view of the wall, at the chosen place on the slider. At the Room and Shadows stops the arrow keys move the hand. With Shift they move the chosen place on the wall." aria-describedby="capTitle capBody"></canvas>
@@ -76,6 +76,11 @@
     <p id="capBody"></p>
   </div>
 
+  <figure class="chart">
+    <canvas id="chart" width="672" height="206" role="img"></canvas>
+    <figcaption id="chartCap"></figcaption>
+  </figure>
+
   <fieldset class="lamps" aria-label="Lamps"><div class="lamp red"><label for="on0">Red<b id="on0V"></b></label><input id="on0" type="range" min="0" max="1" step="0.01" value="0.7"></div><div class="lamp green"><label for="on1">Green<b id="on1V"></b></label><input id="on1" type="range" min="0" max="1" step="0.01" value="0.7"></div><div class="lamp blue"><label for="on2">Blue<b id="on2V"></b></label><input id="on2" type="range" min="0" max="1" step="0.01" value="0.7"></div></fieldset>
   <div class="two">
     <div><label for="far">Hand to wall<b id="farV"></b></label><input id="far" type="range" min="0.06" max="1.2" step="0.01" value="0.37"></div>
@@ -88,15 +93,10 @@
     <div><dt id="n3k"></dt><dd id="n3v"></dd></div>
   </dl>
 
-  <figure class="chart">
-    <canvas id="chart" width="672" height="206" role="img"></canvas>
-    <figcaption id="chartCap"></figcaption>
-  </figure>
-
   <p class="fine" id="note"></p>
 </main>
 
-<script type="module" src="../js/shadows/main.js?v=80a78aef"></script>
+<script type="module" src="../js/shadows/main.js?v=caeb45ee"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

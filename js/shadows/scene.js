@@ -1,10 +1,10 @@
 // Colored shadows: draws the lamps inside and out, the light on its way, the person and the wall, at one moment from one camera.
 // What stands still is drawn once and kept (still). The moving light is drawn over it in every frame (draw).
-import * as M from './model.js?v=80a78aef';
-import * as K from './look.js?v=80a78aef';
-import { inside } from './lamp.js?v=80a78aef';
-import { GRID, FACE } from './wave.js?v=80a78aef';
-import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=80a78aef';
+import * as M from './model.js?v=caeb45ee';
+import * as K from './look.js?v=caeb45ee';
+import { inside } from './lamp.js?v=caeb45ee';
+import { GRID, FACE } from './wave.js?v=caeb45ee';
+import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=caeb45ee';
 const { clamp, WALL, ROOM, BAR, AIM, LENS, sub, dot, unit } = M;
 export const WIDE = { x: 0, y: WALL.h / 2, w: WALL.w / 2, h: WALL.h / 2 };      // the whole wall
 const MAX_LINE = 64, R = K.RAYS, ACROSS = Array.from({ length: R }, (_, k) => { let u = 0; const want = (k + 0.5) / R; for (let lo = -1, hi = 1, n = 0; n < 40; n++) { u = (lo + hi) / 2; if (0.5 + (u * Math.sqrt(1 - u * u) + Math.asin(u)) / Math.PI < want) lo = u; else hi = u; } return u * LENS; });      // places across a lens that share its light evenly
@@ -19,13 +19,13 @@ function room() {
   quad([-WALL.w / 2, 0, 0], [WALL.w, 0, 0], [0, WALL.h, 0], [0, 0, 1], 0); for (const s of [-1, 1]) quad([s * WALL.w / 2, 0, back], [0, 0, -back], [0, WALL.h, 0], [s, 0, 0], 4); quad([-WALL.w / 2, WALL.h, back], [WALL.w, 0, 0], [0, 0, -back], [0, 1, 0], 4);
   quad([-X, 0, back], [2 * X, 0, 0], [0, ROOM.h, 0], [0, 0, 1], 1); quad([-X, 0, back], [2 * X, 0, 0], [0, 0, ROOM.d], [0, 1, 0], 2); quad([-X, ROOM.h, back], [2 * X, 0, 0], [0, 0, ROOM.d], [0, -1, 0], 3);
   for (const s of [-1, 1]) quad([s * X, 0, back], [0, 0, ROOM.d], [0, ROOM.h, 0], [-s, 0, 0], 7); quad([-X, 0, ROOM.d + back], [2 * X, 0, 0], [0, ROOM.h, 0], [0, 0, -1], 7);
-  const hung = v.length; box([0, BAR.y, BAR.z + 0.066], [0.78, 0.085, 0.055], 4); const to = v.length; for (const s of [-1, 1]) box([s * 0.30, (BAR.y + 0.085 + ROOM.h) / 2, BAR.z + 0.066], [0.022, (ROOM.h - BAR.y - 0.085) / 2, 0.045], 8);
+  const hung = v.length; box([0, BAR.y, BAR.z + 0.079], [0.78, 0.085, 0.055], 4); for (const s of [-1, 1]) box([s * 0.30, (BAR.y + 0.085 + ROOM.h) / 2, BAR.z + 0.079], [0.022, (ROOM.h - BAR.y - 0.085) / 2, 0.045], 8);
   for (let i = 0; i < 3; i++) {      // each lamp: a round lens in a dark rim, just clear of the bar
     const k = v.length / 9, n = 40; v.push(0, BAR.y, BAR.z - 0.006, 0, 0, -1, 5, i, i); for (let j = 0; j <= n; j++) { const a = 2 * Math.PI * j / n; v.push(0.055 * Math.cos(a), BAR.y + 0.055 * Math.sin(a), BAR.z, 0, 0, -1, 5, i, i); if (j) idx.push(k, k + j, k + j + 1); }
-    const r = v.length / 9; for (let j = 0; j <= n; j++) { const a = 2 * Math.PI * j / n, c = Math.cos(a), s = Math.sin(a); v.push(0.055 * c, BAR.y + 0.055 * s, BAR.z, -0.5 * c, -0.5 * s, -0.7, 6, i, i, 0.063 * c, BAR.y + 0.063 * s, BAR.z - 0.004, 0, 0, -1, 6, i, i, 0.063 * c, BAR.y + 0.063 * s, BAR.z + 0.012, c, s, 0, 6, i, i); if (j) for (let q = 0; q < 2; q++) { const o = r + 3 * (j - 1) + q; idx.push(o, o + 1, o + 3, o + 1, o + 4, o + 3); } }
+    const r = v.length / 9; for (let j = 0; j <= n; j++) { const a = 2 * Math.PI * j / n, c = Math.cos(a), s = Math.sin(a); v.push(0.055 * c, BAR.y + 0.055 * s, BAR.z, -0.5 * c, -0.5 * s, -0.7, 6, i, i, 0.063 * c, BAR.y + 0.063 * s, BAR.z - 0.004, 0, 0, -1, 6, i, i, 0.063 * c, BAR.y + 0.063 * s, BAR.z + 0.042, c, s, 0, 6, i, i); if (j) for (let q = 0; q < 2; q++) { const o = r + 3 * (j - 1) + q; idx.push(o, o + 1, o + 3, o + 1, o + 4, o + 3); } }
   }
-  // the bar and the lamps are tipped down toward the wall, about the middle of the lenses
-  for (let k = hung; k < v.length; k += 9) { if (k >= to && v[k + 6] === 8) continue; for (const o of [1, 4]) { const y = v[k + o] - (o < 2 ? BAR.y : 0), z = v[k + o + 1] - (o < 2 ? BAR.z : 0); v[k + o] = y * M.TIP[0] + z * M.TIP[1] + (o < 2 ? BAR.y : 0); v[k + o + 1] = z * M.TIP[0] - y * M.TIP[1] + (o < 2 ? BAR.z : 0); } }
+  // the bar is tipped down toward the wall, about the middle of the lenses. ROOM_VS turns each lamp to point the way that it points.
+  for (let k = hung; k < v.length; k += 9) { if (v[k + 6] === 8 || v[k + 8] < 3) continue; for (const o of [1, 4]) { const y = v[k + o] - (o < 2 ? BAR.y : 0), z = v[k + o + 1] - (o < 2 ? BAR.z : 0); v[k + o] = y * M.TIP[0] + z * M.TIP[1] + (o < 2 ? BAR.y : 0); v[k + o + 1] = z * M.TIP[0] - y * M.TIP[1] + (o < 2 ? BAR.z : 0); } }
   return { v: new Float32Array(v), i: new Uint32Array(idx) };
 }
 export function scene(gl, B) {
@@ -93,14 +93,14 @@ export function scene(gl, B) {
   }
   const premul = (on) => { if (on) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND); }, rowsAt = (u, unit) => { bind(unit, rows, u.uRows); gl.uniform1fv(u.uAcross, ACROSS); };
   function roomSheets(VP, cam, mixNow, o, pass) {
-    gl.useProgram(P.room.p); const u = P.room.u; lamps(u, mixNow); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam); gl.uniform1f(u.uRoom, o.room); gl.uniform1f(u.uOpen, o.open); gl.uniform1f(u.uSlow, o.slow); gl.uniform1i(u.uPass, pass); gl.uniform3fv(u.uMove, [L.q[0], 0, 0, L.q[3], 0, 0, L.q[6], 0, 0, 0, 0, 0]); bind(1, wide.t, u.uWide); bind(2, fine.t, u.uFine); gl.uniform4f(u.uWideAt, WIDE.x, WIDE.y, WIDE.w, WIDE.h); gl.uniform4fv(u.uFineAt, L.fine); show(G.room);
+    gl.useProgram(P.room.p); const u = P.room.u; lamps(u, mixNow); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, cam); gl.uniform1f(u.uRoom, o.room); gl.uniform1f(u.uOpen, o.open); gl.uniform1f(u.uSlow, o.slow); gl.uniform1i(u.uPass, pass); bind(1, wide.t, u.uWide); bind(2, fine.t, u.uFine); gl.uniform4f(u.uWideAt, WIDE.x, WIDE.y, WIDE.w, WIDE.h); gl.uniform4fv(u.uFineAt, L.fine); show(G.room);
   }
   // the camera in a lamp's own directions, for the face of its cut
   const own = (f, v) => [dot(v, f.X), dot(v, f.Y), dot(v, f.A)], turnOf = (f) => new Float32Array([...f.X, ...f.Y, ...f.A]);
   function faceOf(u, f, v) { const from = own(f, sub(v.cam, f.O)); gl.uniform3fv(u.uFrom, from); gl.uniform3fv(u.uFwL, own(f, v.fw)); gl.uniform3fv(u.uRtL, own(f, v.rt)); gl.uniform3fv(u.uUpL, own(f, v.up)); gl.uniform3f(u.uView, v.tan, v.asp, 0); gl.uniform1fv(u.uFace, FACE); gl.uniform2f(u.uMiddle, -v.cx, -v.cy); }
   function lampInside(VP, v, o) {
     o.frames.forEach((f, i) => {
-      if (v.dist < 0.03 && i !== o.lamp) return; const glow = [0, 1, 2].map((c) => o.mix[3 * i + c]); gl.useProgram(P.cut.p); let u = P.cut.u; faceOf(u, f, v); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix3fv(u.uTurn, false, turnOf(f)); gl.uniform2f(u.uPx, v.w, v.h); gl.uniform3fv(u.uGlow, glow); gl.uniform1f(u.uSteady, o.steady); gl.uniform1f(u.uToe, Math.atan2(f.A[0], -f.A[2])); premul(true); full();
+      if (v.dist < 0.03 && i !== o.lamp) return; const glow = [0, 1, 2].map((c) => o.mix[3 * i + c]); gl.useProgram(P.cut.p); let u = P.cut.u; faceOf(u, f, v); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix3fv(u.uTurn, false, turnOf(f)); gl.uniform2f(u.uPx, v.w, v.h); gl.uniform3fv(u.uGlow, glow); gl.uniform1f(u.uSteady, o.steady); premul(true); full();
       gl.useProgram(P.part.p); u = P.part.u; gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix3fv(u.uTurn, false, turnOf(f)); gl.uniform3fv(u.uFrom, own(f, sub(v.cam, f.O))); gl.uniform3fv(u.uGlow, glow); gl.uniform1f(u.uSteady, o.steady); premul(false); gl.bindVertexArray(PART.vao); gl.drawElements(gl.TRIANGLES, part.solid, gl.UNSIGNED_INT, 0);
     });
   }
@@ -131,7 +131,7 @@ export function scene(gl, B) {
   function chip(v, o) {      // the wave in the chip, and the electrons that make it
     const w = o.wave, f = o.frames[o.lamp]; premul(true); gl.useProgram(P.wave.p); let u = P.wave.u; bind(1, field, u.uField); if (sent !== `${w.lamp}|${w.t}`) { sent = `${w.lamp}|${w.t}`; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GRID.ns, GRID.nx, gl.RED, gl.FLOAT, w.E); }
     faceOf(u, f, v); gl.uniform3fv(u.uGlow, o.tint.slice(3 * o.lamp, 3 * o.lamp + 3)); gl.uniform4f(u.uGrid, GRID.from, GRID.ns * GRID.d, GRID.nx * GRID.d, 0); gl.uniform1f(u.uShow, o.waves); full();
-    let n = 0; for (const p of w.pairs) { if (p.left <= 0) continue; const t = 1 - p.left, k = o.waves * clamp(p.left * 4); pairs.data.set([p.x * 1e-6, (p.s + 0.035 - 0.07 * t) * 1e-6, 0, k], 4 * n++); pairs.data.set([p.x * 1e-6, (p.s - 0.035) * 1e-6, 1, k], 4 * n++); }
+    let n = 0; if (w.on) for (const p of w.pairs) { if (p.left <= 0) continue; const t = 1 - p.left, k = o.waves * clamp(p.left * 4); pairs.data.set([p.x * 1e-6, (p.s + 0.035 - 0.07 * t) * 1e-6, 0, k], 4 * n++); pairs.data.set([p.x * 1e-6, (p.s - 0.035) * 1e-6, 1, k], 4 * n++); }
     gl.useProgram(P.pair.p); u = P.pair.u; gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix3fv(u.uTurn, false, turnOf(f)); gl.uniform3fv(u.uFrom, own(f, sub(v.cam, f.O))); gl.uniform1f(u.uSize, 0.028e-6); gl.bindVertexArray(pairs.vao); gl.bindBuffer(gl.ARRAY_BUFFER, pairs.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pairs.data.subarray(0, 4 * n)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); premul(false);
   }
   // key: changes whenever anything but the moving light has changed

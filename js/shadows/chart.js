@@ -1,5 +1,5 @@
 // Colored shadows: the chart in the panel. In the lamps: how far an electron falls in each one's crystal, and the wave that it makes. From the room on: the light at the chosen place, by wavelength.
-import * as M from './model.js?v=80a78aef';
+import * as M from './model.js?v=caeb45ee';
 const { mix, clamp } = M, SIZE = { w: 672, h: 206 }, DIM = 'rgba(234,240,255,.30)', TEXT = '#D5DDF3';
 // the screen's nearest color to light of one wavelength
 export function hueOf(nm) { const f = clamp((nm - 400) / 5, 0, M.N - 1.001), k = Math.floor(f), xyz = [0, 1, 2].map((c) => mix(M.TABLE[k][c], M.TABLE[k + 1][c], f - k)); let c = M.toScreen(xyz); const y = Math.max(0, M.dot(c, M.LUM)), lo = Math.min(...c); if (lo < 0) c = c.map((v) => Math.max(0, y + (v - y) * y / (y - lo))); const m = Math.max(...c, 1e-6); return c.map((v) => v / m); }

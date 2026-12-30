@@ -92,6 +92,15 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
   if (part === 'light') {
     await page.click('#play'); await calm();
     // the sheet: one lamp at a time, at places in its plane. How bright it should be follows from the picture without it, and from straight lines from the lamp's lens.
+    // where a beam starts it is as wide as the glass
+    const start = await page.evaluate(() => {
+      const P = window.__shadows, M = P.model, c = document.getElementById('view'), k = c.width / innerWidth, g = document.createElement('canvas'), x = g.getContext('2d', { willReadFrequently: true }), out = []; g.width = c.width; g.height = c.height;
+      for (const i of [0, 1, 2]) {
+        const on = [0, 0, 0]; on[i] = 0.7; P.set(1.5, { on, lamp: i, spot: [0.1, 1.5] }); const shot = (b) => { P.bare = b; P.redraw(); x.drawImage(c, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; }, off = shot(true), lit = shot('air'); P.bare = false; const f = M.frameOf(M.LAMPS[i].side, P.st.apart), s = M.sliceOf(P.st.spot);
+        const at = (u) => { const q = P.project(M.add(M.add(f.q, f.X, u * M.LENS), s.D, 0.02)), n = 4 * (Math.round(q[1] * k) * c.width + Math.round(q[0] * k)); return [0, 1, 2].reduce((t, v) => t + lit[n + v] - off[n + v], 0); }; out.push([-1.6, -0.7, 0, 0.7, 1.6].map(at));
+      } return out;
+    });
+    start.forEach((v, i) => { if (!(v[2] > 25 && v[1] > 0.4 * v[2] && v[3] > 0.4 * v[2] && v[0] < 0.5 * v[2] && v[4] < 0.5 * v[2])) fail(`${name}: lamp ${i}'s beam is not as wide as its glass where it starts (${v})`); }); console.log(`  ${name}: beams at the glass ${JSON.stringify(start)}`);
     const air = await page.evaluate(() => {
       const P = window.__shadows, M = P.model, c = document.getElementById('view'), k = c.width / innerWidth, g = document.createElement('canvas'), x = g.getContext('2d', { willReadFrequently: true }), out = []; g.width = c.width; g.height = c.height; const f = P.free(), lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, grab = () => { P.redraw(); x.drawImage(c, 0, 0); return x.getImageData(0, 0, c.width, c.height); }, y = (im, q) => { const v = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const n = 4 * ((Math.round(q[1] * k) + a) * c.width + Math.round(q[0] * k) + b); v.push(0.2126 * lin(im.data[n]) + 0.7152 * lin(im.data[n + 1]) + 0.0722 * lin(im.data[n + 2])); } return v.sort((a, b) => a - b)[4]; };
       let seed = 11; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -100,7 +109,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
         for (let tries = 0, got = 0; got < 60 && tries < 4000; tries++) {
           const w = s.L * (0.55 + 0.43 * r()), px = -0.9 + 1.5 * r(), p = [px, q0[1] + s.D[1] * w, q0[2] + s.D[2] * w], q = P.project(p); if (q[0] < f.x + 4 || q[0] > f.x + f.w - 4 || q[1] < 4 || q[1] > f.y + f.h - 4 || P.F.S.hit(P.view.cam, p) < 1) continue;
           let open = 0; for (let n = 0; n < 16; n++) open += P.F.S.hit(p, [q0[0] + (n + 0.5) / 8 * M.LENS - M.LENS, q0[1], q0[2]]) >= 0.9995 ? 1 / 16 : 0;
-          const all = Math.min(1.2, M.lands(i, [q0[0] + (px - q0[0]) * s.L / w, P.st.spot[1], 0], [0, 0, 1], P.st.apart)), a = P.SHEET * M.smooth(0.05, 0.5, all), want = y(without, q) * (1 - a) + 0.4 * a * all * open * M.EXPOSE * M.XYZ[i][1]; got++; out.push({ z, i, open, want: +want.toFixed(4), got: +y(withIt, q).toFixed(4), full: +(0.4 * a * all * M.EXPOSE * M.XYZ[i][1]).toFixed(4) });
+          const all = Math.min(1.2, M.lands(i, [q0[0] + (px - q0[0]) * s.L / w, P.st.spot[1], 0], [0, 0, 1], P.st.apart)), a = P.SHEET * M.smooth(0.05, 0.5, all), want = y(without, q) * (1 - a) + 0.7 * a * all * open * M.EXPOSE * M.XYZ[i][1]; got++; out.push({ z, i, open, want: +want.toFixed(4), got: +y(withIt, q).toFixed(4), full: +(0.7 * a * all * M.EXPOSE * M.XYZ[i][1]).toFixed(4) });
         }
       }
       return out; });

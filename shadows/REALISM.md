@@ -25,6 +25,9 @@ Three lamps of different colors light one white wall, and a person stands in bet
 ## Light comes from somewhere
 
 - Every photon starts in a chip. It leaves the lamp by the glass, straight or by way of the mirror. Nothing starts in the air or on the metal.
+- The chip, the mirror, the glass and the beam of a lamp share one axis. The outer lamps are turned in to face the same place on the wall as the middle one, and their mirrors and glasses turn with them. No part of a lamp goes through another part, or through the bar that holds it.
+- A beam is as wide as the glass where it leaves it.
+- A lamp that is off has no electrons that meet holes, and no light in its chip.
 - A mirror sends light off at the angle at which it came. A mirror shaped like this one, with the chip at its focus, sends it straight forward.
 - One electron that meets one hole gives one photon, and the photon has the energy that the electron lost. More energy means a shorter wave. So the crystal's makeup sets the wavelength, and a lamp cannot send out another one.
 - A lamp turned down sends out fewer photons a second. Each has the same wavelength as before.
@@ -76,6 +79,8 @@ Three lamps of different colors light one white wall, and a person stands in bet
 
 ## Looks wrong, is right
 
+- In the crystal, red light has the closest crests of the three, though it has the longest wave in air. Light goes slower in the red chip's crystal than in the other two.
+- The slice is about as bright near a lamp as near the wall. It shows which light is where, not how strong it is, and the page says so.
 - No shadow is red, green or blue where only one lamp is blocked. These colors come only where two shadows lie on top of each other.
 - A finger far from the wall throws a shadow with no dark middle.
 - The brightest places look white and not gray, even though no lamp is white.

@@ -116,6 +116,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 .chart canvas{display:block;width:100%;height:auto;aspect-ratio:672/206}
 .chart figcaption{font-size:0.75rem;line-height:1.35;color:var(--ink3)}
 @media (max-width:899px){.nums{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:700px) and (max-width:899px){.chart canvas{max-width:420px}}
 
 /* ---- tablets and touch (see CLAUDE.md, "Tablets") ---- */
 /* A finger needs a 44px target (WCAG 2.5.5). */

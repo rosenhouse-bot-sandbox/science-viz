@@ -1,19 +1,19 @@
 // Colored shadows: the controller. One slider follows the light: 0 is inside a lamp's chip, 1 the lamp, 2 the whole room, 3 the shadows, 4 a few millimeters of the wall.
 // The visitor moves the hand, chooses a place on the wall, and sets the lamps. Everything on the screen follows from those.
-import * as M from './model.js?v=80a78aef';
-import { unpack } from './body.js?v=80a78aef';
-import { figure, inside, HAND, VIEW } from './figure.js?v=80a78aef';
-import { scene } from './scene.js?v=80a78aef';
-import { wave, DT } from './wave.js?v=80a78aef';
-import { flights, SETS } from './flight.js?v=80a78aef';
-import { chart } from './chart.js?v=80a78aef';
-import { STOPS as NAMES, MIXES, caption, numbers, note, chartWords, mixName, stateOf, colorName, spanOfTime, span as spanText } from './words.js?v=80a78aef';
-import { gamepad } from '../gamepad/gamepad.js?v=80a78aef';
-import { touchSliders } from '../touch/slider.js?v=80a78aef';
+import * as M from './model.js?v=caeb45ee';
+import { unpack } from './body.js?v=caeb45ee';
+import { figure, inside, HAND, VIEW } from './figure.js?v=caeb45ee';
+import { scene } from './scene.js?v=caeb45ee';
+import { wave, DT } from './wave.js?v=caeb45ee';
+import { flights, SETS } from './flight.js?v=caeb45ee';
+import { chart } from './chart.js?v=caeb45ee';
+import { STOPS as NAMES, MIXES, caption, numbers, note, chartWords, mixName, stateOf, colorName, spanOfTime, span as spanText } from './words.js?v=caeb45ee';
+import { gamepad } from '../gamepad/gamepad.js?v=caeb45ee';
+import { touchSliders } from '../touch/slider.js?v=caeb45ee';
 
 const { clamp, mix, smooth, sub, add, dot, cross, unit, len, START } = M;
 const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const STAMP = '80a78aef';      // written by tests/stamp.mjs
+const STAMP = 'caeb45ee';      // written by tests/stamp.mjs
 const cv = $('view'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
 const lerp3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)], D = Math.PI / 180;
 
@@ -74,7 +74,7 @@ function sizeCanvas() {
 const LAMP_COLOR = M.LAMPS.map((_, i) => { const a = [0, 0, 0]; a[i] = 1; const c = M.onScreen(a), m = Math.max(...c); return c.map((v) => v / m); }), TINT = LAMP_COLOR.flat();
 let bare = false;                            // for the tests: true: only what the light itself shows, no lines, no slice and nothing that moves; 'air': the slice too
 const drawn = { z: -1, t: -1 };               // what the picture on the screen shows
-const SHEET = 0.65;                           // how solid the slice through the light is drawn where it is brightest
+const SHEET = 0.60;                           // how solid the slice through the light is drawn where it is brightest
 const lastHit = (q, p) => add(q, sub(p, q), Math.max(0, F.S.hit(q, p)));      // the first thing that a lamp's light meets
 function lines() {
   const out = [], z = st.z, p = [...st.spot, 0], rel = (q) => sub(q, view.cam), wd = clamp(1.0 + 0.25 * view.dpr, 1, 1.6), show = smooth(1.2, 1.6, z) * (1 - smooth(3.2, 3.7, z)); if (bare || show <= 0) return out;
@@ -97,7 +97,7 @@ function draw() {
   sizeCanvas(); work(moving ? 12 : 24); aim(st.z); const z = st.z, ck = `${st.hand}|${st.d}|${st.apart}`, soft = clamp(M.blur(st.d) / 0.07), n = Math.round((moving ? mix(9, 24, soft) : mix(40, 80, soft)) * (fixedScale && fixedScale < 0.9 ? 0.45 : 1)); if (cast.key !== ck || cast.n < n) { picture.cast(F.T, st.apart, n); cast.key = ck; cast.n = n; }
   const rk = `${ck}|${st.spot[1]}`; if (cast.row !== rk) { picture.slice(st.spot, st.apart); cast.row = rk; }
   const mixNow = new Float32Array(9); for (let i = 0; i < 3; i++) for (let c = 0; c < 3; c++) mixNow[3 * i + c] = M.RGB[i][c] * st.on[i] / START * M.EXPOSE;
-  const open = 1 - smooth(1.05, 1.75, z), waves = 1 - smooth(0.03, 0.13, z), slow = 1 - 0.96 * smooth(3.35, 3.95, z); if (waves > 0 && (!sim || sim.lamp !== lampHere() || (!st.play && sim.on !== (st.on[sim.lamp] >= 0.02)))) { sim = wave(lampHere()); sim.on = st.on[sim.lamp] >= 0.02; warm = 0; }      // while time waits, a lamp that is switched off or on is shown as it is after a while
+  const open = 1 - smooth(1.05, 1.75, z), waves = 1 - smooth(0.03, 0.13, z), slow = 1 - 0.96 * smooth(3.35, 3.95, z); if (waves > 0 && (!sim || sim.lamp !== lampHere() || sim.on !== (st.on[sim.lamp] >= 0.02))) { sim = wave(lampHere()); sim.on = st.on[sim.lamp] >= 0.02; warm = 0; }      // a lamp that is switched off or on is shown as it is after a while
   picture.draw(view, { zoom: z, mix: mixNow, on: st.on, room: 1, open, slow, steady: smooth(0.05, 0.28, z), lamp: lampHere(), frames: M.LAMPS.map((l) => M.frameOf(l.side, st.apart)), slice: M.sliceOf(st.spot), sheet: bare === true ? 0 : SHEET * smooth(1.1, 1.6, z) * (1 - smooth(3.05, 3.5, z)), spill: 0.055 * smooth(0.15, 0.6, z) * (1 - smooth(3.3, 3.8, z)), tint: TINT, waves: sim ? waves : 0, wave: sim,
     ring: z > 1.2 && z < 3.8 && !bare ? { at: st.spot, r: Math.max(0.011, 9 / view.k), px: Math.max(0.011, 9 / view.k) * view.k * view.dpr, show: smooth(1.2, 1.5, z) * (1 - smooth(3.4, 3.75, z)) } : null, lines: lines(), fly: flying() }, `${ck}|${cast.n}|${z}|${st.spot}|${st.on}|${side}|${bare}|${W}|${H}|${free.x}|${free.w}|${free.h}`); drawn.z = z; drawn.t = st.t;
 }
@@ -106,10 +106,10 @@ const lampHere = () => M.LAMPS.findIndex((l) => l.side === (side < -0.5 ? -1 : s
 
 // ---- the panel
 const shown = {}, set = (id, text) => { if (shown[id] !== text) { shown[id] = text; $(id).textContent = text; } };
-const fmtLen = (m) => { const [k, u] = [[1, 'm'], [1e-2, 'cm'], [1e-3, 'mm'], [1e-6, 'µm'], [1e-9, 'nm']].find(([k]) => m >= k * 0.999) || [1e-9, 'nm']; return `${+(m / k).toPrecision(1)} ${u}`; };
+const BARS = [...[1e-9, 1e-6, 1e-3].flatMap((k, i) => [1, 2, 5, 10, 20, 50, 100, 200, 500].slice(0, i < 2 ? 9 : 4).map((n) => [n * k, `${n} ${['nm', 'µm', 'mm'][i]}`])), ...[1, 2, 6].map((n) => [n * 0.0254, `${n} in`]), ...[1, 2, 5].map((n) => [n * 0.3048, `${n} ft`])];      // the lengths that the scale bar can stand for
 function scaleBar() {      // from the room on it measures the wall, at the chosen place
-  const wall = H / 2 / view.tan / dot(sub([...st.spot, 0], view.cam), view.fw), k = wall > 0 ? Math.exp(mix(Math.log(view.k), Math.log(wall), smooth(1.5, 1.95, st.z))) : view.k, want = 96 / k, e = Math.pow(10, Math.floor(Math.log10(want))), n = want / e >= 5 ? 5 : want / e >= 2 ? 2 : 1, l = n * e;
-  $('scaleBar').style.width = (l * k).toFixed(1) + 'px'; const text = fmtLen(l) + (st.z > 1.7 && st.z < 3.5 ? ' on the wall' : ''); set('scaleText', text); return text;
+  const wall = H / 2 / view.tan / dot(sub([...st.spot, 0], view.cam), view.fw), k = wall > 0 ? Math.exp(mix(Math.log(view.k), Math.log(wall), smooth(1.5, 1.95, st.z))) : view.k, want = 96 / k, [l, name] = BARS.findLast(([l]) => l <= want) || BARS[0];
+  $('scaleBar').style.width = (l * k).toFixed(1) + 'px'; const text = name + (st.z > 1.7 && st.z < 3.5 ? ' on the wall' : ''); set('scaleText', text); return text;
 }
 const inches = (m) => { const v = m / 0.0254; return v < 24 ? `${Math.round(v)} in` : `${(v / 12).toFixed(1)} ft`; };
 function slide(id, v, text) { const e = $(id); if (Math.abs(+e.value - v) > +e.step * 0.6) e.value = v; const lo = +e.min, hi = +e.max, p = `${((clamp(v, lo, hi) - lo) / (hi - lo) * 100).toFixed(2)}%`; if (shown[`p${id}`] !== p) { shown[`p${id}`] = p; e.style.setProperty('--v', p); } if (text !== undefined) { set(`${id}V`, text); if (shown[`t${id}`] !== text) { shown[`t${id}`] = text; e.setAttribute('aria-valuetext', text); } } }

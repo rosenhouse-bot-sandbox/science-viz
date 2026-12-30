@@ -1205,7 +1205,7 @@ Shadow Play. Each lamp throws its own shadow, and each shadow takes its color fr
 ### What is simplified
 
 - The lamps' size, shape, spacing, height and brightness are the page's choice. The exhibit's were not measured. The layers of a real chip vary, and so does the share of the light that gets out of the lamp. The page counts 60%.
-- The slice and the lines show where light goes. Clean air would not show them.
+- The slice and the lines show where light goes. Clean air would not show them. The light near a lamp is much stronger than the slice shows it.
 - The wave is worked out in a flat plane. In a real chip it spreads in every direction. One electron at a time falls here. In a real chip thousands do in the time that one wave takes to leave.
 - An electron and a hole are not dots and rings. The marks show where they are.
 - A photon is drawn as a short streak in the color that its wavelength has. A real one cannot be seen on its way. The speck of paint that it lights is drawn larger than it is, and stays lit for a moment.
