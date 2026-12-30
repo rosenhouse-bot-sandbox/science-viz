@@ -1,9 +1,9 @@
 // Floating balls: which dots of air are drawn, where, and in what color. A dot is a bit of the air that came out of the tube.
 // The whole stream has one set of dots. As the view closes in on the underside of the lower ball, more sets come in, each a finer
 // sample of the air that is in the view, and below about two centimeters they are single molecules (gas.js).
-import * as M from './model.js?v=a0eff595';
-import { flow, lines, trace, find, eddies, bit, LOW, TOP, NY, DY } from './air.js?v=a0eff595';
-import { gas, under } from './gas.js?v=a0eff595';
+import * as M from './model.js?v=1cb521c4';
+import { flow, lines, trace, find, eddies, bit, LOW, TOP, NY, DY, STIRS } from './air.js?v=1cb521c4';
+import { gas, under } from './gas.js?v=1cb521c4';
 const { clamp, mix, smooth, hash, R } = M;
 export const MAX = 9000, SIZE = 11;                        // dots at most, and numbers for each: from (3), to (3), color (3), strength, radius
 const NEAR = [0.30, 0.15, 0.075, 0.0375];                  // heights of view that bring in the finer samples of the stream
@@ -30,7 +30,7 @@ export function dots() {
     }
   }
   // a line that is off to one side all the way through the view
-  const aside = (l, box) => { let left = true, right = true; const a = clamp(Math.floor((box[2] - LOW) / DY), 0, NY - 1), b = clamp(Math.ceil((box[3] - LOW) / DY), 0, NY - 1); for (let k = a; k <= b; k++) { const x = l.x[k], m = 0.006 + 4 * F.stir[k]; if (x < box[1] + m) right = false; if (x > box[0] - m) left = false; if (!left && !right) return false; } return true; };
+  const aside = (l, box) => { let left = true, right = true; const a = clamp(Math.floor((box[2] - LOW) / DY), 0, NY - 1), b = clamp(Math.ceil((box[3] - LOW) / DY), 0, NY - 1); for (let k = a; k <= b; k++) { const x = l.x[k], m = 0.006 + 4 * STIRS[k]; if (x < box[1] + m) right = false; if (x > box[0] - m) left = false; if (!left && !right) return false; } return true; };
   const timeAt = (l, y) => { const u = clamp((y - LOW) / DY, 0, NY - 1.001), i = u | 0; return mix(l.t[i], l.t[i + 1], u - i); };
   // v: { P: the place that the numbers count from, h, w, top: the view; box: the left, right, low and high end of what it shows, m; px: its height in pixels, z, slow, U, A: meters of air that have come out, blur: real seconds of motion in one picture, many: dots wanted }
   // hero: the lower ball's stage in the stream, or null
