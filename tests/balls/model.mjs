@@ -120,9 +120,9 @@ for (const U of steps(SPEEDS.min, SPEEDS.max, 8)) { const balls = M.rest(U, 2), 
 // ---- a ball let go beside the stream falls to the table, whatever the eddies do (now and then it bounces back into the stream afterwards)
 { let high = -9; for (let s = 1; s <= 24; s++) { const S = { U: SPEEDS.start, balls: M.rest(SPEEDS.start, 2), rnd: M.randomness(s) }; M.step(S, 0.5 + (s % 9) * 0.3); const b = S.balls[1]; b.p = [s % 2 ? 0.24 : -0.24, b.p[1], b.p[2]]; b.v = [0, 0, 0]; let low = 9; for (let k = 0; k < 60; k++) { M.step(S, 0.016); low = Math.min(low, b.p[1]); } high = Math.max(high, low); }
   ok(high < M.TABLE + R + 0.02, `a ball let go beside the stream gets no lower than ${high.toFixed(3)} m`); }
-// ---- a few dots, as on a phone, still show a stream that fills the tube
+// ---- a few dots, as on a phone, still show a stream that fills the tube. How far their middle is off, against how wide they spread at that height: they go far out round a ball
 { let worst = 0, sum = 0, n = 0; for (let A0 = 30; A0 < 33; A0 += 0.11) { const b = M.rest(SPEEDS.max, 2), D = dots(); D.fill({ P: [0, 0, 0], h: 0.84, w: 0.8, box: [-0.4, 0.4, -0.03, 0.8], top: 0.27, px: 800, z: 1, U: SPEEDS.max, A: A0, blur: 5e-4, dot: 1.8, many: 1000, mols: 100, last: VIEW }, b, null, 0);
-  for (let y = 0.0; y < 0.3; y += 0.05) { let x = 0, z = 0, k = 0, r2 = 0; for (let i = 0; i < D.n; i++) { const w = i * SIZE; if (D.out[w + 4] < y || D.out[w + 4] > y + 0.05) continue; x += D.out[w + 3]; z += D.out[w + 5]; r2 += D.out[w + 3] ** 2 + D.out[w + 5] ** 2; k++; } const off = k ? Math.hypot(x, z) / k / Math.sqrt(2 * r2 / k) : 9;      // against how wide the dots spread at that height: they go far out round a ball worst = Math.max(worst, off); sum += off; n++; } }
+  for (let y = 0.0; y < 0.3; y += 0.05) { let x = 0, z = 0, k = 0, r2 = 0; for (let i = 0; i < D.n; i++) { const w = i * SIZE; if (D.out[w + 4] < y || D.out[w + 4] > y + 0.05) continue; x += D.out[w + 3]; z += D.out[w + 5]; r2 += D.out[w + 3] ** 2 + D.out[w + 5] ** 2; k++; } const off = k ? Math.hypot(x, z) / k / Math.sqrt(2 * r2 / k) : 9; worst = Math.max(worst, off); sum += off; n++; } }
   ok(worst < 0.5 && sum / n < 0.125, `the dots bunch up on one side of the stream: ${worst.toFixed(2)} of its width at worst, ${(sum / n).toFixed(2)} on average`); }
 
 // ---- the words

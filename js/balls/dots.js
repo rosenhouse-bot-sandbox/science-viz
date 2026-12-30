@@ -1,9 +1,9 @@
 // Floating balls: which dots of air are drawn, where, and in what color. A dot is a bit of the air that came out of the tube.
 // The whole stream has one set of dots. As the view closes in on the underside of the lower ball, more sets come in, each a finer
 // sample of the air that is in the view, and below about two centimeters they are single molecules (gas.js).
-import * as M from './model.js?v=03a93952';
-import { flow, lines, trace, find, eddies, bit, LOW, TOP, NY, DY } from './air.js?v=03a93952';
-import { gas, under } from './gas.js?v=03a93952';
+import * as M from './model.js?v=37817e3d';
+import { flow, lines, trace, find, eddies, bit, LOW, TOP, NY, DY } from './air.js?v=37817e3d';
+import { gas, under } from './gas.js?v=37817e3d';
 const { clamp, mix, smooth, hash, R } = M;
 export const MAX = 9000, SIZE = 11;                        // dots at most, and numbers for each: from (3), to (3), color (3), strength, radius
 const NEAR = [0.30, 0.15, 0.075, 0.0375];                  // heights of view that bring in the finer samples of the stream
