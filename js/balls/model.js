@@ -33,7 +33,7 @@ const D2 = 2 * TUBE.ri;
 const plug = (gap) => 0.45 * Math.exp(-gap / 0.007);        // a ball that all but shuts the tube: the pressure builds up under it, in the tube too
 export const liftShare = (x, gap = 1, e = 0) => 0.0755 * x ** -0.6 / Math.sqrt(1 + (x / 2.2) ** 2) + 0.252 * Math.exp(-gap / (1.2 * D2)) * (1 - 0.55 * smooth(0.02, 0.08, e)) + plug(gap);      // the part of the momentum it takes
 export const steer = (x, gap = 1) => 0.44 * (0.64 / x) ** 1.6 / Math.sqrt(1 + (x / 1.7) ** 4) + 1.5 * Math.exp(-gap / (0.6 * D2));      // how stiffly it is held to the middle, in units of momentum / diameter
-export const catchOf = (e, l) => Math.exp(-((e / (0.1 + 0.113 * Math.min(l, 0.45))) ** 6.5));      // how much of the stream still meets a ball that is e off its middle, l along a free jet: the farther up, the wider the stream
+export const catchOf = (e, l) => Math.exp(-((e / (0.102 + 0.088 * Math.min(l, 0.45))) ** (6.5 - 8 * clamp(l - 0.13, 0, 0.25))));      // how much of the stream still meets a ball that is e off its middle, l along a free jet: the farther up, the wider the stream
 const ASIDE = 0.13, aside = (e, l) => ASIDE * smooth(0.02, 0.07, e) * (1 - 0.6 * smooth(0.2, 0.45, l));      // off the middle the stream is thicker where it runs up the ball, and does not cling to it as far round: it lifts more
 // The highest pressure on a ball, where the stream is stopped, and the pressure over the tube's mouth when a ball nearly shuts it. Against the room's, as shares of 1/2 rho U^2 at the tube.
 export const backed = (st) => 2 * plug(st.gap) * st.take, topPressure = (U, st) => 0.98 * (st.Uc / U) ** 2 + backed(st);

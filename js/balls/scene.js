@@ -1,8 +1,8 @@
 // Floating balls: draws the room, the balls and the air with WebGL 2.
-import * as M from './model.js?v=85e2366b';
-import { program } from '../gl/gl.js?v=85e2366b';
-import { VS, FS, DOT_VS, DOT_FS } from './look.js?v=85e2366b';
-import { MAX, SIZE } from './dots.js?v=85e2366b';
+import * as M from './model.js?v=24ad3f6c';
+import { program } from '../gl/gl.js?v=24ad3f6c';
+import { VS, FS, DOT_VS, DOT_FS } from './look.js?v=24ad3f6c';
+import { MAX, SIZE } from './dots.js?v=24ad3f6c';
 const num = (v) => (Number.isInteger(v) ? v + '.0' : String(v)), lin = (hex) => [16, 8, 0].map((s) => (((hex >> s) & 255) / 255) ** 2.2);
 // the panels of each ball, going round it: the lower and the upper ball as in the film, and a third
 export const DYES = [[0xf07a1e, 0x4fb4e6, 0x2f9e4f, 0xf4cf2b, 0xd92f2f, 0xf3f3ee], [0x6fd0b0, 0xf6d32d, 0xd8302f, 0x2b62c4, 0xf0a32a, 0xf3f3ee], [0xe85a9b, 0xf3f3ee, 0x3f7fd6, 0xf3f3ee, 0x7a4bb8, 0xf3f3ee]];
