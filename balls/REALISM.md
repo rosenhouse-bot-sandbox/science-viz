@@ -26,12 +26,14 @@ Push is momentum handed over. What a ball takes from the stream, the stream no l
 - A ball that all but shuts the tube is held up by the pressure over the tube's mouth. That pressure times the mouth's area is then at least the ball's weight.
 - The outermost air of the stream touches the room's air, so it is at the room's pressure everywhere.
 - The pressure at the lowest point is the highest one only while the stream meets the ball there. When the ball is off to one side, the highest pressure moves to the side that the stream meets.
-- The color of a dot is the pressure at its place and time. A dot changes color as it goes, and a dot far from any ball is white.
+- The color of a dot is the pressure at its place and time. A dot changes color as it goes, and a dot far from any ball is white. Air that is slow and at the room's pressure is dimmer.
 - The low pressure at the two sides pulls the ball both ways, equally. It holds up nothing.
 
 ## Air is not made or lost, and does not go through a ball
 
-- Every dot comes out of the tube. None starts or ends in the open: it fades only high up, where the stream has thinned out.
+- Every dot of the tube's air comes out of the tube. None starts or ends in the open: it fades only high up, where the stream has thinned out.
+- Air fills the room. There is no empty place between the stream and the walls, above a ball or between two balls. A bit of air takes the same room everywhere, so in the slice that is shown the dots are spread evenly, the tube's and the room's together.
+- The slice is 3 cm thick. The room's air crosses its faces, so a dot of it may come or go there, slowly.
 - Dots go round a ball and never through one. They are closest together and fastest at its sides.
 - The air leaves a centered ball all the way round, about halfway from its side to its top. It closes in again above the ball, over about the ball's own radius. Until then it is a ring with quiet air inside.
 - It has to come together again into a narrow stream. If it stayed spread out, it would be too weak to carry the ball above.
@@ -48,6 +50,14 @@ Push is momentum handed over. What a ball takes from the stream, the stream no l
 - Above the ball it comes together again, on the ball's side of the tube, and goes on up.
 - Air that has to bend round the ball comes later than air that passes farther out.
 - The stream is thickest where it runs up the ball. So a ball that is some way off the middle is lifted more than one in the middle.
+
+## The room's air is part of the flow
+
+- The stream drags along the air at its rim, so the room's air comes in from all sides to replace it. It comes at about a hundredth of the stream's speed, speeds up at the rim, turns, and goes on up with the stream. The two are one body of air: speed and direction change smoothly from one to the other, with no edge.
+- It goes round a ball and along the table, never through them, and a ball that moves pushes it aside and is followed by it.
+- Just outside the stream it sways in and out as each eddy passes.
+- Its pressure on a ball is the room's. The stream's side of a ball that is pulled aside has less. That difference pushes the ball back into the stream. The slow motion of the room's air adds almost nothing.
+- Above a ball and beside its wake the air is slow, but it is there.
 
 ## A stream mixes with the still air from its rim inward
 
@@ -86,7 +96,9 @@ Push is momentum handed over. What a ball takes from the stream, the stream no l
 
 ## Looks wrong, is right
 
-- The balls stay in the stream with nothing round them. The push toward the middle is real, and it was measured on a single ball.
+- The balls stay in the stream with only air round them. The push toward the middle is real, and it was measured on a single ball.
+- The room's air is gray and slow right beside a fast stream. It moves about a hundred times slower, so at the Air stop it creeps.
+- A slow bit's streak is longer than it goes in one picture. At true length it would be a dot, and its direction could not be seen. The panel says so.
 - The dots under a ball are orange, not blue, though the stream there is fast.
 - At the Air stop the balls hardly move while the dots stream past. A second on the screen is 30 ms, a tenth of a sway.
 - A dot comes nearly to rest just under the ball, then hurries off sideways.

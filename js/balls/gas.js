@@ -5,7 +5,7 @@
 // Places are measured from the lowest point of the ball: x and z along the skin, d away from it. The air comes up toward the ball
 // and turns aside (Homann 1936, flow against a wall with friction). On top of that each molecule goes its own way: in straight
 // flights between hits when the view is small, and as the sum of a great many flights when it is not.
-import * as M from './model.js?v=76187c7e';
+import * as M from './model.js?v=9b83c750';
 const { clamp, smooth } = M, { KB, KELVIN, NU, FREE, FAST, WIDE, NUMBER } = M;
 export const HEAT = Math.sqrt(KB * KELVIN / M.AIR_MASS);   // the spread of a molecule's speed along one direction, m/s
 const RATE = FAST / FREE, QUICK = 6 * HEAT, TRY = RATE * QUICK / (Math.SQRT2 * FAST), WANDER = 0.6 * FREE * FAST;      // hits a second for one molecule; two molecules hardly ever pass each other faster than this; how fast molecules spread out, m^2/s
