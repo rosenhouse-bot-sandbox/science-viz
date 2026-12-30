@@ -6,8 +6,8 @@
 //     K X (X - s) = p^2 (X + h^2),      s = (the ball's radius)^2 - h^2,   h: height above the ball's middle,      and behind the ball s is the wake's radius^2 and h^2 dies out
 // This is zero flow at the skin, so nothing goes into a ball. K > 1 squeezes the air to a thinner, faster layer, as a jet that is narrower than
 // the ball makes. How fast the air rises follows from how much it was squeezed, so no air is made or lost. Eddies are added to p, not to the final place, so they too stay outside.
-import * as M from './model.js?v=9c6316e1';
-import * as T from './around.js?v=9c6316e1';
+import * as M from './model.js?v=76187c7e';
+import * as T from './around.js?v=76187c7e';
 const { R, RHO, TUBE, clamp, mix, smooth, hash } = M;
 export const NY = 90, DY = 0.01225, LOW = -6 * DY, TOP = LOW + (NY - 1) * DY;      // the heights at which paths are worked out: from inside the tube to where the air has thinned out
 export const LEAVE = 0.70, CLOSE = 1.7;                     // where the air leaves the back of a ball, and where it has closed again behind it, in radii above the middle
@@ -76,7 +76,7 @@ export function place(F, y, into, way, upTo = 9) {
   let slow = 1; const bs = F.bs;
   for (let n = 0; n < bs.length && n < upTo; n++) {
     const q = bs[n], cx = q.c[0], cz = q.c[2], h = (y - q.c[1]) / R; if (h <= -HR || h >= HR - 1e-6 || y <= 0 || q.hold <= 0) continue; let dx = at[0] - cx, dz = at[1] - cz, p2 = Math.max(1e-14, (dx * dx + dz * dz) / (R * R)), p = Math.sqrt(p2);
-    if (way && h > -1.5 && h < 2.2 && p < 1.6) { const wx = way[2 * n], wz = way[2 * n + 1], d = dx * wx + dz * wz, least = 0.3 * R * smooth(-1, -0.3, h), k = smooth(-1.5, -1.02, h) * (1 - smooth(1.2, 2.2, h)) * (1 - smooth(1, 1.6, p)), more = (least + softly(d - least, 0.02 * R + 0.25 * least) - d) * k; if (more > 1e-9) { dx += wx * more; dz += wz * more; const far = Math.hypot(dx, dz) || 1, g = mix(Math.max(p * R, 1e-7), far, smooth(0, 0.7, h)) / far; dx *= g; dz *= g; p2 = Math.max(1e-14, (dx * dx + dz * dz) / (R * R)); p = Math.sqrt(p2); } }
+    if (way && h > -1.5 && h < 2.9 && p < 1.6) { const wx = way[2 * n], wz = way[2 * n + 1], d = dx * wx + dz * wz, least = 0.3 * R * smooth(-1, -0.3, h), k = smooth(-1.5, -1.02, h) * (1 - smooth(1.2, 2.9, h)) * (1 - smooth(1, 1.6, p)), more = (least + softly(d - least, 0.02 * R + 0.25 * least) - d) * k; if (more > 1e-9) { dx += wx * more; dz += wz * more; const far = Math.hypot(dx, dz) || 1, g = mix(Math.max(p * R, 1e-7), far, smooth(0, 0.7, h)) / far; dx *= g; dz *= g; p2 = Math.max(1e-14, (dx * dx + dz * dz) / (R * R)); p = Math.sqrt(p2); } }
     const h2 = h * h, ah = h < 0 ? -h : h, win = ah < 2 ? 1 : 1 - smooth(2, 3, ah);
     let D, J, base = win - h2;      // D: how far outside the ball, X - base. At its skin D changes evenly from one height of the table to the next, but before and behind the ball X does
     if (p >= (PN - 1) * PS) { const s = win - h2, r = s + p2, w = Math.sqrt(r * r + 4 * p2 * h2); D = (r + w) / 2 + h2 - win; J = 0.5 * (1 + (r + 2 * h2) / w); }

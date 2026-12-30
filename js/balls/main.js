@@ -1,13 +1,13 @@
 // Floating balls: the controller. One number, the zoom, sets both how close the picture is and how much slower than real it runs:
 // 0 is the exhibit in real time, 3 is the ball's skin with a second drawn out of 15 picoseconds. While the zoom moves, time waits.
 // A ball can be dragged with a mouse, a finger, the arrow keys or a stick, and it is let go with the speed it had.
-import * as M from './model.js?v=9c6316e1';
-import { scene } from './scene.js?v=9c6316e1';
-import { dots } from './dots.js?v=9c6316e1';
-import { under } from './gas.js?v=9c6316e1';
-import { STOPS as NAMES, keysAt, caption, numbers, note, upText, timeText, slowText, num } from './words.js?v=9c6316e1';
-import { gamepad } from '../gamepad/gamepad.js?v=9c6316e1';
-import { touchSliders } from '../touch/slider.js?v=9c6316e1';
+import * as M from './model.js?v=76187c7e';
+import { scene } from './scene.js?v=76187c7e';
+import { dots } from './dots.js?v=76187c7e';
+import { under } from './gas.js?v=76187c7e';
+import { STOPS as NAMES, keysAt, caption, numbers, note, upText, timeText, slowText, num } from './words.js?v=76187c7e';
+import { gamepad } from '../gamepad/gamepad.js?v=76187c7e';
+import { touchSliders } from '../touch/slider.js?v=76187c7e';
 
 const { clamp, mix, smooth, R } = M;
 const $ = (id) => document.getElementById(id);
