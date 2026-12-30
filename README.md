@@ -338,8 +338,8 @@ Nothing is added to a page until a controller connects.
 | Left stick, D-pad | Move a gold ring between the page's controls. On a slider, left and right change it: one notch, then faster the longer it is held. With nowhere to go, the panel scrolls. |
 | A | Press the ringed control |
 | B | Close what is open (the picture of the pad, a dialog, a picked node), else back to the landing page |
-| Right stick | Rainbows, Vesicle fusion and Shoulder: turn the camera. Graph layout: pick out a node. Plasma globe: move the finger on the glass. Floating balls: pull the lower ball. |
-| Triggers | Zoom, as hard as they are pressed (Rainbows, Vesicle fusion, Japanese maple, Engine, Jet engine, Plasma globe, Floating balls, Shoulder) |
+| Right stick | Rainbows, Vesicle fusion and Shoulder: turn the camera. Graph layout: pick out a node. Plasma globe: move the finger on the glass. Floating balls: pull the lower ball. Colored shadows: move the hand. |
+| Triggers | Zoom, as hard as they are pressed (Rainbows, Vesicle fusion, Japanese maple, Engine, Jet engine, Plasma globe, Floating balls, Colored shadows, Shoulder) |
 | Bumpers | The scale, stage, challenge or step before and after |
 | View | Show or hide a picture of the pad that says what each part does on this page |
 | Menu | Back to the Deck, on a visit that started there |
@@ -415,6 +415,7 @@ every push to `main`. In the repository settings, set Pages → Source to
 - `jet/index.html`, `css/jet.css`, `js/jet/*.js`: Jet engine (see its section below).
 - `plasma/index.html`, `css/plasma.css`, `js/plasma/*.js`: Plasma globe (see its section below).
 - `balls/index.html`, `css/balls.css`, `js/balls/*.js`: Floating balls (see its section below).
+- `shadows/index.html`, `css/shadows.css`, `js/shadows/*.js`, `shadows/data/`: Colored shadows (see its section below).
 - `holo/index.html`, `css/holo.css`, `js/holo/*.js`, `holo/data/`: Holotheater (see its section below).
 - `shoulder/index.html`, `css/shoulder.css`, `js/shoulder/*.js`, `shoulder/data/`: Shoulder (see its section below).
 - `gears/index.html`, `css/gears.css`, `js/gears/*.js`: Gear fidget (see its section below).
@@ -1169,6 +1170,52 @@ the screen is at the exhibit.
 - Hussein, Capp and George 1994, Journal of Fluid Mechanics 258, 31: how a jet widens and slows.
 - Homann 1936, Zeitschrift für Angewandte Mathematik und Mechanik 16, 153: flow straight at a surface.
 - Feng and Joseph 1996, Journal of Fluid Mechanics 315, 367: how a ball held up by a jet moves.
+
+## Colored shadows
+
+A page at `shadows/`: a person holds up a hand in front of a white wall that three colored lamps light, as in a museum exhibit called
+Shadow Play. Each lamp throws its own shadow, and each shadow takes its color from the lamps that still reach it.
+
+| Stop | What you see |
+| --- | --- |
+| Room | The person, the wall and the three lamps, with thin lines from the lamps to the place looked at |
+| Shadows | The hand and its three shadows on the wall, seen from beside the person's head |
+| Eye | The right eye, cut open from the side: the front of the eye and the lens bend the light from that place to one point on the retina, in an upside-down picture of the wall |
+| Cones | The retina beside its middle: photons from the lamps arrive, and three kinds of cones catch them. Slowed 50,000 times |
+
+- **Move things.** Drag the hand. Press the wall to choose the place the person looks at. Sliders set each lamp, the distance from the hand to the wall and the distance between the lamps. The eight colored buttons go to a place that just those lamps light.
+- **One wavelength.** At the Cones stop the lamps' mix can be swapped for light of a single wavelength that the three kinds of cones catch almost equally. The two look almost the same. White, magenta and cyan have no such wavelength, and the page says so.
+- It is one 3D world. The camera moves from the room into the person's eye and nothing is swapped for another picture. Photons wait while the zoom moves. With reduced motion they start paused.
+
+### The model
+
+`js/shadows/model.js`, in meters.
+
+- **The lamps** are three LED reflector lamps, 11 cm across the lens, 2.55 m up and 3 m from the wall. Their colors are those of common LEDs: 630, 525 and 465 nm, and 17, 32 and 23 nm wide at half their height ([Avago data sheet](https://datasheetq.com/pdf-view/HLMP-HB61-AVAGO.pdf)). Each lamp's power is set so that all three together look white when their sliders match.
+- **The shadows.** For each lamp, the person's shape is drawn onto the wall from up to 64 points of the lens. The share of the points that are blocked is the share of the light that is missing. That is also what makes the edges soft. Light then falls off with distance, slant and the lamp's beam. 2% of each lamp's light reaches every place on the wall after bouncing off the room.
+- **Color.** The amounts of the three lamps are kept apart until the end. Then the CIE 1931 color matching functions turn them into the screen's red, green and blue. LED light is purer than any color on a screen, so such a color is made paler until the screen can show it, with its hue and brightness kept.
+- **The eye** is an average adult eye with a pupil 4 mm wide. Its middle point is 16.7 mm in front of the retina.
+- **The cones** have the sensitivities that [Stockman and Sharpe (2000)](http://www.cvrl.org/) measured. The number of photons goes from the light on the wall (100 lux) through the pupil and onto one cone's opening ([how it is worked out](http://psychtoolbox.org/docs/RetIrradianceToIsoRecSec)). Cones stand 3.8 µm apart, as they do a little beside the middle of the retina ([Curcio and others 1990](https://pubmed.ncbi.nlm.nih.gov/2324310/)).
+- **The person** is the [MakeHuman](https://static.makehumancommunity.org/) base mesh with an average adult shape (CC0). The clothes and hair are made by the script in `tests/shadows/bake/`. See `shadows/data/README.md`.
+
+### What is simplified
+
+- The lamps' size, spacing, height and brightness are the page's choice. The exhibit's were not measured.
+- The thin lines show where light goes. Clean air would not show them.
+- The head and the near side of the eye fade away as the view goes in. The picture on the retina is drawn much brighter than it is: less than 2% of the light on the wall.
+- The cones are drawn in orange, green and violet to tell the kinds apart. Real cones are clear. The nerve cells in front of them are clear too, and they fade away on the way in.
+- A cone flashes when it catches a photon. The steady glow shows how much it catches on average.
+- A photon is drawn as a short bright streak in the color its wavelength has. A real one cannot be seen on its way.
+- Light that has bounced is the same everywhere on the wall. In a real room it varies a little, and a hand near the wall reflects some light onto it.
+- The wall has a fine paint texture. It is made up.
+
+### Files and tests
+
+- `eyedata.js` the measured tables; `model.js` the lamps, the light, the eye and the cones; `body.js` the person and the arm; `figure.js` what each lamp and the eye can see; `eye.js` the eye's shape, the cones and the photons; `look.js` the shaders; `scene.js` draws; `chart.js` the chart in the panel; `words.js` every sentence and number; `main.js` the camera and the controls.
+- `node tests/shadows/model.mjs` (no browser, about fifteen seconds) checks the light, the shadows, the colors' names, the person, the rays in the eye, the cones and every sentence.
+- `node tests/shadows/page.mjs` presses every control at a desktop and a phone size, compares the light drawn on the wall with a second count, and compares each picture with the one before through every slider. It takes sizes and parts (`desktop zoom`), so that several can run side by side.
+- After changing any file under `js/shadows/`, `css/shadows.css` or `shadows/data/`, run `node tests/stamp.mjs shadows`.
+- `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.
 
 ## Holotheater
 

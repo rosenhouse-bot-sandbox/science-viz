@@ -1,0 +1,218 @@
+{
+ "page": "shadows",
+ "query": "?res=1",
+ "about": "One to three seconds a frame in software. __shadows.set(z, {hand: [x,y], d, apart, on: [red, green, blue], spot: [x,y,0], one, mix}) poses the page: z is the zoom, 0 to 3; hand is the hand's place across and up and d its distance from the wall, in meters; on is each lamp's slider, 0 to 1; spot is the place on the wall that the person looks at; mix (0 to 7; 1 red, 2 green, 4 blue, added up) looks at a place that just those lamps light; one swaps the lamps' mix for a single wavelength at the Cones stop. __shadows.step(dt) lets dt seconds pass on the screen. Every set says all that it needs, because a set keeps what the one before it left.",
+ "ready": "window.__shadows?.still?.()",
+ "settle": "__shadows.settle(); __shadows.redraw()",
+ "text": "#panel",
+ "sizes": [
+  "desktop",
+  "phone"
+ ],
+ "sets": [
+  {
+   "name": "zoom",
+   "note": "From the room to the cones, with the person looking at a place that green and blue light. Expect one camera move into one eye: nothing swings, jumps, changes size or appears at one place, and the light at the place keeps its color.",
+   "js": "__shadows.set({v}, {hand: [0.02, 1.36], d: 0.35, apart: 0.42, on: [0.7,0.7,0.7], one: false, mix: 6})",
+   "values": [
+    0,
+    0.25,
+    0.5,
+    0.7,
+    0.85,
+    1,
+    1.15,
+    1.3,
+    1.45,
+    1.55,
+    1.65,
+    1.75,
+    1.85,
+    2,
+    2.1,
+    2.2,
+    2.3,
+    2.4,
+    2.5,
+    2.6,
+    2.7,
+    2.8,
+    2.85,
+    2.9,
+    3
+   ]
+  },
+  {
+   "name": "mixes",
+   "note": "The eight colored buttons at the Shadows stop. Expect the marked place to be lit by just the lamps the button names, with the percentages to match.",
+   "js": "__shadows.set(1, {hand: [0.02, 1.36], d: 0.35, apart: 0.42, on: [0.7,0.7,0.7], one: false, mix: {v}})",
+   "values": [
+    7,
+    3,
+    5,
+    6,
+    1,
+    2,
+    4,
+    0
+   ]
+  },
+  {
+   "name": "distance",
+   "note": "The hand moves from close to the wall to far from it. Expect the three shadows to lie on top of each other close in and then part, all three equally soft, softer and larger with the distance.",
+   "js": "__shadows.set(1, {hand: [0.02, 1.36], d: {v}, apart: 0.42, on: [0.7,0.7,0.7], one: false, spot: [0.3, 1.15, 0]})",
+   "values": [
+    0.06,
+    0.1,
+    0.15,
+    0.2,
+    0.3,
+    0.4,
+    0.55,
+    0.7,
+    0.85,
+    1,
+    1.2
+   ]
+  },
+  {
+   "name": "apart",
+   "note": "The lamps move apart. Expect the red and green lamps' shadows to part from the blue lamp's by equal steps. The blue lamp's shadow stays.",
+   "js": "__shadows.set(1, {hand: [0.02, 1.36], d: 0.35, apart: {v}, on: [0.7,0.7,0.7], one: false, spot: [0.3, 1.15, 0]})",
+   "values": [
+    0.14,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6
+   ]
+  },
+  {
+   "name": "lamps",
+   "note": "Lamps switched off and turned down. Expect the wall, the hand and each shadow to take the sum of the lamps that reach them.",
+   "js": "__shadows.set({v}.z, {hand: [0.02, 1.36], d: 0.35, apart: 0.42, one: false, spot: [0.3, 1.15, 0], on: {v}.on})",
+   "values": [
+    "({z: 1, on: [0.7,0,0]})",
+    "({z: 1, on: [0,0.7,0]})",
+    "({z: 1, on: [0,0,0.7]})",
+    "({z: 1, on: [0.7,0.7,0]})",
+    "({z: 1, on: [0,0.7,0.7]})",
+    "({z: 1, on: [0.7,0,0.7]})",
+    "({z: 1, on: [1,1,1]})",
+    "({z: 1, on: [0.5,0.35,0.7]})",
+    "({z: 1, on: [0,0,0]})",
+    "({z: 0, on: [0.7,0,0]})",
+    "({z: 0, on: [0,0.7,0.7]})",
+    "({z: 0, on: [0,0,0]})"
+   ]
+  },
+  {
+   "name": "arm",
+   "note": "The hand all over its range, seen in the room. Expect the arm to keep its length, the body to come along, no part inside the wall or the floor, and shadows of the whole body.",
+   "js": "__shadows.set(0, {apart: 0.42, on: [0.7,0.7,0.7], one: false, ...{v}})",
+   "values": [
+    "{hand: [0.02, 1.36], d: 0.06, spot: [0.4, 1.2, 0]}",
+    "{hand: [0.02, 1.36], d: 1.2, spot: [0.4, 1.2, 0]}",
+    "{hand: [-0.6, 1.9], d: 0.35, spot: [0.4, 1.2, 0]}",
+    "{hand: [0.6, 1.9], d: 0.35, spot: [-0.6, 1.2, 0]}",
+    "{hand: [-0.6, 0.9], d: 0.35, spot: [0.4, 1.8, 0]}",
+    "{hand: [0.6, 0.9], d: 0.35, spot: [-1.4, 1.2, 0]}",
+    "{hand: [0.6, 1.4], d: 0.8, spot: [1.4, 0.5, 0]}",
+    "{hand: [-0.6, 1.4], d: 0.8, spot: [-1.4, 2.4, 0]}"
+   ]
+  },
+  {
+   "name": "arm-eye",
+   "note": "The same places of the hand as the person sees them. Expect a right-sized left hand on its own arm, and shadows of the same hand.",
+   "js": "__shadows.set(1, {apart: 0.42, on: [0.7,0.7,0.7], one: false, ...{v}})",
+   "values": [
+    "{hand: [0.02, 1.36], d: 0.06, spot: [0.4, 1.2, 0]}",
+    "{hand: [0.02, 1.36], d: 1.2, spot: [0.4, 1.2, 0]}",
+    "{hand: [-0.6, 1.9], d: 0.35, spot: [0.4, 1.2, 0]}",
+    "{hand: [0.6, 1.9], d: 0.35, spot: [-0.6, 1.2, 0]}",
+    "{hand: [-0.6, 0.9], d: 0.35, spot: [0.4, 1.8, 0]}",
+    "{hand: [0.6, 0.9], d: 0.35, spot: [-1.4, 1.2, 0]}",
+    "{hand: [0.6, 1.4], d: 0.8, spot: [1.4, 0.5, 0]}",
+    "{hand: [-0.6, 1.4], d: 0.8, spot: [-1.4, 2.4, 0]}"
+   ]
+  },
+  {
+   "name": "eye",
+   "note": "The Eye stop for each mix. Expect the light to have the place's color, to come together on the retina where the picture shows that place, and the picture to be the wall upside down.",
+   "js": "__shadows.set(2, {hand: [0.02, 1.36], d: 0.35, apart: 0.42, on: [0.7,0.7,0.7], one: false, mix: {v}})",
+   "values": [
+    7,
+    3,
+    5,
+    6,
+    1,
+    2,
+    4,
+    0
+   ]
+  },
+  {
+   "name": "look",
+   "note": "The person looks across the wall. Expect the eye to turn, the picture in it to slide, and the place looked at to stay in the middle of the retina.",
+   "js": "__shadows.set(2, {hand: [0.02, 1.36], d: 0.35, apart: 0.42, on: [0.7,0.7,0.7], one: false, spot: [{v}, 1.15, 0]})",
+   "values": [
+    -1.2,
+    -0.8,
+    -0.4,
+    -0.1,
+    0.2,
+    0.4,
+    0.8,
+    1.2
+   ]
+  },
+  {
+   "name": "cones",
+   "note": "The Cones stop for each mix, after three seconds. Expect photons of the lamps' wavelengths, caught inside the outer part of a cone or lost in the dark layer, and each kind of cone lit as its number says.",
+   "js": "__shadows.set(3, {hand: [0.02, 1.36], d: 0.35, apart: 0.42, on: [0.7,0.7,0.7], one: false, mix: {v}}); __shadows.st.play = true; for (let i = 0; i < 24; i++) __shadows.step(1 / 8)",
+   "values": [
+    7,
+    3,
+    5,
+    6,
+    1,
+    2,
+    4,
+    0
+   ]
+  },
+  {
+   "name": "one",
+   "note": "One wavelength at the Cones stop in place of the mix. Expect the same three amounts and light of one color only.",
+   "js": "__shadows.set(3, {hand: [0.02, 1.36], d: 0.35, apart: 0.42, on: [0.7,0.7,0.7], one: true, mix: {v}}); __shadows.st.play = true; for (let i = 0; i < 24; i++) __shadows.step(1 / 8)",
+   "values": [
+    7,
+    3,
+    5,
+    6,
+    1,
+    2,
+    4
+   ]
+  },
+  {
+   "name": "play-cones",
+   "note": "The Cones stop, played.",
+   "hash": "z=3",
+   "play": {
+    "from": 0.8,
+    "frames": 8
+   }
+  },
+  {
+   "name": "play-room",
+   "note": "The page as it opens. Nothing moves until the visitor moves something.",
+   "hash": "z=0",
+   "play": {
+    "from": 0.5,
+    "frames": 3
+   }
+  }
+ ]
+}

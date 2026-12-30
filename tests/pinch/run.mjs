@@ -33,6 +33,7 @@ const PAGES = {
   plasma: { url: 'plasma/?res=0.2', slider: 'zoom', dir: 1, start: 0, ready: () => !!window.__plasma, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
   balls: { url: 'balls/?res=0.2', slider: 'zoom', dir: 1, start: 0, ready: () => !!window.__balls, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
   holo: { url: 'holo/?res=0.2', slider: 'zoom', dir: 1, start: 1, ready: () => !!window.__holo && window.__holo.ready, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
+  shadows: { url: 'shadows/?res=0.2', slider: 'zoom', dir: 1, start: 1, ready: () => !!window.__shadows && window.__shadows.still(), same: (v, s) => Math.abs(v - s.z) < 0.004 },
   vesicle: { url: 'vesicle/', slider: 'zoom', dir: -1, ready: () => !!document.getElementById('zoomV').textContent },
   rainbows: { url: 'rainbows/?debug=1', slider: null, dir: -1, wide: 60, ready: () => !!window.__rainbows && !window.__rainbows.busy },       // no Zoom slider here: a pinch moves the camera within the scale
 };
@@ -54,7 +55,7 @@ for (const name of names) {
   const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   // In the page: the zoom the page holds, the slider's own value, and how far the browser has zoomed the whole page.
   const look = () => page.evaluate((slider) => {
-    const m = window.__maple || window.__engine || window.__shoulder || window.__saccade || window.__sky || window.__jet || window.__plasma || window.__balls || window.__holo, r = window.__rainbows;
+    const m = window.__maple || window.__engine || window.__shoulder || window.__saccade || window.__sky || window.__jet || window.__plasma || window.__balls || window.__holo || window.__shadows, r = window.__rainbows;
     return { own: m ? { z: m.st.z } : r ? { z: r.cams[r.S.stage].gd } : null, v: slider ? +document.getElementById(slider).value : null, page: window.visualViewport.scale };
   }, P.slider);
   const where = (s) => (P.slider ? s.v : s.own.z);
