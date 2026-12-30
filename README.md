@@ -338,8 +338,8 @@ Nothing is added to a page until a controller connects.
 | Left stick, D-pad | Move a gold ring between the page's controls. On a slider, left and right change it: one notch, then faster the longer it is held. With nowhere to go, the panel scrolls. |
 | A | Press the ringed control |
 | B | Close what is open (the picture of the pad, a dialog, a picked node), else back to the landing page |
-| Right stick | Rainbows, Vesicle fusion and Shoulder: turn the camera. Graph layout: pick out a node. Plasma globe: move the finger on the glass. Colored shadows: move the hand. |
-| Triggers | Zoom, as hard as they are pressed (Rainbows, Vesicle fusion, Japanese maple, Engine, Jet engine, Plasma globe, Colored shadows, Shoulder) |
+| Right stick | Rainbows, Vesicle fusion and Shoulder: turn the camera. Graph layout: pick out a node. Plasma globe: move the finger on the glass. Floating balls: pull the lower ball. Colored shadows: move the hand. |
+| Triggers | Zoom, as hard as they are pressed (Rainbows, Vesicle fusion, Japanese maple, Engine, Jet engine, Plasma globe, Floating balls, Colored shadows, Shoulder) |
 | Bumpers | The scale, stage, challenge or step before and after |
 | View | Show or hide a picture of the pad that says what each part does on this page |
 | Menu | Back to the Deck, on a visit that started there |
@@ -414,6 +414,7 @@ every push to `main`. In the repository settings, set Pages → Source to
 - `engine/index.html`, `css/engine.css`, `js/engine/*.js`: Engine (see its section below).
 - `jet/index.html`, `css/jet.css`, `js/jet/*.js`: Jet engine (see its section below).
 - `plasma/index.html`, `css/plasma.css`, `js/plasma/*.js`: Plasma globe (see its section below).
+- `balls/index.html`, `css/balls.css`, `js/balls/*.js`: Floating balls (see its section below).
 - `shadows/index.html`, `css/shadows.css`, `js/shadows/*.js`, `shadows/data/`: Colored shadows (see its section below).
 - `holo/index.html`, `css/holo.css`, `js/holo/*.js`, `holo/data/`: Holotheater (see its section below).
 - `shoulder/index.html`, `css/shoulder.css`, `js/shoulder/*.js`, `shoulder/data/`: Shoulder (see its section below).
@@ -1104,6 +1105,71 @@ better: work out where the discharge runs first and draw its glow afterward
 - [Boyle and others 2014, electron transport in neon](https://researchonline.jcu.edu.au/34578/): the drift speed.
 - [NIST Handbook of Basic Atomic Spectroscopic Data](https://www.nist.gov/pml/handbook-basic-atomic-spectroscopic-data) and [Saloman 2004, xenon](https://www.nist.gov/document/jpcrd661pdf): the lines and levels.
 - [Wyman, Sloan and Shirley 2013](https://jcgt.org/published/0002/02/01/): the eye's response as formulas.
+
+## Floating balls
+
+A page at `balls/`: a museum exhibit in which beach balls float on the air from an upright tube, from the exhibit down to
+the molecules that hit the ball. The one slider, "Zoom, and slow down time", does both. The panel says what one second on
+the screen is at the exhibit.
+
+| Stop | One second here is | What you see |
+| --- | --- | --- |
+| Exhibit | one second | Two balls float one above the other. Drag one aside and it goes back. Try one, two or three |
+| Air | 30 milliseconds | The air goes round the balls. Pull a ball to one side and the stream leaves toward that side |
+| Skin | 1 millisecond | The 5 mm under the ball, where the air slows down, turns aside and presses |
+| Molecules | 15 picoseconds | The last 10 nm under the skin, with every molecule there is |
+
+- It is one 3D world. The view goes to the lowest point of the lower ball, and nothing is swapped for another picture.
+- Time waits while the zoom moves.
+- **A ball** can be dragged with a finger, a mouse, the arrow keys or a controller's right stick. The hand is slowed like everything else, so a ball follows it slowly at the Air stop.
+- **A dot's color** is the pressure at its place: orange is higher than the room's, blue is lower, white is the same.
+- **Air from the tube** sets the speed, from 22 to 54 mph.
+
+### Why the balls float
+
+- A jet slows as it rises, so it pushes less higher up. Each ball sits where the push equals its weight.
+- The push up is high pressure under the ball, where the air is stopped. It is not low pressure in the fast air at the tube. That air is at the room's pressure when it comes out, and above it when a ball is close. "Fast air has low pressure" compares places along one stream, and not a stream with the still room beside it.
+- Two balls share the stream. The pressure is high between them too. That lifts the upper one, and presses the lower one down closer to the tube.
+- The way back to the middle comes from the stream following the ball's curve. A ball that is off to one side turns the air to that side, and the air pushes the ball the other way.
+- The pressure that is needed is small: 11 pascals, of the room's 101,325. That is one more hit from below for every 9,271 from above, taken over the whole ball. At the lowest point, where the pressure is highest, it is about one in 400.
+
+### The model
+
+`js/balls/model.js`. A ball is 20 cm across and weighs 35 g. The tube is 3-inch pipe, 7.8 cm inside.
+
+- **The jet** widens as measured jets do ([Hussein, Capp and George 1994](https://doi.org/10.1017/S002211209400323X)), and its momentum stays the same as it rises. Each ball takes a share. The stream goes on with what is left, turned away from the ball's push.
+- **How large that share is**, and how stiffly a ball is held to the middle, are fitted to measurements of a single ball in a jet (Davoust and Jacquin).
+- **Close to the tube and for two balls** nobody has measured. Those terms are fitted to a flow simulation made for this page (`tests/balls/les.c`) and to a film of the exhibit. The two disagree on one thing: in the simulation nothing brings the upper ball back to the middle, and in the film it does come back. The page follows the film.
+- **The sway** comes from random shoves that stand for the eddies. The lower ball sways about 3 times a second and the upper about 1.6 times, against 3.4 and 1.5 in the film.
+- **The paths of the dots** (`air.js`) let the same air through every cross section and none through a ball. The air's speed follows from how much it is squeezed.
+- **The air under the ball** (`gas.js`) is the known flow of a stream that meets a surface, with friction ([Homann 1936](https://doi.org/10.1002/zamm.19360160304)).
+- **Molecules** fly straight and bounce off each other as hard balls 0.37 nm across. At the last stop every one is there and every hit is worked out. Farther out a few are picked out of many, and their hits come at the same rate.
+
+### What is simplified
+
+- The room's own air is not drawn, though much of it is dragged along. The dots' paths are the steady flow with small eddies added. A real jet is much more ragged.
+- The slider for the air changes the whole stream at once. A real blower takes a moment, and its air takes time to rise.
+- How the air leaves the back of a ball is a fixed shape, from the angle where such flows are known to leave.
+- How much the tube's air turns about its axis is set so that the balls turn as fast as in the film.
+- The hands that bring a ball, or take one away, are not drawn.
+- The ball's push has no memory: it follows from where the ball is now. A soft ball's own wobble is left out.
+- Molecules do not turn, and all kinds are the same size when they hit. The atoms of the ball's skin are in random places and stand still.
+- The exhibit's size is read off a film, and the ball's weight is that of a common beach ball. The exhibit has a brightly lit, dotted backdrop. The page draws a plain wall there.
+
+### Files and tests
+
+- `model.js` the jet, the balls and what they run into; `air.js` the paths of the air; `gas.js` the molecules; `dots.js` which dots to draw; `look.js` the shaders; `scene.js` draws; `words.js` every sentence and number; `main.js` the camera, the clock, the hand and the panel.
+- `node tests/balls/model.mjs` (no browser, a few seconds) checks that the air and the balls trade momentum evenly, that balls come back and sway as in the film, that two stay up and three do not, that no dot enters a ball or jumps, how the molecules spread and hit, and every number in the words.
+- `node tests/balls/page.mjs` presses every control at a desktop and a phone size, drags a ball by mouse, finger and keyboard, and compares each picture with the one before through the whole zoom and through half a second at several zooms. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
+- After changing any file under `js/balls/` or `css/balls.css`, run `node tests/stamp.mjs balls`.
+- `?res=0.3` draws a coarser picture, for tests on a computer without a graphics card.
+
+### Sources
+
+- Davoust and Jacquin 2009, "The suspension of a sphere in a turbulent jet", Sixth International Symposium on Turbulence and Shear Flow Phenomena (TSFP-6): the push on one ball at each height, and how it is held to the middle.
+- Hussein, Capp and George 1994, Journal of Fluid Mechanics 258, 31: how a jet widens and slows.
+- Homann 1936, Zeitschrift für Angewandte Mathematik und Mechanik 16, 153: flow straight at a surface.
+- Feng and Joseph 1996, Journal of Fluid Mechanics 315, 367: how a ball held up by a jet moves.
 
 ## Colored shadows
 
