@@ -1,9 +1,9 @@
 // Floating balls: which dots of air are drawn, where, and in what color. A dot is a bit of the air that came out of the tube.
 // The whole stream has one set of dots. As the view closes in on the underside of the lower ball, more sets come in, each a finer
 // sample of the air that is in the view, and below about two centimeters they are single molecules (gas.js).
-import * as M from './model.js?v=bb6a838d';
-import { flow, lines, trace, find, eddies, bit, LOW, TOP, NY, DY } from './air.js?v=bb6a838d';
-import { gas, under } from './gas.js?v=bb6a838d';
+import * as M from './model.js?v=76187c7e';
+import { flow, lines, trace, find, eddies, bit, LOW, TOP, NY, DY, STIRS } from './air.js?v=76187c7e';
+import { gas, under } from './gas.js?v=76187c7e';
 const { clamp, mix, smooth, hash, R } = M;
 export const MAX = 9000, SIZE = 11;                        // dots at most, and numbers for each: from (3), to (3), color (3), strength, radius
 const NEAR = [0.30, 0.15, 0.075, 0.0375];                  // heights of view that bring in the finer samples of the stream
@@ -14,7 +14,7 @@ const FAR = (h) => smooth(0.010, 0.020, h);                 // below this the si
 export const HIGH = [1.0, 0.38, 0.10], EVEN = [0.86, 0.90, 1.0], LOWP = [0.20, 0.52, 1.0];      // as light, not as sRGB
 export const KINDS = [[0.36, 0.56, 1.0], [1.0, 0.27, 0.22], [0.72, 0.42, 1.0]];                  // nitrogen, oxygen, argon
 export const MARK = 2.5;                                  // the zoom at which the color of a molecule goes over from the pressure to its kind
-const tint = [0, 0, 0]; export function byPressure(cp) { const t = cp > 0 ? smooth(0.0, 0.45, cp) : smooth(0.0, 0.16, -cp), c = cp > 0 ? HIGH : LOWP; for (let k = 0; k < 3; k++) tint[k] = EVEN[k] + (c[k] - EVEN[k]) * t; return tint; }
+const tint = [0, 0, 0]; export function byPressure(cp) { const t = cp > 0 ? smooth(0.0, 0.25, cp) : smooth(0.0, 0.16, -cp), c = cp > 0 ? HIGH : LOWP; for (let k = 0; k < 3; k++) tint[k] = EVEN[k] + (c[k] - EVEN[k]) * t; return tint; }
 
 export function dots() {
   const out = new Float32Array(MAX * SIZE), base = lines(200, 1), finer = [], wide = []; let F = null, key = '', cache = [], G = null, tail = 1; const D = { out, n: 0, get gas() { return G; }, get flow() { return F; } };
@@ -30,7 +30,7 @@ export function dots() {
     }
   }
   // a line that is off to one side all the way through the view
-  const aside = (l, box) => { let left = true, right = true; const a = clamp(Math.floor((box[2] - LOW) / DY), 0, NY - 1), b = clamp(Math.ceil((box[3] - LOW) / DY), 0, NY - 1); for (let k = a; k <= b; k++) { const x = l.x[k], m = 0.006 + 4 * F.stir[k]; if (x < box[1] + m) right = false; if (x > box[0] - m) left = false; if (!left && !right) return false; } return true; };
+  const aside = (l, box) => { let left = true, right = true; const a = clamp(Math.floor((box[2] - LOW) / DY), 0, NY - 1), b = clamp(Math.ceil((box[3] - LOW) / DY), 0, NY - 1); for (let k = a; k <= b; k++) { const x = l.x[k], m = 0.006 + 4 * STIRS[k]; if (x < box[1] + m) right = false; if (x > box[0] - m) left = false; if (!left && !right) return false; } return true; };
   const timeAt = (l, y) => { const u = clamp((y - LOW) / DY, 0, NY - 1.001), i = u | 0; return mix(l.t[i], l.t[i + 1], u - i); };
   // v: { P: the place that the numbers count from, h, w, top: the view; box: the left, right, low and high end of what it shows, m; px: its height in pixels, z, slow, U, A: meters of air that have come out, blur: real seconds of motion in one picture, many: dots wanted }
   // hero: the lower ball's stage in the stream, or null

@@ -9,7 +9,7 @@ Push is momentum handed over. What a ball takes from the stream, the stream no l
 - Above a ball the stream is weaker, slower and wider. The next ball up floats on what is left.
 - A ball that is pushed to one side sends the air to the other side. Off the middle, the stream leans toward the ball after it has passed, and the ball is pushed back to the middle. The two always go together, at the same moment.
 - A ball held still in the hand bends the air just as much. When it is let go, it starts back from rest.
-- Three balls ask for about all that the blower gives. They do not stay up for long.
+- Three balls ask for about all that the blower gives. At the starting speed one of them falls out within seconds. With the most air they last about a minute.
 
 ## A ball rests where the push equals its weight
 
@@ -17,7 +17,7 @@ Push is momentum handed over. What a ball takes from the stream, the stream no l
 - A ball that is too low is pushed up harder than its weight. One that is too high is pushed less.
 - More air from the tube lifts every ball higher. Less lets them all sink. It does not make the balls lighter or heavier.
 - A ball on the table or against the glass, out of the stream, stays down until something moves it.
-- Two balls hardly touch. The air between them is squeezed as they come together, and that pushes them apart.
+- Two balls hardly touch. The air has to turn in over the lower one and out again under the upper one. That takes high pressure between them, which pushes them apart.
 
 ## Air slows where it is stopped, and there its pressure is high
 
@@ -33,10 +33,28 @@ Push is momentum handed over. What a ball takes from the stream, the stream no l
 
 - Every dot comes out of the tube. None starts or ends in the open: it fades only high up, where the stream has thinned out.
 - Dots go round a ball and never through one. They are closest together and fastest at its sides.
-- The air leaves the ball behind its middle, and closes again above it. The quiet patch on top is narrow.
+- The air leaves a centered ball all the way round, about halfway from its side to its top. It closes in again above the ball, over about the ball's own radius. Until then it is a ring with quiet air inside.
+- It has to come together again into a narrow stream. If it stayed spread out, it would be too weak to carry the ball above.
 - The stream fills the tube. Its dots are spread evenly over the mouth, also where there are few of them.
 - Between two balls the air goes the way it is heading, so when the lower ball is off to one side, most of it goes round the upper one on that side.
 - A dot never goes much faster than the air at the tube, and never jumps from one side of a ball to the other.
+
+## A stream runs along a curved surface that it touches
+
+- The stream touches a ball that is pulled aside. No empty space opens between them, however far the ball is pulled, as long as the stream reaches it.
+- Low pressure at the skin is what bends the stream. It is lowest right at the ball and gone at the outer edge of the stream. It also pulls the ball back toward the stream.
+- The air spreads over the skin before it gets round. Some of it goes round the front of the ball and some round the back, not only over the near side.
+- It bends over the whole height of the ball, and begins to bend below it. It never turns a sharp corner, neither at the tube nor above the ball.
+- Above the ball it comes together again, on the ball's side of the tube, and goes on up.
+- Air that has to bend round the ball comes later than air that passes farther out.
+- The stream is thickest where it runs up the ball. So a ball that is some way off the middle is lifted more than one in the middle.
+
+## A stream mixes with the still air from its rim inward
+
+- The room's air slows the rim first. Close to the tube the middle of the stream still goes straight up at full speed.
+- The rim rolls up into rings. The rings merge as they rise, so the eddies are small at the tube and as wide as the stream higher up.
+- Eddies throw the air at the rim farther than the air in the middle, and the higher up, the farther.
+- Dots that are close together move together, because the same eddy carries them.
 
 ## Things move only when something drives them
 
