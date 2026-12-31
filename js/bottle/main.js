@@ -1,24 +1,24 @@
 // Water bottle: the controller. The visitor closes the bottle, flies, unlocks it and presses the button. From then on the page plays what
 // was worked out for this case (play.js). One number, the zoom, sets how close the picture is and how much slower than real it runs. While the
 // zoom moves, time waits.
-import * as M from './model.js?v=d6692ea0';
-import * as P from './play.js?v=d6692ea0';
-import { lidParts } from './parts.js?v=d6692ea0';
-import { scene } from './scene.js?v=d6692ea0';
-import { STOPS as NAMES, CHOICES, action, doing, caption, numbers, note, slowText, clockText } from './words.js?v=d6692ea0';
-import { gamepad } from '../gamepad/gamepad.js?v=d6692ea0';
-import { touchSliders } from '../touch/slider.js?v=d6692ea0';
-const STAMP = 'd6692ea0';
+import * as M from './model.js?v=649ac67d';
+import * as P from './play.js?v=649ac67d';
+import { lidParts } from './parts.js?v=649ac67d';
+import { scene } from './scene.js?v=649ac67d';
+import { STOPS as NAMES, CHOICES, action, doing, caption, numbers, note, slowText, clockText } from './words.js?v=649ac67d';
+import { gamepad } from '../gamepad/gamepad.js?v=649ac67d';
+import { touchSliders } from '../touch/slider.js?v=649ac67d';
+const STAMP = '649ac67d';
 const { clamp, mix, smooth, B, LID } = M, $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv = $('view'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
 
 // ---- the three scales, for a bottle that stands and for one that lies: what must fit in the free part of the screen (m), and where the camera looks
-const VIEWS = { stand: [{ w: 0.62, h: 0.80, at: [0.02, 0.30], yaw: 0.10, tilt: 0.09 }, { w: 0.20, h: 0.45, at: [0, 0.205], yaw: -0.13, tilt: 0.10 }, { w: 0.092, h: 0.088, at: [0.009, 0.2455], yaw: -0.16, tilt: 0.13 }], lie: [{ w: 0.62, h: 0.66, at: [0.02, 0.22], yaw: 0.10, tilt: 0.12 }, { w: 0.40, h: 0.28, at: [0.004, 0.09], yaw: -0.10, tilt: 0.10 }, { w: 0.092, h: 0.092, at: [-0.0695, 0.052], yaw: -0.12, tilt: 0.13 }] };
+const VIEWS = { stand: [{ w: 0.62, h: 0.80, at: [0.02, 0.30], yaw: 0.10, tilt: 0.09 }, { w: 0.20, h: 0.45, at: [0, 0.205], yaw: -0.13, tilt: 0.10 }, { w: 0.092, h: 0.088, at: [0.009, 0.2455], yaw: -0.16, tilt: 0.08 }], lie: [{ w: 0.62, h: 0.66, at: [0.02, 0.22], yaw: 0.10, tilt: 0.12 }, { w: 0.48, h: 0.30, at: [-0.05, 0.09], yaw: -0.10, tilt: 0.10 }, { w: 0.092, h: 0.092, at: [-0.0695, 0.052], yaw: -0.12, tilt: 0.13 }] };
 const LAST = 2, TAN = Math.tan(13 * Math.PI / 180), RATE = [1, 0.04, 0.003];      // RATE: seconds of the event that go by in one second here
 const rateAt = (z) => { if (z < 0.02) return 1; const i = Math.min(LAST - 1, Math.floor(z)); return Math.exp(mix(Math.log(RATE[i]), Math.log(RATE[i + 1]), z - i)); };
 const HOLD = 450, BEND = 5.2;                              // ms after the zoom last moved before time runs again; how much finer the time slider is near the start
-const pick = { trip: 'up', lid: 'straw', fill: 'half', pose: 'stand' };
+const pick = { trip: 'up', lid: 'straw', fill: 'half', pose: 'stand' }, on = { ...pick };      // what is chosen; the case on the screen (the same, once its file is here)
 const st = { z: 1, stage: 'open', act: null, t: 0, play: false, lie: 0, loop: 0, lid: LID.stop, press: 0, high: 0, yaw: 0, tilt: 0 };      // act: what hands or the airplane are doing now; high: 0 on the ground, 1 in flight
 let W = 1, H = 1, free = { x: 0, y: 0, w: 1, h: 1 }, scale = 1, fixedScale = 0, raf = 0, last = 0, dirty = true, broken = false, fly = null, zoomAt = -1e9, zNew = false, slowFrames = 0, fastFrames = 0, picture = null, parts = null;
 const fail = (text) => { broken = true; $('oops').hidden = false; if (text) $('oopsText').textContent = text; };
@@ -30,13 +30,13 @@ function load(name) { if (!got.has(name)) { const e = { run: null }; got.set(nam
 let cur = null;                                            // the case on the screen: { run, fl }
 
 // ---- the water before the lid opens: a level sheet, however the bottle is held
-const wideNow = () => pick.lid === 'wide', levels = new Map();
-function levelAt(tilt) { const k = `${pick.lid}${pick.fill}${tilt.toFixed(3)}`; if (!levels.has(k)) levels.set(k, M.levelOf(M.FILL[pick.fill], tilt, wideNow())); return levels.get(k); }
+const wideNow = () => on.lid === 'wide', levels = new Map();
+function levelAt(tilt) { const k = `${on.lid}${on.fill}${tilt.toFixed(3)}`; if (!levels.has(k)) levels.set(k, M.levelOf(M.FILL[on.fill], tilt, wideNow())); return levels.get(k); }
 function sheetAt(run, tilt, out) { const [ux, uy] = M.upAt(tilt), level = levelAt(tilt), [nx, ny, nz] = run.n; let m = 0; for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) out[m++] = 255 * clamp((((run.x0 + (i + 0.5) * run.dx) * ux + (run.y0 + (j + 0.5) * run.dx) * uy - level) / run.dx + 0.6) / 1.2, 0, 1); }
 function columnAt(tilt) { const [ux, uy] = M.upAt(tilt), s = B.straw, f = s.x * ux + s.foot * uy, l = levelAt(tilt); if (f >= l) return 0; return Math.abs(uy) < 0.02 ? B.rim - s.foot : clamp((l - f) / uy, 0, B.rim - s.foot); }
 
 // ---- marked air in the room
-const SPOTS = (() => { const r = M.rng(23), o = [], V = 0.7e-6, s = Math.cbrt(V), X = 0.24, Y0 = -0.02, Y1 = 0.52, Z = 0.034; for (let x = -X; x < X; x += s) for (let y = Y0; y < Y1; y += s) for (let z = -Z; z < 0; z += s) o.push(x + r() * s, y + r() * s, z + r() * s); return Float32Array.from(o); })();
+const SPOTS = (() => { const r = M.rng(23), o = [], V = 0.7e-6, s = Math.cbrt(V), X = 0.36, Y0 = -0.03, Y1 = 0.56, Z = 0.0262; for (let x = -X; x < X; x += s) for (let y = Y0; y < Y1; y += s) for (let z = -Z; z < 0; z += s) o.push(x + r() * s, y + r() * s, z + r() * s); return Float32Array.from(o); })();
 const lerpDots = { a: new Float32Array(9000), b: new Float32Array(9000) };
 
 // ---- the moment on the screen, as the drawing wants it
@@ -48,27 +48,28 @@ function moment() {
   return { run, go, t, n, out, p, lid: go ? Math.max(n.lid, 0) : st.lid, spilled: go ? n.straw + n.hole : 0 };
 }
 function picture1(m) {
-  const { run, go, n } = m, f = shot.field && shot.field.length === run.N ? shot.field : (shot.field = new Uint8Array(run.N)), tilt = go ? run.tilt : tiltNow(), key = go ? `${run.name}${m.t}` : `${pick.lid}${pick.fill}${tilt.toFixed(4)}`;
+  const { run, go, n } = m, f = shot.field && shot.field.length === run.N ? shot.field : (shot.field = new Uint8Array(run.N)), tilt = go ? run.tilt : tiltNow(), key = go ? `${run.name}${m.t}` : `${on.lid}${on.fill}${tilt.toFixed(4)}`;
   if (shot.key !== key) { shot.key = key; if (go) P.surface(run, m.t, f); else sheetAt(run, tilt, f); picture.setField(run, f); }
   const rate = rateAt(st.z); blur = rate / 60; const s = { run: { ...run, tilt }, wide: wideNow(), lid: m.lid, loop: st.loop, button: st.press, alt: 11000 * st.high, gone: 42000 * st.high + (go ? 235 * m.t * st.high : 0), in: share(m.p), out: share(m.out), valve: go && !wideNow() && n.p < m.out - 60 && n.mdot < 0 ? 0.9e-3 : 0, column: go ? n.z : columnAt(tilt), shift: go ? P.across(run, run.shift, m.t) : 0, blurV: go ? Math.abs(n.zv) * blur : 0, wet: cur.fl.wet, wetN: 0, nDrops: 0, nDots: 0, dotR: 1, glow: st.act ? null : { there: 'loop', free: 'button', held: 'cover' }[st.stage], lit: 1 };
-  s.chan = mix(s.in, s.out, go ? smooth(0.01, 0.2, m.lid) : st.stage === 'open' ? 1 : 0); if (go && wideNow() && n.joined) s.chan = mix(s.in, s.out, 0.5);
-  if (go) { const w = cur.fl.wet; let a = 0, b = w.length; while (a < b) { const k = (a + b) >> 1; if (w[k].t <= m.t) a = k + 1; else b = k; } s.wetN = a; s.nDrops = P.dropsAt(cur.fl, m.t, blur, picture.drops.data); }
+  s.chan = mix(s.in, s.out, go ? smooth(0.01, 0.2, m.lid) : st.stage === 'open' ? 1 : 0); s.tip = mix(s.in, s.out, go ? smooth(0.005, 0.05, m.lid) : st.stage === 'open' ? 1 : 0);      // the air in the straw is shut in too, until the gasket lifts
+  if (go && wideNow() && n.joined) s.chan = mix(s.in, s.out, 0.5);
+  if (go) { const w = cur.fl.wet; let a = 0, b = w.length; while (a < b) { const k = (a + b) >> 1; if (w[k].t <= m.t) a = k + 1; else b = k; } s.wetN = a; s.nDrops = P.dropsAt(cur.fl, m.t, blur, picture.drops.data); P.cutDrops(picture.drops.data, s.nDrops, tilt, 1 - view.dim); }
   const show = smooth(0.40, 0.95, st.z); if (show > 0.01) s.nDots = marks(m, s, show, blur); s.dotR = view.dotR; return s;
 }
 function marks(m, s, show, blur) {
   const { run, go, n } = m, o = picture.dots.data, pl = P.place(s.run.tilt); let k = 0; const max = picture.dots.max;
   const put = (x, y, z, X, Y, Z, c, a) => { if (k >= max) return; const q = 8 * k++; o[q] = x; o[q + 1] = y; o[q + 2] = z; o[q + 3] = X; o[q + 4] = Y; o[q + 5] = Z; o[q + 6] = c; o[q + 7] = a; };
   const cIn = s.in, cOut = s.out, base = 0.72 * show, thin = Math.cbrt(M.SEA / m.out);
-  if (go || !st.act || st.act.name !== 'lay') { const A = lerpDots.a, Bb = lerpDots.b, t = go ? m.t : 0, na = P.dotsAt(run, t, A), nb = go ? P.dotsAt(run, Math.max(0, t - blur), Bb) : na, same = go && na === nb; for (let i = 0; i < na; i++) { const q = 3 * i, h = same ? Bb : A; if (i % 2) continue; const [x, y] = pl.out(A[q], A[q + 1]), [X, Y] = pl.out(h[q], h[q + 1]); put(x, y, A[q + 2], X, Y, h[q + 2], cIn, base); } }
+  if (go || !st.act || st.act.name !== 'lay') { const A = lerpDots.a, Bb = lerpDots.b, t = go ? m.t : 0, na = P.dotsAt(run, t, A, 2, go ? Math.max(0, t - blur) : t, Bb); for (let i = 0; i < na; i++) { const q = 3 * i, [x, y] = pl.out(A[q], A[q + 1]), [X, Y] = pl.out(Bb[q], Bb[q + 1]); put(x, y, A[q + 2], X, Y, Bb[q + 2], cIn, base); } }
   // the room's air: held off or drawn in by what goes out of the lid or into it
   const [cx, cy] = pl.out(B.hole.x, B.rim + 0.004), V = go ? (n.airOut - n.airIn) * 3 / (2 * Math.PI) : 0, V0 = go ? P.at(run, Math.max(0, m.t - blur)) : null, Vb = V0 ? (V0.airOut - V0.airIn) * 3 / (2 * Math.PI) : 0;
   for (let i = 0; i < SPOTS.length; i += 3) {
     let x = SPOTS[i] * thin, y = (SPOTS[i + 1] - 0.2) * thin + 0.2, z = SPOTS[i + 2] * thin, X = x, Y = y, Z = z; if (z < -0.036) continue;
     if (V || Vb) { const dx = x - cx, dy = y - cy, r3 = Math.pow(dx * dx + dy * dy + z * z, 1.5), a = r3 + V, b = r3 + Vb; if (a < 1e-7 || b < 1e-7) continue; const f = Math.cbrt(a / r3), g = Math.cbrt(b / r3); X = cx + dx * g; Y = cy + dy * g; Z = z * g; x = cx + dx * f; y = cy + dy * f; z *= f; }
-    if (y < 0.002) continue; const [bx, by] = pl.back(x, y); if (by > -0.007 && by < 0.256 && Math.hypot(bx, z) < (by < 0.232 ? 0.0415 : 0.0375)) continue; if (m.lid < 1 && by >= 0.24 && by < 0.267 && bx > -0.03 && bx < 0.039 && z > -0.024) continue; const far = Math.hypot(x / 0.24, (y - 0.2) / 0.32); if (far < 0.98) put(x, y, z, X, Y, Z, cOut, base * (1 - smooth(0.45, 1, far)));
+    if (y < 0.002) continue; const [bx, by] = pl.back(x, y); if (by > -0.007 && by < 0.256 && Math.hypot(bx, z) < (by < 0.232 ? 0.0415 : 0.0375)) continue; if (m.lid < 1 && by >= 0.24 && by < 0.267 && bx > -0.03 && bx < 0.039 && z > -0.024) continue; const far = Math.hypot(x / 0.36, (y - 0.2) / 0.34); if (far < 0.98) put(x, y, z, X, Y, Z, cOut, base * (1 - smooth(0.75, 1, far)));
   }
   if (go) {
-    const A = lerpDots.a, Bb = lerpDots.b, na = P.puffAt(run, m.t, A), nb = P.puffAt(run, Math.max(0, m.t - blur), Bb), same = na === nb; for (let i = 0; i < na; i++) { const q = 3 * i, h = same ? Bb : A, [x, y] = pl.out(A[q], A[q + 1]), [X, Y] = pl.out(h[q], h[q + 1]); put(x, y, A[q + 2], X, Y, h[q + 2], cOut, base); }
+    const A = lerpDots.a, Bb = lerpDots.b, na = P.puffAt(run, m.t, A, Math.max(0, m.t - blur), Bb); for (let i = 0; i < na; i++) { const q = 3 * i, [x, y] = pl.out(A[q], A[q + 1]), [X, Y] = pl.out(Bb[q], Bb[q + 1]); put(x, y, A[q + 2], X, Y, Bb[q + 2], cOut, 3 * base); }      // strong enough that a fast streak still shows
     if (n.sdot > 1e-6) { const gap = 0.7e-6 / M.STRAW_AREA, d = P.across(run, run.air, m.t), v = n.sdot / (1.2 * M.STRAW_AREA) * blur, L = 0.244 - n.z; for (let y = -(d % gap); y < L; y += gap) { const yy = B.rim - (y + gap); if (yy < B.straw.foot + n.z) continue; const top = Math.min(B.rim, yy + v), [x, Y0] = pl.out(B.straw.x, yy), [X, Y1] = pl.out(B.straw.x, top); put(x, Y0, -0.0015, X, Y1, -0.0015, cOut, base); } }
   }
   return k;
@@ -92,19 +93,20 @@ function start(name) { st.act = { name, u: 0 }; if (reduced) { st.act.u = 1; adv
 function advance(dt) {
   const a = st.act; if (!a) return; a.u = Math.min(1, a.u + dt / ACTS[a.name]); const u = a.u, e = ease(u);
   if (a.name === 'close') { st.lid = LID.stop * (1 - ease(clamp(u / 0.55, 0, 1))); st.loop = P.LOOP * (1 - ease(clamp((u - 0.45) / 0.55, 0, 1))); }
-  else if (a.name === 'lay') st.lie = e; else if (a.name === 'fly') st.high = pick.trip === 'up' ? e : 1 - e; else if (a.name === 'unlock') st.loop = P.LOOP * e; else if (a.name === 'press') st.press = e;
+  else if (a.name === 'lay') st.lie = e; else if (a.name === 'fly') st.high = on.trip === 'up' ? e : 1 - e; else if (a.name === 'unlock') st.loop = P.LOOP * e; else if (a.name === 'press') st.press = e;
   if (u < 1) return; st.act = null;
-  if (a.name === 'close') { st.stage = 'shut'; if (pick.pose === 'lie') start('lay'); } else if (a.name === 'fly') st.stage = 'there'; else if (a.name === 'unlock') st.stage = 'free'; else if (a.name === 'press') { if (needsPush()) st.stage = 'held'; else open(); }
+  if (a.name === 'close') { st.stage = 'shut'; if (on.pose === 'lie') start('lay'); } else if (a.name === 'fly') st.stage = 'there'; else if (a.name === 'unlock') st.stage = 'free'; else if (a.name === 'press') { if (needsPush()) st.stage = 'held'; else open(); }
 }
-const needsPush = () => pick.trip === 'down' && M.tug(M.CABIN - M.SEA, st.lie * M.LIE, wideNow() ? M.SEAL.wide : M.SEAL.straw) > 0.05;
+const needsPush = () => on.trip === 'down' && M.tug(M.CABIN - M.SEA, st.lie * M.LIE, wideNow() ? M.SEAL.wide : M.SEAL.straw) > 0.05;
 function open() { st.stage = 'go'; st.t = 0; st.play = true; st.press = 1; touch(); }
 function next() {
-  if (st.act || !cur) return; if (st.stage === 'open') { st.loop = P.LOOP; start('close'); } else if (st.stage === 'shut') start('fly'); else if (st.stage === 'there') start('unlock'); else if (st.stage === 'free') start('press'); else open();
+  if (st.act || !cur || cur !== got.get(want())) return; if (st.stage === 'open') { st.loop = P.LOOP; start('close'); } else if (st.stage === 'shut') start('fly'); else if (st.stage === 'there') start('unlock'); else if (st.stage === 'free') start('press'); else open();
 }
 // Back to the open bottle, before the trip. Or, once the trip is made, to the locked bottle at its end.
-function reset(stage) { const up = pick.trip === 'up'; st.act = null; st.stage = stage; st.t = 0; st.play = false; st.press = 0; st.lie = stage !== 'open' && pick.pose === 'lie' ? 1 : 0; st.lid = stage === 'open' ? LID.stop : 0; st.loop = stage === 'open' || stage === 'free' ? P.LOOP : 0; st.high = (stage === 'open' || stage === 'shut') === up ? 0 : 1; shot.key = ''; touch(); }
+function reset(stage) { const up = on.trip === 'up'; st.act = null; st.stage = stage; st.t = 0; st.play = false; st.press = 0; st.lie = stage !== 'open' && on.pose === 'lie' ? 1 : 0; st.lid = stage === 'open' ? LID.stop : 0; st.loop = stage === 'open' || stage === 'free' ? P.LOOP : 0; st.high = (stage === 'open' || stage === 'shut') === up ? 0 : 1; shot.key = ''; touch(); }
 const place0 = { open: 'open', shut: 'shut', there: 'there', free: 'free', held: 'free', go: 'free' };
-function choose(k, v) { if (pick[k] === v) return; const stage = st.act ? { close: 'open', lay: 'shut', fly: 'shut', unlock: 'there', press: 'free' }[st.act.name] : st.stage; pick[k] = v; const e = load(want()), then = () => { if (e !== got.get(want())) return; cur = e; reset(k === 'trip' ? 'open' : place0[stage]); }; if (e.run) then(); else { cur = cur || null; e.ready.then(then); } sync(); touch(); }
+const show = (e) => { cur = e; Object.assign(on, pick); };
+function choose(k, v) { if (pick[k] === v) return; const stage = st.act ? { close: 'open', lay: 'shut', fly: 'shut', unlock: 'there', press: 'free' }[st.act.name] : st.stage; pick[k] = v; const e = load(want()), then = () => { if (e !== got.get(want())) return; show(e); reset(k === 'trip' ? 'open' : place0[stage]); }; if (e.run) then(); else e.ready.then(then); sync(); touch(); }
 
 // ---- the panel
 const shown = {}, set = (id, text) => { if (shown[id] !== text) { shown[id] = text; $(id).textContent = text; } };
@@ -120,14 +122,14 @@ function sync() {
   const i = Math.round(st.z), rate = rateAt(st.z), zi = $('zoom'); if (cur) aim(); const bar = cur ? scaleBar() : ''; if (Math.abs(zi.value - st.z) > 0.0015) zi.value = st.z; zi.style.setProperty('--v', (st.z / LAST * 100) + '%'); const said = `${NAMES[i]}, ${slowText(rate)}, scale bar ${bar}`; if (shown.said !== said) { shown.said = said; zi.setAttribute('aria-valuetext', said); }
   if (shown.stop !== i) { shown.stop = i; for (const b of $('stops').children) b.setAttribute('aria-current', String(+b.dataset.i === i)); [...$('zticks').children].forEach((t, k) => t.classList.toggle('on', k === i)); }
   for (const k in CHOICES) if (shown['c' + k] !== pick[k]) { shown['c' + k] = pick[k]; for (const b of $(k).children) b.setAttribute('aria-pressed', String(b.dataset.v === pick[k])); }
-  const go = st.stage === 'go', busy = st.act && (typeof doing[st.act.name] === 'string' ? doing[st.act.name] : doing[st.act.name][pick.trip]), wait = !cur || cur !== got.get(want()); set('next', wait ? 'One moment' : busy || action(st.stage, pick)); const off = String(!!(busy || wait)); if (shown.off !== off) { shown.off = off; $('next').setAttribute('aria-disabled', off); }
+  const go = st.stage === 'go', busy = st.act && (typeof doing[st.act.name] === 'string' ? doing[st.act.name] : doing[st.act.name][on.trip]), wait = !cur || cur !== got.get(want()); set('next', wait ? 'One moment' : busy || action(st.stage, on)); const off = String(!!(busy || wait)); if (shown.off !== off) { shown.off = off; $('next').setAttribute('aria-disabled', off); }
   set('time', slowText(rate)); const pl = st.play ? 'Pause' : 'Play'; if (shown.play !== pl) { shown.play = pl; $('play').setAttribute('aria-pressed', String(st.play)); $('play').setAttribute('aria-label', pl); } if (shown.can !== go) { shown.can = go; $('play').disabled = $('when').disabled = !go; }
   if (cur) {
     const m = now0 || moment(), run = cur.run, w = $('when'), u = go ? uOf(st.t, run.end) : 0; chart(); if (Math.abs(w.value - u) > 0.0006) w.value = u; w.style.setProperty('--v', (u * 100) + '%'); const c = go ? clockText(st.t) : 'not yet'; if (shown.whenV !== c) { set('whenV', c); w.setAttribute('aria-valuetext', go ? `${c} after the button` : c); }
     const mark = $('mark'); if (go !== shown.mk) { shown.mk = go; mark.toggleAttribute('hidden', !go); } if (go) { mark.style.setProperty('--x', u.toFixed(4)); mark.style.setProperty('--y', (run.y(m.p) / 48).toFixed(3)); }
-    const stage = st.act && st.act.name === 'fly' ? 'fly' : st.stage, [a, b] = caption(stage, pick, run.known, st.t); set('capTitle', a); set('capBody', b); for (const [c, v] of [['in', m.p], ['around', m.out]]) { const h = hue(share(v)); if (shown[c] !== h) { shown[c] = h; document.querySelector(`.nums .${c}`).style.setProperty('--air', h); } } numbers(m.p, m.out, m.spilled, stage).forEach(([v, k], n) => { set(`n${n + 1}v`, v); set(`n${n + 1}k`, k); });
+    const stage = st.act && st.act.name === 'fly' ? 'fly' : st.stage, [a, b] = caption(stage, on, run.known, st.t); set('capTitle', a); set('capBody', b); for (const [c, v] of [['in', m.p], ['around', m.out]]) { const h = hue(share(v)); if (shown[c] !== h) { shown[c] = h; document.querySelector(`.nums .${c}`).style.setProperty('--air', h); } } numbers(m.p, m.out, m.spilled, stage).forEach(([v, k], n) => { set(`n${n + 1}v`, v); set(`n${n + 1}k`, k); });
   }
-  set('note', note(i, pick)); writeHash();
+  set('note', note(i, on)); writeHash();
 }
 let hashAt = 0, hashLate = 0;
 function writeHash() { const now = performance.now(); if (now - hashAt < 400) { clearTimeout(hashLate); hashLate = setTimeout(writeHash, 420); return; } hashAt = now; const h = `#z=${st.z.toFixed(2)}&case=${want()}${st.stage === 'go' && !st.play ? `&t=${st.t.toFixed(4)}` : ''}`; if (location.hash !== h) history.replaceState(null, '', h); }
@@ -180,9 +182,9 @@ cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(); });
 addEventListener('resize', measure); document.fonts?.ready.then(measure);
 
 const from = readHash(); { const k = +new URLSearchParams(location.search).get('res'); if (k > 0) fixedScale = k; }
-const ready = (async () => { if (!gl) { fail('This browser does not offer WebGL 2, so the 3D picture could not start.'); return; } const e = load(want()), [a] = await Promise.all([grab('lid'), e.ready]); parts = lidParts(a); picture = scene(gl, parts); cur = e; if (from === null) reset('open'); else { reset('free'); open(); st.play = false; st.t = Math.min(from, e.run.end); finger(); } measure(); })(); ready.catch((e) => { console.error(e); fail(); });
+const ready = (async () => { if (!gl) { fail('This browser does not offer WebGL 2, so the 3D picture could not start.'); return; } const e = load(want()), [a] = await Promise.all([grab('lid'), e.ready]); parts = lidParts(a); picture = scene(gl, parts); show(e); if (from === null) reset('open'); else { reset('free'); open(); st.play = false; st.t = Math.min(from, e.run.end); finger(); } measure(); })(); ready.catch((e) => { console.error(e); fail(); });
 sync(); measure();
 // for the tests: any stage and moment at once, and a redraw that waits for the graphics card
 window.__bottle = { st, pick, view, drawn, model: M, play: P, ready, rateAt, next, choose, turn, free: () => free, get cur() { return cur; }, get busy() { return !!(fly || st.play || st.act); }, get broken() { return broken; }, get scale() { return fixedScale || scale; }, get now() { return now0; },
   redraw() { if (broken) return; draw(); sync(); gl.finish(); }, step(dt) { if (st.act) advance(dt); else if (st.stage === 'go' && st.play) run1(dt); draw(); sync(); gl.finish(); },
-  async set(o = {}) { await ready; st.yaw = st.tilt = 0; for (const k in CHOICES) if (o[k]) pick[k] = o[k]; cur = await load(want()).ready; if (o.stage) reset(o.stage === 'go' ? 'free' : o.stage); if (o.stage === 'go') { open(); st.play = false; } if ('t' in o) { st.t = o.t; finger(); } if ('play' in o) st.play = o.play; for (const k of ['z', 'high', 'lie', 'loop', 'press', 'yaw', 'tilt']) if (k in o) st[k] = o[k]; if ('cover' in o) st.lid = o.cover; fly = null; draw(); sync(); gl.finish(); } };
+  async set(o = {}) { await ready; st.yaw = st.tilt = 0; for (const k in CHOICES) if (o[k]) pick[k] = o[k]; show(await load(want()).ready); if (o.stage) reset(o.stage === 'go' ? 'free' : o.stage); if (o.stage === 'go') { open(); st.play = false; } if ('t' in o) { st.t = o.t; finger(); } if ('play' in o) st.play = o.play; for (const k of ['z', 'high', 'lie', 'loop', 'press', 'yaw', 'tilt']) if (k in o) st[k] = o[k]; if ('cover' in o) st.lid = o.cover; fly = null; draw(); sync(); gl.finish(); } };

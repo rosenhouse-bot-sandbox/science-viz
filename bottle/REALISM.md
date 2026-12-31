@@ -5,7 +5,9 @@ What the air, the water and the lid of a closed bottle do when the pressure arou
 ## A sealed bottle keeps its air
 
 - From the moment the lid is shut to the moment the seal lifts, the number of dots in the bottle does not change. Neither does their spacing, the air's color or the pressure that is shown.
+- The air in the straw is shut in as well. Until the gasket lifts off the straw's top, that air has the color and the pressure of the air in the bottle.
 - The bottle is steel. It does not swell in the air or shrink on the ground.
+- The dots show how dense the air is only if the eye looks through the same depth of air inside and outside. The slab of room air that is drawn is as deep as the bottle's far half is on average.
 - Outside, the dots spread out evenly as the cabin's pressure falls, and come closer as it rises. The outside air's color changes with them.
 - Before the lid is shut and after the pressures match, inside and outside have one color and one spacing.
 
@@ -23,7 +25,10 @@ What the air, the water and the lid of a closed bottle do when the pressure arou
 - The water in the bottle, in the straw, in the air, and on the tray and beyond adds up to what was filled in.
 - The level falls by what has left, and the straw's column is part of the water.
 - A bubble under the water lifts the surface above it by the bubble's own size.
+- A bubble that the water cuts off keeps its air. It rises, and is gone only when it reaches the surface or air that is joined to it.
 - After the water has settled, its surface is level, however the bottle lies.
+- Water runs out of a bottle on its side only while its surface is higher than the lower edge of the opening. The water below that edge stays in.
+- It is the same water in the bottle, in the straw and in the air, so it has one color.
 
 ## Water has weight, so it starts slowly and goes on after the push ends
 
@@ -33,6 +38,7 @@ What the air, the water and the lid of a closed bottle do when the pressure arou
 
 ## Once out, a drop follows gravity and the air's drag
 
+- A jet leaves as wide as the opening it comes out of.
 - A jet that goes up thins, breaks and falls back along nearly the same way. It cannot rise higher than its speed allows.
 - Drops hit what is in their way: the open cover, the top of the lid, the bottle's side, the tray. They do not pass through.
 - Where a drop lands it leaves water, and the water stays there.

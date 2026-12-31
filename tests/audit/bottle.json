@@ -251,6 +251,33 @@
     0.09,
     0.13
    ]
+  },
+  {
+   "name": "play-fall",
+   "note": "The spray comes down, played in real time from the seat. Expect drops to fall faster and faster, hit the lid and the tray, break up there and leave water.",
+   "before": "__bottle.set({ trip: 'up', lid: 'straw', fill: 'half', pose: 'stand', z: 0, t: 0.62, stage: 'go', play: true })",
+   "play": {
+    "from": 0.1,
+    "frames": 12
+   }
+  },
+  {
+   "name": "play-puff",
+   "note": "The wide lid opens in the air, played at the Bottle stop. Expect the dots inside to stream to the opening and to leave there as fast streaks, and the inside to lose dots only as they pass the opening.",
+   "before": "__bottle.set({ trip: 'up', lid: 'wide', fill: 'half', pose: 'stand', z: 1, t: 0, stage: 'go', play: true })",
+   "play": {
+    "from": 0.1,
+    "frames": 12
+   }
+  },
+  {
+   "name": "play-bubble",
+   "note": "The straw lid opens on the ground, played at the Bottle stop as the air reaches the straw's end. Expect the water in the straw to go down, then a bubble at its end that lifts the water.",
+   "before": "__bottle.set({ trip: 'down', lid: 'straw', fill: 'half', pose: 'stand', z: 1, t: 0.028, stage: 'go', play: true })",
+   "play": {
+    "from": 0.1,
+    "frames": 12
+   }
   }
  ]
 }

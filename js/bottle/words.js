@@ -1,5 +1,5 @@
 // Water bottle: every sentence and number on the page. Numbers come from the model or from what was worked out for the case.
-import * as M from './model.js?v=d6692ea0';
+import * as M from './model.js?v=649ac67d';
 export const STOPS = ['Seat', 'Bottle', 'Lid'];
 export const num = (v) => Math.round(v).toLocaleString('en-US'), psi = (p) => (p / M.PSI).toFixed(1), oz = (m3) => { const v = m3 / M.OZ; return v < 0.005 ? '0' : v < 0.095 ? v.toFixed(2) : v.toFixed(1); };
 export const FACTS = { gap: (M.SEA - M.CABIN) / M.PSI, feet: Math.round(M.CABIN_FT / 100) * 100, hold: (M.SEA - M.CABIN) * M.SEAL.wide.A / 4.44822 };      // psi; feet; pounds that the outside air presses a shut cover down with
@@ -10,8 +10,8 @@ export const CHOICES = {
 };
 export const action = (stage, o) => ({ open: 'Close and lock it', shut: o.trip === 'up' ? 'Take off' : 'Land', there: 'Unlock it', free: 'Press the button', held: 'Push the lid up', go: 'Open it again' })[stage];
 export const doing = { close: 'Closing', lay: 'Laying it down', fly: { up: 'Climbing', down: 'Coming down' }, unlock: 'Unlocking', press: 'Pressing' };
-const POUR = 0.2, POURS = ['Now it just pours', 'The pressures match. But the opening is under the water, so the rest runs out.'];      // s after which a full bottle on its side only pours
-// stage; o: the choices; k: what is known of this case: { fast: the air's top speed (m/s), quick: s until the pressures match, wet: s until water gets out, low: s until the straw’s water turns back or a bubble comes out of it }
+const POUR = 0.2, POURS = ['Now it just pours', 'The pressures match. But the water stands higher than the edge of the opening, so it runs out.'];      // s after which a full bottle on its side only pours
+// stage; o: the choices; k: what is known of this case: { fast: the air's top speed (m/s), quick: s until the pressures match, wet: s until water gets out, low: s until the straw’s water turns back or a bubble comes out of it, dry: s until no more water comes out of the straw }
 export function caption(stage, o, k, t) {
   const up = o.trip === 'up', thousandths = Math.max(1, Math.round(k.quick * 1000));
   if (stage === 'open') return up ? ['On the ground', 'The air in the bottle has the same pressure as the air around it.'] : [`Cruising`, `The cabin is kept at the pressure of a mountain ${num(FACTS.feet)} feet high. The air in the open bottle has it too.`];
@@ -22,7 +22,7 @@ export function caption(stage, o, k, t) {
   if (stage === 'held') return ['It stays shut', `The hook is off, but the outside air holds the lid down with ${FACTS.hold.toFixed(1)} pounds. The spring is too weak for that.`];
   const c = `${o.trip}-${o.lid}-${o.pose}`;
   if (c === 'up-straw-lie' && o.fill === 'full') return ['Water comes out', 'The straw’s end is under the water, so the air pushes water out through the straw. A full bottle has little air, so it stops soon.'];
-  if (c === 'up-straw-stand') return t < k.wet ? ['The air can’t get out', 'The straw’s end is under the water. So the air pushes the water up the straw.'] : ['So water comes out', o.fill === 'half' ? 'It sprays until the air inside has spread out as much as the cabin’s. A half full bottle has a lot of air, so it sprays a lot.' : 'It sprays until the air inside has spread out as much as the cabin’s. A full bottle has little air, so it stops soon.'];
+  if (c === 'up-straw-stand') return t < k.wet ? ['The air can’t get out', 'The straw’s end is under the water. So the air pushes the water up the straw.'] : t < k.dry ? ['So water comes out', `It sprays until the pressures nearly match. ${o.fill === 'half' ? 'A half full bottle has a lot of air, so it sprays a lot.' : 'A full bottle has little air, so it stops soon.'}`] : ['The spray is over', 'The little pressure that is left holds up the water in the straw.'];
   if (c === 'up-straw-lie') return ['Only air comes out', 'The straw’s end is above the water now. The air leaves through the straw.'];
   if (c === 'up-wide-lie' && o.fill === 'full') return t < POUR ? ['The water is in the way', 'Lying down, the water covers both openings. The air pushes it out.'] : POURS;
   if (up) return ['Just a puff', `The wide opening is above the water. The extra air leaves in ${thousandths} thousandths of a second, at up to ${num(k.fast * M.MPH / 10) * 10} mph.`];

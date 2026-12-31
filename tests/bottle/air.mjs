@@ -46,7 +46,7 @@ export class Dots {
       const g = this.list[m]; let p = [g.x, g.y, g.z], left = dt, turns = 0, out = false;
       while (left > 1e-9 && turns++ < 40) { const s = speed(p), k = Math.hypot(...s), h = Math.min(left, 0.6 * DX / (k + 1e-6)); p = [p[0] + s[0] * h, p[1] + s[1] * h, Math.abs(p[2] + s[2] * h)]; left -= h; if (f.wide && f.joined && p[1] > B.rim - 2e-4 && f.mdot > 0) { out = true; break; } if (!f.wide && f.mdot > 0 && Math.hypot(p[0] - M.VENT.x, p[1] - B.ceil, p[2]) < 0.8 * DX) { out = true; break; } }
       if (out) { this.gone.push({ id: g.id, t: f.t + dt - left, x: p[0], z: p[2], v: Math.abs(f.airSpeed) }); this.list.splice(m--, 1); continue; }
-      if (!(Math.hypot(...p) < 1)) p = [g.x, g.y, g.z]; p[1] = Math.min(p[1], B.rim - 3e-4); this.free(p); g.x = p[0]; g.y = p[1]; g.z = p[2];
+      if (!(Math.hypot(...p) < 1)) p = [g.x, g.y, g.z]; p[1] = Math.min(p[1], B.rim - 3e-4); this.free(p, dt); g.x = p[0]; g.y = p[1]; g.z = p[2];
     }
     // new ones with the air that comes in
     const r = this.rnd; if (f.mdot < 0) { this.owe += -f.mdot * dt / DOT / 2; while (this.owe > 1) { this.owe--; if (f.wide) { let x, z; do { x = -4e-3 + r() * 20e-3; z = r() * 12e-3; } while (M.holeAt(x, z) > -5e-4); this.add(x, B.rim - 4e-4 - r() * 2e-3, z, 1); } else this.add(M.VENT.x + (r() - 0.5) * 3e-3, B.ceil - 1e-3 - r() * 2e-3, r() * 1.5e-3, 2); } }
@@ -55,10 +55,11 @@ export class Dots {
   // a dot in the wall moves out of it
   wall(p) { const f = this.f, d = M.room(p[0], p[1], p[2], f.wide); if (d > -6e-4) { const e = 2e-4, a = M.room(p[0] + e, p[1], p[2], f.wide) - d, b = M.room(p[0], p[1] + e, p[2], f.wide) - d, c = M.room(p[0], p[1], p[2] + e, f.wide) - d, l = Math.hypot(a, b, c) || 1, m = d + 7e-4; p[0] -= a / l * m; p[1] -= b / l * m; p[2] = Math.abs(p[2] - c / l * m); } }
   // a dot that the water has reached moves to the nearest air
-  free(p) {
+  free(p, dt = 0) {
     const f = this.f; this.wall(p); this.wall(p);
     const i = Math.floor((p[0] - f.x0) / DX), j = Math.floor((p[1] - f.y0) / DX), k = Math.floor(p[2] / DX); if (f.kind[i + f.sx * k + f.L * j] === AIR) return; let best = 1e9, to = null;
     for (let R = 1; R <= 3 && !to; R++) for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) { const ii = i + a, jj = j + b, kk = k + c; if (ii < 0 || jj < 0 || kk < 0 || ii >= f.nx || jj >= f.ny || kk >= f.nz) continue; if (f.kind[ii + f.sx * kk + f.L * jj] !== AIR) continue; const lim = (v, lo) => M.clamp(v, lo + 0.15 * DX, lo + 0.85 * DX), g = [lim(p[0], f.x0 + ii * DX), lim(p[1], f.y0 + jj * DX), lim(p[2], kk * DX)], m = (g[0] - p[0]) ** 2 + (g[1] - p[1]) ** 2 + (g[2] - p[2]) ** 2; if (m < best) { best = m; to = g; } }
     if (to) { p[0] = to[0]; p[1] = to[1]; p[2] = to[2]; this.wall(p); this.wall(p); }
+    else { p[0] += f.up[0] * 0.25 * dt; p[1] += f.up[1] * 0.25 * dt; this.wall(p); }      // none near: a small bubble, which rises
   }
 }

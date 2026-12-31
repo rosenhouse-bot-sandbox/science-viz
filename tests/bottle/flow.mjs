@@ -8,6 +8,7 @@
 import * as M from '../../js/bottle/model.js';
 const { B, G, RHO, R_AIR, GAMMA, T_ROOM, LID, CD, clamp } = M;
 export const DX = +(globalThis.process?.env.DX || 4e-3);
+const TEAR = Math.max(4, Math.round(1e-6 / (2 * DX ** 3)));      // cells of one half that hold 1 mL of air
 const PV = DX ** 3 / 8, ONE = 2 * PV, DEEP = 0.056;        // the water in one particle, and in it with its mirror picture; water further than DEEP under the surface hardly moves
 export const AIR = 0, WATER = 1, WALL = 2;
 export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -106,17 +107,17 @@ export class Flow {
         if (ww[c] > 0.02 && kind[c - sx] === AIR && !tag[c - sx]) { tag[c - sx] = t; stack[top++] = c - sx; } if (ww[c + sx] > 0.02 && kind[c + sx] === AIR && !tag[c + sx]) { tag[c + sx] = t; stack[top++] = c + sx; } }
       return { n, a, b, deep };
     };
-    let moved = 0, bubbles = 0;
+    let moved = 0, bubbles = 0, torn = 0;
     if (this.wide) { for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { const c = i + sx * k + L * this.top; if (kind[c] === AIR) { tag[c] = 1; stack[top++] = c; } } const r = flood(1); this.joined = this.steps ? r.a > 0 && r.deep > 0 : r.deep > 0; } else this.joined = false;
-    // the largest body of what was trapped air is still the trapped air. One at the straw's foot, or that broke off from it, is the bubble. Any other is a gap between particles (4), which closes
+    // the largest body of what was trapped air is still the trapped air. One at the straw's foot, or that broke off from it, is the bubble, and so is a piece of 1 mL or more that the water has cut off. Any other is a gap between particles (4), which closes
     let t = 9, main = 0, most = this.joined ? 1e9 : 0; const parts = []; for (let m = 0; m < cells.length; m++) { const c = cells[m]; if (kind[c] !== AIR || tag[c]) continue; tag[c] = t; stack[top++] = c; const r = flood(t); r.t = t; r.foot = this.feet.some((f) => tag[f] === t); const own = this.steps ? r.a : r.n; if (own > most) { most = own; main = t; } parts.push(r); if (++t > 250) t = 250; }
-    if (parts.length) { const to = new Uint8Array(256); for (let i = 0; i < 5; i++) to[i] = i; for (const r of parts) { to[r.t] = r.t === main ? 2 : (r.foot && this.z <= 0) || r.b > 0 ? 3 : 4; if (r.t === main) moved += r.b; else if (to[r.t] === 3) bubbles += r.n; } for (let m = 0; m < cells.length; m++) tag[cells[m]] = to[tag[cells[m]]]; }
+    if (parts.length) { const to = new Uint8Array(256); for (let i = 0; i < 5; i++) to[i] = i; for (const r of parts) { to[r.t] = r.t === main ? 2 : (r.foot && this.z <= 0) || r.b > 0 || r.a >= TEAR ? 3 : 4; if (r.t === main) moved += r.b; else if (to[r.t] === 3) { bubbles += r.n; torn += r.a; } } for (let m = 0; m < cells.length; m++) tag[cells[m]] = to[tag[cells[m]]]; }
     if (this.joined) for (let m = 0; m < cells.length; m++) { const c = cells[m]; if (tag[c] === 1 && c < L * this.j1) { moved += was[c] === 3 ? 1 : 0; tag[c] = 2; } }
     let gaps = 0; for (let m = 0; m < cells.length; m++) { const c = cells[m]; if (tag[c] === 4) { if (this.rest[c] > 3) gaps += this.rest[c] / 8; tag[c] = 0; kind[c] = WATER; this.phi[c] = -0.02 * DX; this.edge[c] = 0; } }      // a gap holds no gas: it counts as water that is missing
     let round = 0; if (bubbles) for (let m = 0; m < cells.length; m++) { const c = cells[m]; if (tag[c] === 3) round += this.rest[c] / 8; else if (kind[c] === WATER && (tag[c - 1] === 3 || tag[c + 1] === 3 || (c >= L && tag[c - L] === 3) || tag[c + L] === 3 || (c >= sx && tag[c - sx] === 3) || tag[c + sx] === 3)) round += Math.max(0, this.rest[c] - this.num[c]) / 8; }
     let chan = 0; if (this.wide && !this.joined) for (let m = 0; m < cells.length; m++) { const c = cells[m]; if (tag[c] === 1) chan += this.rest[c] / 8; else if (kind[c] === WATER && this.edge[c] && (tag[c + L] === 1 || tag[c - 1] === 1 || tag[c + 1] === 1 || (c >= sx && tag[c - sx] === 1) || tag[c + sx] === 1)) chan += Math.max(0, this.rest[c] - this.num[c]) / 8; }
     this.chan = 2 * chan * DX ** 3; if (!this.steps) this.chan0 = this.chan;      // the air from outside that has come down into the opening
-    this.gaps = 2 * gaps * DX ** 3; this.seen = 2 * round * DX ** 3; this.moved = moved; this.bubbles = bubbles; const f = this.feet.find((c) => kind[c] === AIR); this.footAir = f === undefined ? 0 : tag[f];
+    this.gaps = 2 * gaps * DX ** 3; this.seen = 2 * round * DX ** 3; this.moved = moved; this.bubbles = bubbles; this.torn = this.steps ? torn : 0; const f = this.feet.find((c) => kind[c] === AIR); this.footAir = f === undefined ? 0 : tag[f];
   }
   // The room for air in each layer of the wide opening, or the vent
   openings() {
@@ -135,6 +136,7 @@ export class Flow {
       g.p = g.m * R_AIR * g.T / g.V; };
     const pocket = { V: this.V, m: this.mass, T: this.T, p: this.pin }; bub.Q = 0;
     if (this.moved && bub.V > 0) { const f = clamp(this.moved / Math.max(1, this.moved + this.bubbles), 0, 1), m = bub.m * f, V = bub.V * f, T = (pocket.m * pocket.T + m * bub.T) / (pocket.m + m); pocket.m += m; pocket.V += V; pocket.T = T; pocket.p = pocket.m * R_AIR * T / pocket.V; bub.m -= m; bub.V -= V; if (f === 1) { bub.V = bub.m = 0; } }
+    if (this.torn) { const V = Math.min(pocket.V * 0.9, 2 * this.torn * DX ** 3), m = pocket.m * V / pocket.V; bub.T = (bub.m * bub.T + m * pocket.T) / (bub.m + m); bub.m += m; bub.V += V; bub.p = bub.m * R_AIR * bub.T / bub.V; pocket.m -= m; pocket.V -= V; this.torn = 0; }      // a piece that is cut off takes its air along
     // the grid and the sums drift apart a little; bring them together again
     if (bub.V > 0 && this.steps) { const want = this.seen, d = (want - bub.V) * Math.min(1, dt / (this.bubbles ? 6e-3 : 1e-3)); if (bub.V + d < 3e-7 && this.z > 0) { pocket.m += bub.m; pocket.V += bub.V; bub.V = bub.m = 0; pocket.p = pocket.m * R_AIR * pocket.T / pocket.V; } else { add(bub, 0, T_ROOM, d); } }
     if (this.steps) { const want = Math.max(0.3e-6, this.V0 + (this.n0 - this.n) * ONE - this.debt - this.gaps - bub.V - (this.joined ? 0 : this.chan - this.chan0)); add(pocket, 0, T_ROOM, (want - pocket.V) * Math.min(1, dt / 4e-3)); }
@@ -265,7 +267,7 @@ export class Flow {
   leave(x, y, z, a, b, c, vol) { this.nextId++; this.drops.push({ x0: x, y0: y, z0: z, a0: a, b0: b, c0: c, vol, t0: this.t }); }      // the page works out their flight
   drip() {                                                // water out of the straw's slot, and out of the vent
     const r = this.rnd, one = this.drops.length > 2500 ? 3e-8 : 1.5e-8, wave = (k) => Math.sin(k * 2.399 * 1.7) * 0.6 + Math.sin(k * 0.731 + 1.3) * 0.4;
-    while (this.pend > one) { this.pend -= one; const k = this.nextId * one / 6e-7, v = this.zv; this.leave(B.straw.x + (r() - 0.5) * 3.4e-3, B.rim + r() * v * 2e-4, (r() - 0.5) * 6e-3, v * (0.030 * wave(k) + 0.02 * (r() - 0.5)), v * (0.97 + 0.045 * wave(k + 9) + 0.03 * r()), v * (0.030 * wave(k * 1.3 + 4) + 0.02 * (r() - 0.5)), one); }
+    while (this.pend > one) { this.pend -= one; const k = this.nextId * one / 6e-7, v = this.zv; this.leave(B.straw.x + (r() - 0.5) * 1e-3, B.rim + r() * v * 2e-4, (r() - 0.5) * 9e-3, v * (0.030 * wave(k) + 0.02 * (r() - 0.5)), v * (0.97 + 0.045 * wave(k + 9) + 0.03 * r()), v * (0.030 * wave(k * 1.3 + 4) + 0.02 * (r() - 0.5)), one); }
     while (this.ventPend > 4e-9) { this.ventPend -= 4e-9; const v = Math.sqrt(2 * Math.max(0, this.pin - this.outside) / RHO); this.leave(M.VENT.x + (r() - 0.5) * 1.5e-3, B.ceil + 4e-3 + r() * v * 2e-4, (r() - 0.5) * 1.5e-3, v * 0.04 * (r() - 0.5), v * (0.95 + 0.05 * r()), v * 0.04 * (r() - 0.5), 4e-9); }
   }
   // One step of the whole. Returns how long it was.

@@ -1,6 +1,6 @@
 // Water bottle: the solid parts. The lid's parts come from bottle/data/lid.bin (tests/bottle/bake/lid.py made them); the steel bottle, the
 // two springs, the tray and the seat are built here. Meters, in the bottle's own frame. A part cut through the middle is stored as its far half.
-import * as M from './model.js?v=d6692ea0';
+import * as M from './model.js?v=649ac67d';
 const { B, LID } = M, TAU = 2 * Math.PI;
 export const SPIN = { cover: [LID.x, LID.y], button: [0.0384, 0.2152] }, PRESS = 4.2 * Math.PI / 180;
 export function lidParts(a) {

@@ -31,7 +31,7 @@ const PAGES = {
   saccade: { url: 'saccade/?res=0.3', slider: 'zoom', dir: 1, ready: () => !!window.__saccade && !!window.__saccade.frame, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
   jet: { url: 'jet/?res=0.2', slider: 'zoom', dir: 1, start: 1, ready: () => !!window.__jet && !!window.__jet.paths, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
   plasma: { url: 'plasma/?res=0.2', slider: 'zoom', dir: 1, start: 0, ready: () => !!window.__plasma, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
-  bottle: { url: 'bottle/?res=0.2#z=1&t=0', slider: 'zoom', dir: 1, start: 1, ready: () => !!window.__bottle && window.__bottle.st.stage === 'go' && !document.getElementById('play').disabled, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
+  bottle: { url: 'bottle/?res=0.2#z=0.6&t=0', slider: 'zoom', dir: 1, start: 0.6, ready: () => !!window.__bottle && window.__bottle.st.stage === 'go' && !document.getElementById('play').disabled, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
   balls: { url: 'balls/?res=0.2', slider: 'zoom', dir: 1, start: 0, ready: () => !!window.__balls, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
   holo: { url: 'holo/?res=0.2', slider: 'zoom', dir: 1, start: 1, ready: () => !!window.__holo && window.__holo.ready, timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },
   shadows: { url: 'shadows/?res=0.2', slider: 'zoom', dir: 1, start: 2, ready: () => !!window.__shadows && window.__shadows.still(), timed: true, same: (v, s) => Math.abs(v - s.z) < 0.004 },

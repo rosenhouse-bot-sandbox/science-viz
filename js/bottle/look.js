@@ -29,7 +29,7 @@ vec3 outside(vec3 d) {
     float n = fbm(p / 900.0, clamp(6.0 - log2(t / 900.0), 0.0, 5.0)), near = 1.0 - smoothstep(200.0, 2500.0, uAlt); vec3 land = mix(vec3(0.10, 0.17, 0.07), vec3(0.30, 0.27, 0.15), smoothstep(0.35, 0.65, n)), pave = vec3(0.24, 0.245, 0.25) * (0.85 + 0.3 * noise(p * 0.8) * clamp(lod - 3.0, 0.0, 1.0));
     float run = near * (1.0 - smoothstep(88.0, 90.0, abs(p.y + 50.0))); land = mix(land, pave, run); land = mix(land, vec3(0.85, 0.75, 0.25), run * (1.0 - smoothstep(0.25, 0.5, abs(p.y + 26.0)))); c = mix(land, low, 1.0 - exp(-t / mix(9000.0, 90000.0, up)));
   }
-  { float az = atan(d.x, -d.z), hill = 0.004 + 0.009 * noise(vec2(az * 9.0, 3.0)) + 0.004 * noise(vec2(az * 70.0, 7.0)); c = mix(c, vec3(0.13, 0.17, 0.15), smoothstep(hill + 0.0015, hill - 0.0015, y) * step(0.0, y) * (1.0 - smoothstep(20.0, 700.0, uAlt))); }      // trees past the runway
+  { float az = atan(d.x, -d.z), hill = 0.004 + 0.009 * noise(vec2(az * 9.0, 3.0)) + 0.004 * noise(vec2(az * 70.0, 7.0)); c = mix(c, vec3(0.13, 0.17, 0.15), smoothstep(hill + 0.0015, hill - 0.0015, y) * step(0.0, y) * (1.0 - smoothstep(8.0, 140.0, uAlt))); }      // trees past the runway
   float hc = 2600.0 - uAlt; if (hc * d.y > 0.0 && abs(hc) > 60.0) { float t = hc / d.y; if (t < 140000.0) { vec2 p = (uCam.xz + d.xz * t + vec2(-uGone, 0.0)) / 3800.0; float n = fbm(p, clamp(7.0 - log2(t / 2500.0), 0.0, 5.0)), n2 = fbm(p + 0.05, clamp(7.0 - log2(t / 2500.0), 0.0, 5.0)), k = smoothstep(0.47, 0.64, n) * exp(-t / 60000.0) * smoothstep(60.0, 500.0, abs(hc)); c = mix(c, vec3(0.86, 0.88, 0.92) * clamp(0.85 + (n - n2) * 3.0, 0.45, 1.1), k); } }
   float inside = 1.0 - smoothstep(60.0, 500.0, abs(hc)); return mix(c, vec3(0.74, 0.78, 0.83), 0.85 * inside);
 }
@@ -56,7 +56,7 @@ void main() {
   float lift = 1.0;
   if (uKind > 0.5 && uKind < 1.5) {      // the tray: a shadow under the bottle, and the water that has landed
     if (N.y > 0.9) { vec2 u = vP.xz; float s; if (uFoot.z > 0.5) { vec2 a = abs(u - vec2(uFoot.x, 0.0)) - vec2(0.13, 0.03); s = length(max(a, 0.0)); lift = mix(0.30, 1.0, smoothstep(0.0, 0.05, s)); } else { s = length(u - uFoot.xy); lift = mix(0.28, 1.0, smoothstep(0.030, 0.085, s)); }
-      vec4 w = texture(uWet, vec2((u.x + 0.25) / 0.48, (u.y + 0.17) / 0.34)); float wet = smoothstep(0.10, 0.22, w.r); if (wet > 0.0) { vec2 g = vec2(texture(uWet, vec2((u.x + 0.2507) / 0.48, (u.y + 0.17) / 0.34)).r - w.r, texture(uWet, vec2((u.x + 0.25) / 0.48, (u.y + 0.1707) / 0.34)).r - w.r); N = normalize(vec3(-g.x * 5.0, 1.0, -g.y * 5.0)); base = mix(base, base * vec3(0.50, 0.62, 0.74), wet); rough = mix(rough, 0.06, wet); } } }
+      vec4 w = texture(uWet, vec2((u.x + 0.25) / 0.48, (u.y + 0.17) / 0.34)); float wet = smoothstep(0.10, 0.22, w.r); if (wet > 0.0) { vec2 g = vec2(texture(uWet, vec2((u.x + 0.2507) / 0.48, (u.y + 0.17) / 0.34)).r - w.r, texture(uWet, vec2((u.x + 0.25) / 0.48, (u.y + 0.1707) / 0.34)).r - w.r); N = normalize(vec3(-g.x * 1.6, 1.0, -g.y * 1.6)); base = mix(base, base * vec3(0.62, 0.75, 0.84), wet); rough = mix(rough, 0.06, wet); } } }
   if (uKind > 1.5 && uKind < 2.5) base *= 0.92 + 0.16 * noise(vL.zy * 900.0);      // cloth
   if (uKind > 2.5 && (cap || dot(vT.xz, vL.xz) < -0.0001)) { base = vec3(0.34, 0.35, 0.37); metal = 0.6; }      // the paint is on the outside of the steel only
   float nl = max(dot(N, KEY), 0.0), wrap = 0.5 + 0.5 * dot(N, KEY), sky = 0.5 + 0.5 * N.y; float nv = max(dot(N, V), 0.0), F = 0.04 + 0.96 * pow(1.0 - nv, 5.0); vec3 R = reflect(-V, N), H = normalize(KEY + V);
@@ -71,7 +71,7 @@ void main() {
 // ---- the hollow of the bottle, seen through the cut: the water, the air, the steel behind them and the straw. One ray a pixel walks back from the cut.
 export const HOLLOW_FS = `#version 300 es
 ${COMMON}
-in vec3 vP, vN, vL, vT; out vec4 o; uniform vec3 uCam; uniform mat4 uM; uniform sampler3D uField; uniform vec4 uBox; uniform vec3 uCells; uniform float uWide, uIn, uOut, uBub, uColumn, uShift, uBlur, uMirror; uniform vec4 uChan;
+in vec3 vP, vN, vL, vT; out vec4 o; uniform vec3 uCam; uniform mat4 uM; uniform sampler3D uField; uniform vec4 uBox; uniform vec3 uCells; uniform float uWide, uIn, uTip, uBub, uColumn, uShift, uBlur, uMirror; uniform vec4 uChan;
 const float mm = 0.001;
 float box2(float r, float y, float R, float a, float b, float c) { vec2 w = vec2(r - (R - c), abs(y - (a + b) * 0.5) - ((b - a) * 0.5 - c)); return length(max(w, 0.0)) + min(max(w.x, w.y), 0.0) - c; }
 float hole(vec3 p) { return max(length(p.xz - vec2(8.0 * mm, 0.0)) - 12.0 * mm, p.x - 15.5 * mm); }
@@ -87,7 +87,7 @@ void main() {
   if (bore) {      // inside the straw, or in the slot over it: a column of water, or air
     float r = P.y > 238.0 * mm ? 7.5 * mm : 3.6 * mm, half1 = P.y > 238.0 * mm ? 7.5 * mm : sqrt(max(r * r - sx * sx, 0.0)); vec3 N = P.y > 238.0 * mm ? vec3(0.0, 0.0, 1.0) : normalize(vec3(-sx, 0.0, half1)); vec3 back = P.y > 232.5 * mm ? wallColor(P, N, d) : tube(P, N, d);
     float top = 6.0 * mm + uColumn, wet = smoothstep(-px, px, top - P.y); float g = uBlur > 9.0 * mm ? 0.5 : noise(vec2(sx * 900.0, (P.y - uShift) * 260.0)); vec3 w = back * 0.55 * exp(-THICK * (half1 + 10.0 * mm) * 1.6) + vec3(0.02, 0.25, 0.46) * (0.55 + 0.5 * mix(0.5, g, clamp(1.0 - uBlur / (6.0 * mm), 0.0, 1.0)));
-    vec3 a = back * 0.55 + airColor(uOut) * 0.16; col = mix(a, w, wet); col += 0.35 * smoothstep(2.0 * px, 0.0, abs(P.y - top)) * step(P.y, 0.2499) * step(8.0 * mm, uColumn); o = vec4(tone(col), 1.0); return;
+    vec3 a = back * 0.55 + airColor(uTip) * 0.16; col = mix(a, w, wet); col += 0.35 * smoothstep(2.0 * px, 0.0, abs(P.y - top)) * step(P.y, 0.2499) * step(8.0 * mm, uColumn); o = vec4(tone(col), 1.0); return;
   }
   float ds = 1.25 * mm, f0 = water(P), f = f0; bool wet = f < 0.0; float lim = 34.0; int bends = 0; vec3 p = P + d * 1e-5, last = p; bool hit = false; float gas = 0.0;
   for (int i = 0; i < 64; i++) {
@@ -99,7 +99,7 @@ void main() {
     if (bends < 4 && (g < 0.0) != wet) {      // through the water's surface: some light turns back, the rest bends
       float m = f / (f - g); n = p + d * s * clamp(m, 0.0, 1.0); vec3 N = slope(n); if (dot(N, d) > 0.0) N = -N; float eta = wet ? 1.333 : 0.75, c1 = -dot(N, d), k = 1.0 - eta * eta * (1.0 - c1 * c1);
       if (k < 0.0) { d = reflect(d, N); col += thru * 0.03; n += d * 0.3 * mm; }
-      else { float F = 0.02 + 0.98 * pow(1.0 - (wet ? sqrt(k) : c1), 5.0); vec3 R = reflect(d, N); col += thru * F * room(R) * 0.8; thru *= 1.0 - F; float hl = pow(max(dot(R, KEY), 0.0), 60.0); col += thru * hl * 0.7; d = refract(d, N, eta); n += d * 0.3 * mm; wet = !wet; }
+      else { float F = 0.02 + 0.98 * pow(1.0 - (wet ? sqrt(k) : c1), 5.0); vec3 R = reflect(d, N); col += thru * F * min(room(R), 0.42) * 0.8; thru *= 1.0 - F; float hl = pow(max(dot(R, KEY), 0.0), 60.0); col += thru * hl * 0.35; d = refract(d, N, eta); n += d * 0.3 * mm; wet = !wet; }
       bends++; g = water(n);
     }
     last = p; p = n; f = g;
@@ -107,7 +107,7 @@ void main() {
   if (!hit) col += thru * vec3(0.10, 0.12, 0.14);
   // the air's color is its pressure. In a bubble that color is the bubble's own
   float s = P.y < uChan.x ? uIn : uChan.y; float air = clamp(gas / (26.0 * mm), 0.0, 1.0); col = col * mix(1.0, 0.42, air) + airColor(s) * 0.27 * air;
-  float line = smoothstep(1.6 * px, 0.2 * px, abs(f0) * uBox.z / max(length(vec2(dFdx(f0), dFdy(f0))) / max(px, 1e-7) * uBox.z, 0.35)); col = mix(col, vec3(0.75, 0.90, 1.0), 0.55 * line * step(P.y, 0.2497));
+  float steep = length(vec2(dFdx(f0), dFdy(f0))) / max(px, 1e-7) * uBox.z, line = smoothstep(1.6 * px, 0.2 * px, abs(f0) * uBox.z / max(steep, 0.35)) * smoothstep(0.12, 0.45, steep); col = mix(col, vec3(0.75, 0.90, 1.0), 0.55 * line * step(P.y, 0.2497));
   o = vec4(tone(col), 1.0);
 }`;
 
@@ -120,7 +120,7 @@ void main() { vec4 a = uVP * vec4(aA, 1.0), b = uVP * vec4(aB, 1.0); vec2 pa = a
 export const DOT_FS = `#version 300 es
 ${COMMON}
 in vec2 vQ; in float vL; flat in vec2 vS; uniform float uR; out vec4 o;
-void main() { float d = length(vec2(vQ.x - clamp(vQ.x, 0.0, vL), vQ.y)), a = clamp(uR + 0.5 - d, 0.0, 1.0) * vS.y * (2.0 * uR / (2.0 * uR + vL * 0.8)) * 1.0; vec3 c = airColor(vS.x) * 0.20; o = vec4(tone(c) * a, a); }`;
+void main() { float d = length(vec2(vQ.x - clamp(vQ.x, 0.0, vL), vQ.y)), a = clamp(uR + 0.5 - d, 0.0, 1.0) * min(vS.y * 2.0 * uR / (2.0 * uR + vL * 0.8), 0.9); vec3 c = airColor(vS.x) * 0.20; o = vec4(tone(c) * a, a); }`;
 
 // ---- water in flight. First every drop adds its thickness to a map, then the map is lit as one skin, so that drops that touch run together
 export const DROP_VS = `#version 300 es
@@ -139,7 +139,7 @@ void main() {
   if (a > 0.0) {
     vec2 e = uInv * 1.0; float hx = texture(uDrops, u + vec2(e.x, 0.0)).r - texture(uDrops, u - vec2(e.x, 0.0)).r, hy = texture(uDrops, u + vec2(0.0, e.y)).r - texture(uDrops, u - vec2(0.0, e.y)).r; float m = min(h.r, 1.2), r = clamp(h.g / max(h.r, 1e-3) * 40.0, 0.6, 40.0);
     vec2 g = -vec2(hx, hy) * r * 0.55 / (0.35 + m); vec3 N = normalize(vec3(g, 1.0)); vec3 seen = texture(uScene, u - N.xy * uInv * r * 0.8).rgb, R = reflect(vec3(0.0, 0.0, -1.0), N); float F = 0.03 + 0.97 * pow(1.0 - N.z, 4.0);
-    vec3 w = seen * vec3(0.50, 0.74, 0.84) + vec3(0.02, 0.17, 0.27) * (0.62 + 0.40 * N.y) + tone(room(R) * (F * 0.9 + 0.06)) * 0.9 + pow(max(dot(R, KEY), 0.0), 24.0) * 0.8; c = mix(c, w, a * 0.94);
+    vec3 w = seen * vec3(0.30, 0.46, 0.46) + vec3(0.06, 0.38, 0.44) * (0.70 + 0.40 * N.y) + tone(room(R) * (F * 0.9 + 0.06)) * 0.9 + pow(max(dot(R, KEY), 0.0), 24.0) * 0.8; c = mix(c, w, a * 0.94);
   }
   o = vec4(c, 1.0);
 }`;

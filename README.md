@@ -1225,12 +1225,14 @@ was worked out beforehand for each of the 16 cases (`tests/bottle/bake.mjs`) and
 - **The air inside** is one body of gas with one pressure. It cools as it spreads and takes heat back from the walls in about a quarter of a second. Through an opening it goes as fast as the pressure drives it, up to 437 mph.
 - **The straw's water** is one column that is pushed from both ends. When it has all gone down, air blows into a bubble at the straw's end. An empty straw that fills passes the outside level by half its depth, as measured by [Lorenceau, Quéré, Ollitrault and Clanet 2002](https://arxiv.org/abs/physics/0106096). `tests/bottle/model.mjs` checks this.
 - **The spray** leaves with the speed the model gives it. The page then works out the flight of every drop, with the drag of the air, bounces off the cover and splashes where it lands.
-- **The size of a cube matters little.** With 3 mm cubes, {FINE} mL has left the half full bottle after 446 milliseconds, against 44.9 mL with 4 mm cubes.
+- **The size of a cube matters little.** With 3 mm cubes, 44.9 mL has left the half full bottle after 446 milliseconds, the same as with 4 mm cubes.
 
 ### What is simplified
 
 - The spring, the seal's stiffness and the small valve are our own estimates. The spring is set so that the cover opens as fast as in the film.
 - Inside sizes are read off the patent's drawings and photos.
+- The straw's water moves as one column, also when the bottle lies down. Real water would run out along the lower side of a straw that lies level.
+- Drops that fall close in front of the bottle are left out where its near half is cut away.
 - The straw's wall takes no room in the water, and the bottle does not stretch or squeeze.
 - The air inside moves toward an opening or away from it, without swirls. Its push on the water as wind is left out: at most a few hundred pascals, for a few thousandths of a second.
 - The air that blows out from under the cover is drawn as a jet that slows as it spreads. Real cabin air would also turn hazy for a moment as the moist air cools. The page does not draw that.
