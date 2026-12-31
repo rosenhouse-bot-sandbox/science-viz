@@ -164,7 +164,6 @@ export class Flow {
       else { this.zv = b; this.z = Math.min(this.zMax, this.z + b * h); if (this.z <= 0) { this.z = 0; if (b < 0) this.zv = 0; } q += b * As * h; }
       this.zLow = Math.min(this.zLow, this.z); this.zTop = Math.max(this.zTop, this.z);
     }
-    if (!this.wide && !this.open && pocket.p > outside) { vent = CD * M.VENT.area * Math.sqrt(2 * (pocket.p - outside) / RHO); this.ventOut += vent * dt; this.ventPend += vent * dt; }      // the vent is under water: water goes out of it
     this.V = pocket.V; this.mass = pocket.m; this.T = pocket.T; this.pin = pocket.p; this.strawQ = q / dt; this.mdot = m0 / dt; this.sdot = s0 / dt; this.ventQ = vent;
   }
   // How much higher the pressure at the rim, under the gasket, is than the pressure outside
@@ -197,7 +196,7 @@ export class Flow {
       f = ww[c + sx]; hz[m] = -1; z[m] = 0; if (f > 0) { o = c + sx; rhs -= f * w[o]; if (kind[o] === WATER) { dd += f; hz[m] = of[o]; z[m] = -f; } else if (kind[o] === AIR) { const g = f / clamp(phi[c] / (phi[c] - phi[o]), 0.12, 1); dd += g; rhs += g * k * pa[o]; } }
       f = wv[c]; ly[m] = -1; if (f > 0) { rhs += f * v[c]; if (c >= L) { o = c - L; if (kind[o] === WATER) { dd += f; ly[m] = of[o]; } else if (kind[o] === AIR) { const g = f / clamp(phi[c] / (phi[c] - phi[o]), 0.12, 1); dd += g; rhs += g * k * pa[o]; } } }
       f = wv[c + L]; hy[m] = -1; y[m] = 0; if (f > 0) { o = c + L; rhs -= f * v[o]; if (kind[o] === WATER) { dd += f; hy[m] = of[o]; y[m] = -f; } else if (kind[o] === AIR) { const g = f / clamp(phi[c] / (phi[c] - phi[o]), 0.12, 1); dd += g; rhs += g * k * pa[o]; } }
-      if (!this.edge[c]) { const full = this.rest[c]; if (full > 3) { const lack = 1 - this.num[c] / full; rhs -= (lack > 0 ? lack : Math.min(0, lack + 0.3)) * DX * full / 8 / Math.max(dt, 3e-3); } }      // water that has thinned out draws together again
+      if (!this.edge[c]) { const full = this.rest[c]; if (full > 3) { rhs -= Math.max(-0.3, 1 - this.num[c] / full) * DX * full / 8 / Math.max(dt, 1e-2); } }      // water that has thinned out draws together again, and water that has crowded spreads
       if (src && wet.includes(c)) rhs += src; if (leak && dry.includes(c)) rhs -= leak;
       d[m] = dd + 1e-9; b[m] = rhs; P[m] = p[c] * k;
     }

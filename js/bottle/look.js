@@ -39,8 +39,8 @@ void main() {
   float t = (-0.38 - uCam.z) / d.z; vec3 p = uCam + d * t; p.z = 0.0; vec2 w = p.xy - vec2(0.02, 0.43); float e = pane(w), s = uSoft + 0.0008;
   float h = p.y; c = vec3(0.60, 0.59, 0.57) * (0.55 + 0.30 * smoothstep(-0.2, 0.9, h)); c *= 1.0 - 0.10 * smoothstep(0.004 + s, 0.0, abs(h - 0.045)); c += vec3(0.32, 0.38, 0.46) * exp(-max(e, 0.0) * 14.0) * 0.55;
   c *= 1.0 - 0.45 * smoothstep(s, -s, h - 0.03) * 0.5; float ring = smoothstep(0.026 + s, 0.018 - s, e); c = mix(c, vec3(0.70, 0.69, 0.67) * (0.72 + 0.5 * smoothstep(0.16, -0.16, w.y)), ring * 0.8);
-  float slot = smoothstep(0.004 + s, -0.001 - s, e); c = mix(c, vec3(0.20, 0.21, 0.23), slot); float open = smoothstep(-0.006 + s, -0.010 - s, e); c = mix(c, outside(d) * 1.15, open);
-  vec3 dark = mix(vec3(0.010, 0.013, 0.022), airColor(uAir) * vec3(0.10, 0.10, 0.10) + 0.004, 0.9) * (0.8 + 0.5 * smoothstep(1.2, 0.0, length(q - uMid))); o = vec4(tone(mix(dark, c, uDim)), 1.0);
+  float slot = smoothstep(0.004 + s, -0.001 - s, e); c = mix(c, vec3(0.20, 0.21, 0.23), slot); float open = smoothstep(-0.006 + s, -0.010 - s, e); c = mix(c, uDim > 0.0 ? mix(vec3(0.62, 0.72, 0.84), outside(d), uDim) * 1.15 : vec3(0.71, 0.83, 0.97), open);
+  vec3 near = (airColor(uAir) * 0.24 + 0.10) * (0.82 + 0.30 * smoothstep(1.3, 0.0, length(q - uMid))) * 0.86 + c * 0.14; o = vec4(tone(mix(near, c, uDim)), 1.0);      // close by, the wall is out of focus and takes the color of the air in front of it
 }`;
 
 // ---- plastic, steel and cloth
@@ -65,7 +65,7 @@ void main() {
   float in0 = uCut > 0.0 ? mix(1.0, 0.62, smoothstep(0.0, 0.028, -vL.z)) : 1.0;      // deeper behind the cut is darker
   vec3 c = dif * (1.0 - metal) * lift * in0 + spec * (1.0 - metal) + room(R) * mix(F * (1.0 - rough) * 0.9, 1.0, metal) * mix(vec3(1.0), base, metal) * lift * mix(1.0, in0, 0.6);
   if (cap) c = base * (metal > 0.5 ? 0.62 : 0.80) + 0.02;
-  c *= uKind > 0.5 && uKind < 2.5 ? mix(uKind < 1.5 ? 0.20 : 0.06, 1.0, uDim) : 1.0; o = vec4(tone(c) + uGlow * vec3(0.16, 0.15, 0.10), uAlpha);
+  c *= uKind > 0.5 && uKind < 2.5 ? mix(uKind < 1.5 ? 0.62 : 0.45, 1.0, uDim) : 1.0; o = vec4(tone(c) + uGlow * vec3(0.16, 0.15, 0.10), uAlpha);
 }`;
 
 // ---- the hollow of the bottle, seen through the cut: the water, the air, the steel behind them and the straw. One ray a pixel walks back from the cut.
@@ -89,9 +89,9 @@ void main() {
     float top = 6.0 * mm + uColumn, wet = smoothstep(-px, px, top - P.y); float g = uBlur > 9.0 * mm ? 0.5 : noise(vec2(sx * 900.0, (P.y - uShift) * 260.0)); vec3 w = back * 0.55 * exp(-THICK * (half1 + 10.0 * mm) * 1.6) + vec3(0.02, 0.25, 0.46) * (0.55 + 0.5 * mix(0.5, g, clamp(1.0 - uBlur / (6.0 * mm), 0.0, 1.0)));
     vec3 a = back * 0.55 + airColor(uOut) * 0.16; col = mix(a, w, wet); col += 0.35 * smoothstep(2.0 * px, 0.0, abs(P.y - top)) * step(P.y, 0.2499) * step(8.0 * mm, uColumn); o = vec4(tone(col), 1.0); return;
   }
-  float ds = 1.25 * mm, f0 = water(P), f = f0; bool wet = f < 0.0; float lim = 34.0; int bends = 0; vec3 p = P + d * 1e-5; bool hit = false; float gas = 0.0;
+  float ds = 1.25 * mm, f0 = water(P), f = f0; bool wet = f < 0.0; float lim = 34.0; int bends = 0; vec3 p = P + d * 1e-5, last = p; bool hit = false; float gas = 0.0;
   for (int i = 0; i < 64; i++) {
-    float h = hollow(p); if (h > 0.2 * mm) { vec3 q = p; float e = 0.6 * mm; vec3 N = -normalize(vec3(hollow(q + vec3(e, 0, 0)) - hollow(q - vec3(e, 0, 0)), hollow(q + vec3(0, e, 0)) - hollow(q - vec3(0, e, 0)), hollow(q + vec3(0, 0, e)) - hollow(q - vec3(0, 0, e))) + 1e-7); col += thru * wallColor(p, N, d); hit = true; break; }
+    float h = hollow(p); if (h > 0.2 * mm) { vec3 far = p, near = last; for (int j = 0; j < 5; j++) { vec3 m = (far + near) * 0.5; if (hollow(m) > 0.2 * mm) far = m; else near = m; } p = far; vec3 q = p; float e = 0.6 * mm; vec3 N = -normalize(vec3(hollow(q + vec3(e, 0, 0)) - hollow(q - vec3(e, 0, 0)), hollow(q + vec3(0, e, 0)) - hollow(q - vec3(0, e, 0)), hollow(q + vec3(0, 0, e)) - hollow(q - vec3(0, 0, e))) + 1e-7); col += thru * wallColor(p, N, d); hit = true; break; }
     if (length(p.xz - vec2(20.0 * mm, 0.0)) < 4.5 * mm && p.y > 6.0 * mm && p.y < 231.0 * mm) { col += thru * tube(p, normalize(vec3(p.x - 20.0 * mm, 0.0, p.z)), d); hit = true; break; }
     if (p.z > 0.0004) { col += thru * room(d) * 0.18; hit = true; break; }
     float s = clamp(-h * 0.9, 0.5 * mm, ds); vec3 n = p + d * s; float g = water(n);
@@ -102,7 +102,7 @@ void main() {
       else { float F = 0.02 + 0.98 * pow(1.0 - (wet ? sqrt(k) : c1), 5.0); vec3 R = reflect(d, N); col += thru * F * room(R) * 0.8; thru *= 1.0 - F; float hl = pow(max(dot(R, KEY), 0.0), 60.0); col += thru * hl * 0.7; d = refract(d, N, eta); n += d * 0.3 * mm; wet = !wet; }
       bends++; g = water(n);
     }
-    p = n; f = g;
+    last = p; p = n; f = g;
   }
   if (!hit) col += thru * vec3(0.10, 0.12, 0.14);
   // the air's color is its pressure. In a bubble that color is the bubble's own
@@ -120,7 +120,7 @@ void main() { vec4 a = uVP * vec4(aA, 1.0), b = uVP * vec4(aB, 1.0); vec2 pa = a
 export const DOT_FS = `#version 300 es
 ${COMMON}
 in vec2 vQ; in float vL; flat in vec2 vS; uniform float uR; out vec4 o;
-void main() { float d = length(vec2(vQ.x - clamp(vQ.x, 0.0, vL), vQ.y)), a = clamp(uR + 0.5 - d, 0.0, 1.0) * vS.y * (2.0 * uR / (2.0 * uR + vL * 0.8)) * 1.0; vec3 c = airColor(vS.x) * 1.25; o = vec4(tone(c) * a, a); }`;
+void main() { float d = length(vec2(vQ.x - clamp(vQ.x, 0.0, vL), vQ.y)), a = clamp(uR + 0.5 - d, 0.0, 1.0) * vS.y * (2.0 * uR / (2.0 * uR + vL * 0.8)) * 1.0; vec3 c = airColor(vS.x) * 0.20; o = vec4(tone(c) * a, a); }`;
 
 // ---- water in flight. First every drop adds its thickness to a map, then the map is lit as one skin, so that drops that touch run together
 export const DROP_VS = `#version 300 es
@@ -139,7 +139,7 @@ void main() {
   if (a > 0.0) {
     vec2 e = uInv * 1.0; float hx = texture(uDrops, u + vec2(e.x, 0.0)).r - texture(uDrops, u - vec2(e.x, 0.0)).r, hy = texture(uDrops, u + vec2(0.0, e.y)).r - texture(uDrops, u - vec2(0.0, e.y)).r; float m = min(h.r, 1.2), r = clamp(h.g / max(h.r, 1e-3) * 40.0, 0.6, 40.0);
     vec2 g = -vec2(hx, hy) * r * 0.55 / (0.35 + m); vec3 N = normalize(vec3(g, 1.0)); vec3 seen = texture(uScene, u - N.xy * uInv * r * 0.8).rgb, R = reflect(vec3(0.0, 0.0, -1.0), N); float F = 0.03 + 0.97 * pow(1.0 - N.z, 4.0);
-    vec3 w = seen * vec3(0.34, 0.60, 0.70) + vec3(0.17, 0.52, 0.64) * (0.62 + 0.30 * N.y) + tone(room(R) * (F * 0.9 + 0.06)) * 0.9 + pow(max(dot(R, KEY), 0.0), 24.0) * 0.8; c = mix(c, w, a * 0.94);
+    vec3 w = seen * vec3(0.50, 0.74, 0.84) + vec3(0.02, 0.17, 0.27) * (0.62 + 0.40 * N.y) + tone(room(R) * (F * 0.9 + 0.06)) * 0.9 + pow(max(dot(R, KEY), 0.0), 24.0) * 0.8; c = mix(c, w, a * 0.94);
   }
   o = vec4(c, 1.0);
 }`;

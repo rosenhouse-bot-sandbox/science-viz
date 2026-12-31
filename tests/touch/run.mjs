@@ -37,6 +37,7 @@ const PAGES = {
   jet: { url: 'jet/?res=0.2', ready: () => !!window.__jet && !!window.__jet.st, own: { zoom: '__jet' } },
   plasma: { url: 'plasma/?res=0.2', ready: () => !!window.__plasma && !!window.__plasma.st, own: { zoom: '__plasma' } },
   balls: { url: 'balls/?res=0.2', ready: () => !!window.__balls && !!window.__balls.st, own: { zoom: '__balls' } },
+  bottle: { url: 'bottle/?res=0.2#z=1&t=0.1', ready: () => !!window.__bottle && window.__bottle.st.stage === 'go' && !document.getElementById('when').disabled, own: { zoom: '__bottle' } },      // t: the lid is open, so that the time slider works
   holo: { url: 'holo/?res=0.2', ready: () => !!window.__holo && window.__holo.ready, own: { zoom: '__holo' } },
   shadows: { url: 'shadows/?res=0.2', ready: () => !!window.__shadows && window.__shadows.still(), own: { zoom: '__shadows' } },
   gears: { url: 'gears/', ready: () => document.querySelectorAll('input[type=range]').length > 0 },

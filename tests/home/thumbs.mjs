@@ -19,6 +19,7 @@ const SHOTS = {
   engine: { url: 'engine/', clip: [390, 110, 870], wait: 15000 },
   jet: { url: 'jet/#z=1', hide: '.labels, .scalebar', clip: [395, 90, 880], wait: 9000 },
   plasma: { url: 'plasma/?res=1', hide: '.scalebar', clip: [400, 66, 880], wait: 9000 },
+  bottle: { url: 'bottle/?res=1#z=0&t=0.55', hide: '.scalebar', clip: [430, 60, 850], wait: 5000 },
   balls: { url: 'balls/?res=1#z=0.62', hide: '.scalebar', clip: [430, 175, 850], wait: 5000 },
   holo: { url: 'holo/#z=1', hide: '.scalebar, .scenes', clip: [430, 80, 860], wait: 9000 },
   shadows: { url: 'shadows/#z=2.75', hide: '.scalebar', clip: [400, 120, 880], wait: 9000 },

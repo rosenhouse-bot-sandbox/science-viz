@@ -1,6 +1,6 @@
 // Water bottle: the solid parts. The lid's parts come from bottle/data/lid.bin (tests/bottle/bake/lid.py made them); the steel bottle, the
 // two springs, the tray and the seat are built here. Meters, in the bottle's own frame. A part cut through the middle is stored as its far half.
-import * as M from './model.js';
+import * as M from './model.js?v=d6692ea0';
 const { B, LID } = M, TAU = 2 * Math.PI;
 export const SPIN = { cover: [LID.x, LID.y], button: [0.0384, 0.2152] }, PRESS = 4.2 * Math.PI / 180;
 export function lidParts(a) {
@@ -52,6 +52,8 @@ export function coverSpring(th) {
   const side = (s) => { const l = [[hx + r * Math.cos(a0) + 0.011 * Math.sin(-a0), hy + r * Math.sin(a0) - 0.0108, s * COIL.z1]], n = 64; for (let i = 0; i <= n; i++) { const g = a0 - total * i / n; l.push([hx + r * Math.cos(g), hy + r * Math.sin(g), s * (COIL.z1 + (COIL.z0 - COIL.z1) * i / n)]); } const g = a0 - total, e = [Math.sin(g), -Math.cos(g)]; l.push([hx + r * Math.cos(g) + 0.017 * e[0], hy + r * Math.sin(g) + 0.017 * e[1], s * COIL.z0]); return l; };
   return [...side(-1), ...side(1).reverse()];
 }
+// the pin that the near coil sits on. Like the springs it is drawn whole, in front of the cut
+export function hingePin(r = 2.2e-3, z = 23e-3, seg = 20) { const [x, y] = SPIN.cover, pos = [], nor = [], idx = []; for (let k = 0; k <= seg; k++) { const a = TAU * k / seg, c = Math.cos(a), s = Math.sin(a); for (const [d, m, n] of [[0, 1, 0], [z - 4e-4, 1, 0], [z, 0.82, 0.7], [z, 0.82, 1]]) { pos.push(x + r * m * c, y + r * m * s, d); nor.push(c * (1 - n), s * (1 - n), n); } } const m = pos.length / 3; pos.push(x, y, z); nor.push(0, 0, 1); for (let k = 0; k < seg; k++) { const a = 4 * k, b = a + 4; for (const j of [0, 1]) idx.push(a + j, b + j, a + j + 1, b + j, b + j + 1, a + j + 1); idx.push(a + 3, b + 3, m); } return { pos: Float32Array.from(pos), nor: Float32Array.from(nor), idx: Uint16Array.from(idx), open: idx.length }; }
 export function buttonSpring(th) { const x0 = 0.0314, x1 = 0.0372 - Math.tan(th) * 0.006, path = [], n = 90, T = 4.5; for (let i = 0; i <= n; i++) { const f = i / n, g = TAU * T * f; path.push([x0 + (x1 - x0) * f, 0.2214 + 3.1e-3 * Math.cos(g), 3.1e-3 * Math.sin(g)]); } return path; }
 // ---- the tray and the seat: boxes with rounded edges
 export function slab(x0, x1, y0, y1, z0, z1, round, edge, lean = 0) {

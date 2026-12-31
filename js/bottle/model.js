@@ -27,7 +27,7 @@ export function room(x, y, z, wide = true) {
 }
 export const HOLE_AREA = (() => { let n = 0; const s = 0.1 * mm; for (let x = -5 * mm; x < 21 * mm; x += s) for (let z = -13 * mm; z < 13 * mm; z += s) if (holeAt(x + s / 2, z + s / 2) < 0) n++; return n * s * s; })();
 export const HOLE_EDGE = (() => { const { r, x, flat } = B.hole, c = (flat - x) / r, a = Math.acos(c); return r * (2 * Math.PI - 2 * a) + 2 * r * Math.sin(a); })();
-export const VENT = { x: 6 * mm, r: 1.5 * mm, area: Math.PI * (1.5 * mm) ** 2, pad: 20e-6 };      // the straw lid's air hole, and the patch of gasket over it
+export const VENT = { x: 6 * mm, r: 1.5 * mm, area: Math.PI * (1.0 * mm) ** 2, pad: 20e-6 };      // the straw lid's air hole, what its small flap lets through (our estimate), and the patch of gasket over it
 export const STRAW_AREA = Math.PI * B.straw.r ** 2, SLOT_EDGE = 2 * (B.straw.slotW + 4.5 * mm);
 
 // ---- how full. The surface is flat and level, so tipped by `tilt` it is a slanted plane in the bottle's frame:

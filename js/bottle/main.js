@@ -1,20 +1,20 @@
 // Water bottle: the controller. The visitor closes the bottle, flies, unlocks it and presses the button. From then on the page plays what
 // was worked out for this case (play.js). One number, the zoom, sets how close the picture is and how much slower than real it runs. While the
 // zoom moves, time waits.
-import * as M from './model.js';
-import * as P from './play.js';
-import { lidParts } from './parts.js';
-import { scene } from './scene.js';
-import { STOPS as NAMES, CHOICES, action, doing, caption, numbers, note, timeText, slowText, clockText, num, psi } from './words.js';
-import { gamepad } from '../gamepad/gamepad.js';
-import { touchSliders } from '../touch/slider.js';
-const STAMP = '';
+import * as M from './model.js?v=d6692ea0';
+import * as P from './play.js?v=d6692ea0';
+import { lidParts } from './parts.js?v=d6692ea0';
+import { scene } from './scene.js?v=d6692ea0';
+import { STOPS as NAMES, CHOICES, action, doing, caption, numbers, note, slowText, clockText } from './words.js?v=d6692ea0';
+import { gamepad } from '../gamepad/gamepad.js?v=d6692ea0';
+import { touchSliders } from '../touch/slider.js?v=d6692ea0';
+const STAMP = 'd6692ea0';
 const { clamp, mix, smooth, B, LID } = M, $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv = $('view'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
 
 // ---- the three scales, for a bottle that stands and for one that lies: what must fit in the free part of the screen (m), and where the camera looks
-const VIEWS = { stand: [{ w: 0.62, h: 0.80, at: [0.02, 0.30], yaw: 0.10, tilt: 0.09 }, { w: 0.20, h: 0.45, at: [0, 0.205], yaw: -0.13, tilt: 0.10 }, { w: 0.092, h: 0.088, at: [0.009, 0.2455], yaw: -0.16, tilt: 0.13 }], lie: [{ w: 0.62, h: 0.66, at: [0.02, 0.22], yaw: 0.10, tilt: 0.12 }, { w: 0.36, h: 0.27, at: [0.026, 0.085], yaw: -0.10, tilt: 0.10 }, { w: 0.092, h: 0.092, at: [-0.0695, 0.052], yaw: -0.12, tilt: 0.13 }] };
+const VIEWS = { stand: [{ w: 0.62, h: 0.80, at: [0.02, 0.30], yaw: 0.10, tilt: 0.09 }, { w: 0.20, h: 0.45, at: [0, 0.205], yaw: -0.13, tilt: 0.10 }, { w: 0.092, h: 0.088, at: [0.009, 0.2455], yaw: -0.16, tilt: 0.13 }], lie: [{ w: 0.62, h: 0.66, at: [0.02, 0.22], yaw: 0.10, tilt: 0.12 }, { w: 0.40, h: 0.28, at: [0.004, 0.09], yaw: -0.10, tilt: 0.10 }, { w: 0.092, h: 0.092, at: [-0.0695, 0.052], yaw: -0.12, tilt: 0.13 }] };
 const LAST = 2, TAN = Math.tan(13 * Math.PI / 180), RATE = [1, 0.04, 0.003];      // RATE: seconds of the event that go by in one second here
 const rateAt = (z) => { if (z < 0.02) return 1; const i = Math.min(LAST - 1, Math.floor(z)); return Math.exp(mix(Math.log(RATE[i]), Math.log(RATE[i + 1]), z - i)); };
 const HOLD = 450, BEND = 5.2;                              // ms after the zoom last moved before time runs again; how much finer the time slider is near the start
@@ -26,13 +26,7 @@ const fail = (text) => { broken = true; $('oops').hidden = false; if (text) $('o
 // ---- the cases
 const got = new Map(), want = () => P.nameOf(pick), url = (f) => new URL(`../../bottle/data/${f}.bin${STAMP ? `?v=${STAMP}` : ''}`, import.meta.url);
 const grab = async (f) => { const r = await fetch(url(f)); if (!r.ok) throw new Error(`${f}.bin did not load`); return P.inflate(await r.arrayBuffer()); };
-function load(name) { if (!got.has(name)) { const e = { run: null }; got.set(name, e); e.ready = grab(name).then((a) => { e.run = known(P.decode(a)); e.fl = P.flight(e.run); touch(); return e; }); e.ready.catch((x) => { got.delete(name); console.error(x); fail('A part of the page did not load.'); }); } return got.get(name); }
-// what the captions say about a case, taken from its numbers
-function known(run) {
-  const { t, p, wind, mdot, sdot, straw, hole, z, zv } = run.track, n = t.length, gap = Math.abs(run.inside - run.outside); let fast = 0, quick = run.end; for (let i = 0; i < n; i++) { if (mdot[i]) fast = Math.max(fast, Math.abs(wind[i])); if (quick === run.end && Math.abs(p[i] - run.outside) < 0.03 * gap) quick = t[i]; } if (!fast) fast = M.jetSpeed(Math.max(run.inside, run.outside), Math.min(run.inside, run.outside));
-  run.known = { fast, quick }; const shift = (run.shift = new Float32Array(n)), air = (run.air = new Float32Array(n)); for (let i = 0; i < n; i++) { shift[i] = z[i] + straw[i] / M.STRAW_AREA; if (i) air[i] = air[i - 1] + 0.5 * (sdot[i] + sdot[i - 1]) * (t[i] - t[i - 1]) / (1.2 * M.STRAW_AREA); } return run;
-}
-const across = (run, a, t) => { const T = run.track.t; let i = 0, j = T.length - 1; if (t >= T[j]) return a[j]; while (j - i > 1) { const m = (i + j) >> 1; if (T[m] <= t) i = m; else j = m; } return mix(a[i], a[j], clamp((t - T[i]) / (T[j] - T[i]), 0, 1)); };
+function load(name) { if (!got.has(name)) { const e = { run: null }; got.set(name, e); e.ready = grab(name).then(async (a) => { const run = P.known(P.decode(a)); e.fl = await P.flight(run); e.run = run; touch(); return e; }); e.ready.catch((x) => { got.delete(name); console.error(x); fail('A part of the page did not load.'); }); } return got.get(name); }
 let cur = null;                                            // the case on the screen: { run, fl }
 
 // ---- the water before the lid opens: a level sheet, however the bottle is held
@@ -56,7 +50,7 @@ function moment() {
 function picture1(m) {
   const { run, go, n } = m, f = shot.field && shot.field.length === run.N ? shot.field : (shot.field = new Uint8Array(run.N)), tilt = go ? run.tilt : tiltNow(), key = go ? `${run.name}${m.t}` : `${pick.lid}${pick.fill}${tilt.toFixed(4)}`;
   if (shot.key !== key) { shot.key = key; if (go) P.surface(run, m.t, f); else sheetAt(run, tilt, f); picture.setField(run, f); }
-  const rate = rateAt(st.z); blur = rate / 60; const s = { run: { ...run, tilt }, wide: wideNow(), lid: m.lid, loop: st.loop, button: st.press, alt: 11000 * st.high, gone: 42000 * st.high + (go ? 235 * m.t * st.high : 0), in: share(m.p), out: share(m.out), valve: go && !wideNow() && n.p < m.out - 60 && n.mdot < 0 ? 0.9e-3 : 0, column: go ? n.z : columnAt(tilt), shift: go ? across(run, run.shift, m.t) : 0, blurV: go ? Math.abs(n.zv) * blur : 0, wet: cur.fl.wet, wetN: 0, nDrops: 0, nDots: 0, dotR: 1, glow: st.act ? null : { there: 'loop', free: 'button', held: 'cover' }[st.stage], lit: 1 };
+  const rate = rateAt(st.z); blur = rate / 60; const s = { run: { ...run, tilt }, wide: wideNow(), lid: m.lid, loop: st.loop, button: st.press, alt: 11000 * st.high, gone: 42000 * st.high + (go ? 235 * m.t * st.high : 0), in: share(m.p), out: share(m.out), valve: go && !wideNow() && n.p < m.out - 60 && n.mdot < 0 ? 0.9e-3 : 0, column: go ? n.z : columnAt(tilt), shift: go ? P.across(run, run.shift, m.t) : 0, blurV: go ? Math.abs(n.zv) * blur : 0, wet: cur.fl.wet, wetN: 0, nDrops: 0, nDots: 0, dotR: 1, glow: st.act ? null : { there: 'loop', free: 'button', held: 'cover' }[st.stage], lit: 1 };
   s.chan = mix(s.in, s.out, go ? smooth(0.01, 0.2, m.lid) : st.stage === 'open' ? 1 : 0); if (go && wideNow() && n.joined) s.chan = mix(s.in, s.out, 0.5);
   if (go) { const w = cur.fl.wet; let a = 0, b = w.length; while (a < b) { const k = (a + b) >> 1; if (w[k].t <= m.t) a = k + 1; else b = k; } s.wetN = a; s.nDrops = P.dropsAt(cur.fl, m.t, blur, picture.drops.data); }
   const show = smooth(0.40, 0.95, st.z); if (show > 0.01) s.nDots = marks(m, s, show, blur); s.dotR = view.dotR; return s;
@@ -71,11 +65,11 @@ function marks(m, s, show, blur) {
   for (let i = 0; i < SPOTS.length; i += 3) {
     let x = SPOTS[i] * thin, y = (SPOTS[i + 1] - 0.2) * thin + 0.2, z = SPOTS[i + 2] * thin, X = x, Y = y, Z = z; if (z < -0.036) continue;
     if (V || Vb) { const dx = x - cx, dy = y - cy, r3 = Math.pow(dx * dx + dy * dy + z * z, 1.5), a = r3 + V, b = r3 + Vb; if (a < 1e-7 || b < 1e-7) continue; const f = Math.cbrt(a / r3), g = Math.cbrt(b / r3); X = cx + dx * g; Y = cy + dy * g; Z = z * g; x = cx + dx * f; y = cy + dy * f; z *= f; }
-    if (y < 0.002) continue; const [bx, by] = pl.back(x, y); if (by > -0.007 && by < 0.256 && Math.hypot(bx, z) < (by < 0.232 ? 0.0415 : 0.0375)) continue; if (m.lid < 1 && by >= 0.24 && by < 0.267 && bx > -0.03 && bx < 0.039 && z > -0.024) continue; const far = Math.hypot(x / 0.24, (y - 0.2) / 0.32); put(x, y, z, X, Y, Z, cOut, base * (1 - smooth(0.45, 1, far)));
+    if (y < 0.002) continue; const [bx, by] = pl.back(x, y); if (by > -0.007 && by < 0.256 && Math.hypot(bx, z) < (by < 0.232 ? 0.0415 : 0.0375)) continue; if (m.lid < 1 && by >= 0.24 && by < 0.267 && bx > -0.03 && bx < 0.039 && z > -0.024) continue; const far = Math.hypot(x / 0.24, (y - 0.2) / 0.32); if (far < 0.98) put(x, y, z, X, Y, Z, cOut, base * (1 - smooth(0.45, 1, far)));
   }
   if (go) {
     const A = lerpDots.a, Bb = lerpDots.b, na = P.puffAt(run, m.t, A), nb = P.puffAt(run, Math.max(0, m.t - blur), Bb), same = na === nb; for (let i = 0; i < na; i++) { const q = 3 * i, h = same ? Bb : A, [x, y] = pl.out(A[q], A[q + 1]), [X, Y] = pl.out(h[q], h[q + 1]); put(x, y, A[q + 2], X, Y, h[q + 2], cOut, base); }
-    if (n.sdot > 1e-6) { const gap = 0.7e-6 / M.STRAW_AREA, d = across(run, run.air, m.t), v = n.sdot / (1.2 * M.STRAW_AREA) * blur, L = 0.244 - n.z; for (let y = -(d % gap); y < L; y += gap) { const yy = B.rim - (y + gap); if (yy < B.straw.foot + n.z) continue; const top = Math.min(B.rim, yy + v), [x, Y0] = pl.out(B.straw.x, yy), [X, Y1] = pl.out(B.straw.x, top); put(x, Y0, -0.0015, X, Y1, -0.0015, cOut, base); } }
+    if (n.sdot > 1e-6) { const gap = 0.7e-6 / M.STRAW_AREA, d = P.across(run, run.air, m.t), v = n.sdot / (1.2 * M.STRAW_AREA) * blur, L = 0.244 - n.z; for (let y = -(d % gap); y < L; y += gap) { const yy = B.rim - (y + gap); if (yy < B.straw.foot + n.z) continue; const top = Math.min(B.rim, yy + v), [x, Y0] = pl.out(B.straw.x, yy), [X, Y1] = pl.out(B.straw.x, top); put(x, Y0, -0.0015, X, Y1, -0.0015, cOut, base); } }
   }
   return k;
 }
@@ -86,10 +80,10 @@ function aim() {
   const z = st.z, i = Math.min(LAST - 1, Math.floor(z)), f = z - i, need = (s) => Math.max(s.h, s.w * free.h / free.w) * H / free.h, of = (key) => { const a = VIEWS[key][i], b = VIEWS[key][i + 1], ha = need(a), hb = need(b), h = Math.exp(mix(Math.log(ha), Math.log(hb), f)), s = (ha - h) / (ha - hb || 1); return { h, x: mix(a.at[0], b.at[0], s), y: mix(a.at[1], b.at[1], s), yaw: mix(a.yaw, b.yaw, f), tilt: mix(a.tilt, b.tilt, f) }; };
   const a = of('stand'), b = of('lie'), k = smooth(0, 1, st.lie), q = {}; for (const c in a) q[c] = mix(a[c], b[c], k); const yaw = q.yaw + st.yaw, tilt = clamp(q.tilt + st.tilt, -0.02, 1.1), dist = q.h / (2 * TAN), back = [Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt)];
   view.height = q.h; view.k = H / q.h; view.cam = [q.x + back[0] * dist, q.y + back[1] * dist, back[2] * dist]; view.fw = back.map((v) => -v); view.rt = unit(cross(view.fw, [0, 1, 0])); view.up = cross(view.rt, view.fw); view.near = Math.max(0.01, dist * 0.12); view.far = dist + 3;
-  view.cx = (free.x + free.w / 2) / W * 2 - 1; view.cy = 1 - (free.y + free.h / 2) / H * 2; view.near2 = 1 - smooth(0.32, 0.80, z); view.dim = 1 - smooth(0.25, 0.95, z); view.dotR = clamp(Math.sqrt(free.w * free.h) * 0.0021, 1.0, 1.7) * cv.width / W;
+  view.cx = (free.x + free.w / 2) / W * 2 - 1; view.cy = 1 - (free.y + free.h / 2) / H * 2; view.near2 = 1 - smooth(0.32, 0.80, z); view.dim = 1 - smooth(0.25, 0.95, z); view.dotR = clamp(Math.sqrt(free.w * free.h) * 0.0021, 0.8, 1.7) * cv.width / W;
 }
 function sizeCanvas() { const dpr = Math.min(devicePixelRatio || 1, 2) * (fixedScale || scale), w = Math.max(2, Math.round(W * dpr)), h = Math.max(2, Math.round(H * dpr)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
-let now0 = null; function draw() { if (!cur || !picture) return; sizeCanvas(); aim(); now0 = moment(); picture.draw(view, picture1(now0)); }
+let now0 = null; const drawn = { z: 0, t: 0 }; function draw() { if (!cur || !picture) return; sizeCanvas(); aim(); now0 = moment(); picture.draw(view, picture1(now0)); drawn.z = st.z; drawn.t = st.stage === 'go' ? st.t : 0; }
 
 // ---- the story, one step after another
 const ACTS = { close: 1.1, lay: 0.9, fly: 5.5, unlock: 0.7, press: 0.22, stand: 0.9 };
@@ -127,7 +121,7 @@ function sync() {
   if (shown.stop !== i) { shown.stop = i; for (const b of $('stops').children) b.setAttribute('aria-current', String(+b.dataset.i === i)); [...$('zticks').children].forEach((t, k) => t.classList.toggle('on', k === i)); }
   for (const k in CHOICES) if (shown['c' + k] !== pick[k]) { shown['c' + k] = pick[k]; for (const b of $(k).children) b.setAttribute('aria-pressed', String(b.dataset.v === pick[k])); }
   const go = st.stage === 'go', busy = st.act && (typeof doing[st.act.name] === 'string' ? doing[st.act.name] : doing[st.act.name][pick.trip]), wait = !cur || cur !== got.get(want()); set('next', wait ? 'One moment' : busy || action(st.stage, pick)); const off = String(!!(busy || wait)); if (shown.off !== off) { shown.off = off; $('next').setAttribute('aria-disabled', off); }
-  set('time', rate > 0.95 ? 'real time' : `1 s = ${timeText(rate)}`); set('capPhase', slowText(rate)); set('capScale', NAMES[i]); const pl = st.play ? 'Pause' : 'Play'; if (shown.play !== pl) { shown.play = pl; $('play').setAttribute('aria-pressed', String(st.play)); $('play').setAttribute('aria-label', pl); } if (shown.can !== go) { shown.can = go; $('play').disabled = $('when').disabled = !go; }
+  set('time', slowText(rate)); const pl = st.play ? 'Pause' : 'Play'; if (shown.play !== pl) { shown.play = pl; $('play').setAttribute('aria-pressed', String(st.play)); $('play').setAttribute('aria-label', pl); } if (shown.can !== go) { shown.can = go; $('play').disabled = $('when').disabled = !go; }
   if (cur) {
     const m = now0 || moment(), run = cur.run, w = $('when'), u = go ? uOf(st.t, run.end) : 0; chart(); if (Math.abs(w.value - u) > 0.0006) w.value = u; w.style.setProperty('--v', (u * 100) + '%'); const c = go ? clockText(st.t) : 'not yet'; if (shown.whenV !== c) { set('whenV', c); w.setAttribute('aria-valuetext', go ? `${c} after the button` : c); }
     const mark = $('mark'); if (go !== shown.mk) { shown.mk = go; mark.toggleAttribute('hidden', !go); } if (go) { mark.style.setProperty('--x', u.toFixed(4)); mark.style.setProperty('--y', (run.y(m.p) / 48).toFixed(3)); }
@@ -136,8 +130,8 @@ function sync() {
   set('note', note(i, pick)); writeHash();
 }
 let hashAt = 0, hashLate = 0;
-function writeHash() { const now = performance.now(); if (now - hashAt < 400) { clearTimeout(hashLate); hashLate = setTimeout(writeHash, 420); return; } hashAt = now; const h = `#z=${st.z.toFixed(2)}&case=${want()}`; if (location.hash !== h) history.replaceState(null, '', h); }
-function readHash() { const q = new URLSearchParams(location.hash.slice(1)), c = (q.get('case') || '').split('-'); Object.keys(CHOICES).forEach((k, i) => { if (CHOICES[k].of.some(([v]) => v === c[i])) pick[k] = c[i]; }); if (q.has('z') && isFinite(+q.get('z'))) st.z = clamp(+q.get('z'), 0, LAST); }
+function writeHash() { const now = performance.now(); if (now - hashAt < 400) { clearTimeout(hashLate); hashLate = setTimeout(writeHash, 420); return; } hashAt = now; const h = `#z=${st.z.toFixed(2)}&case=${want()}${st.stage === 'go' && !st.play ? `&t=${st.t.toFixed(4)}` : ''}`; if (location.hash !== h) history.replaceState(null, '', h); }
+function readHash() { const q = new URLSearchParams(location.hash.slice(1)), c = (q.get('case') || '').split('-'); Object.keys(CHOICES).forEach((k, i) => { if (CHOICES[k].of.some(([v]) => v === c[i])) pick[k] = c[i]; }); if (q.has('z') && isFinite(+q.get('z'))) st.z = clamp(+q.get('z'), 0, LAST); const t = parseFloat(q.get('t')); return t >= 0 ? t : null; }
 
 // ---- time
 function measure() { W = innerWidth; H = innerHeight; const wide = W >= 900 || (W > H && H <= 520), pr = $('panel').getBoundingClientRect(); free = wide ? { x: pr.right + 8, y: 0, w: Math.max(80, W - pr.right - 8), h: H } : { x: 0, y: 0, w: W, h: Math.max(80, pr.top) }; touch(); }
@@ -185,10 +179,10 @@ gamepad({ look: { label: 'Turn the view', move(x, y, dt) { turn(x * 1.1 * dt, -y
 cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(); }); cv.addEventListener('webglcontextrestored', () => location.reload());
 addEventListener('resize', measure); document.fonts?.ready.then(measure);
 
-readHash(); { const k = +new URLSearchParams(location.search).get('res'); if (k > 0) fixedScale = k; }
-const ready = (async () => { if (!gl) { fail('This browser does not offer WebGL 2, so the 3D picture could not start.'); return; } const e = load(want()), [a] = await Promise.all([grab('lid'), e.ready]); parts = lidParts(a); picture = scene(gl, parts); cur = e; reset('open'); measure(); })(); ready.catch((e) => { console.error(e); fail(); });
+const from = readHash(); { const k = +new URLSearchParams(location.search).get('res'); if (k > 0) fixedScale = k; }
+const ready = (async () => { if (!gl) { fail('This browser does not offer WebGL 2, so the 3D picture could not start.'); return; } const e = load(want()), [a] = await Promise.all([grab('lid'), e.ready]); parts = lidParts(a); picture = scene(gl, parts); cur = e; if (from === null) reset('open'); else { reset('free'); open(); st.play = false; st.t = Math.min(from, e.run.end); finger(); } measure(); })(); ready.catch((e) => { console.error(e); fail(); });
 sync(); measure();
 // for the tests: any stage and moment at once, and a redraw that waits for the graphics card
-window.__bottle = { st, pick, view, model: M, play: P, ready, rateAt, next, choose, turn, free: () => free, get cur() { return cur; }, get busy() { return !!(fly || st.play || st.act); }, get broken() { return broken; }, get scale() { return fixedScale || scale; }, get now() { return now0; },
+window.__bottle = { st, pick, view, drawn, model: M, play: P, ready, rateAt, next, choose, turn, free: () => free, get cur() { return cur; }, get busy() { return !!(fly || st.play || st.act); }, get broken() { return broken; }, get scale() { return fixedScale || scale; }, get now() { return now0; },
   redraw() { if (broken) return; draw(); sync(); gl.finish(); }, step(dt) { if (st.act) advance(dt); else if (st.stage === 'go' && st.play) run1(dt); draw(); sync(); gl.finish(); },
-  async set(o = {}) { await ready; for (const k in CHOICES) if (o[k]) pick[k] = o[k]; cur = await load(want()).ready; if (o.stage) reset(o.stage === 'go' ? 'free' : o.stage); if (o.stage === 'go') { open(); st.play = false; } if ('t' in o) { st.t = o.t; finger(); } if ('play' in o) st.play = o.play; for (const k of ['z', 'high', 'lie', 'loop', 'lid', 'press', 'yaw', 'tilt']) if (k in o) st[k] = o[k]; fly = null; draw(); sync(); gl.finish(); } };
+  async set(o = {}) { await ready; st.yaw = st.tilt = 0; for (const k in CHOICES) if (o[k]) pick[k] = o[k]; cur = await load(want()).ready; if (o.stage) reset(o.stage === 'go' ? 'free' : o.stage); if (o.stage === 'go') { open(); st.play = false; } if ('t' in o) { st.t = o.t; finger(); } if ('play' in o) st.play = o.play; for (const k of ['z', 'high', 'lie', 'loop', 'press', 'yaw', 'tilt']) if (k in o) st[k] = o[k]; if ('cover' in o) st.lid = o.cover; fly = null; draw(); sync(); gl.finish(); } };

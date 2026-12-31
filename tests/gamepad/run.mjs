@@ -77,6 +77,10 @@ const PAGES = {
     path: 'plasma/?res=0.2', keys: ALL, ready: () => !!window.__plasma, before: () => { window.__plasma.st.play = false; },      // the right stick moves the finger on the glass, which is there only at the Globe scale
     look: () => { if (window.__plasma.st.z > 0) window.__plasma.set(0); return window.__plasma.F.dir.join(); }, zoom: () => window.__plasma.st.z, settle: () => { window.__plasma.st.play = false; window.__plasma.settle(); }, idle: () => !window.__plasma.busy, stage: () => (window.__plasma.busy ? null : Math.round(window.__plasma.st.z * 1000) / 1000),
   },
+  bottle: {
+    path: 'bottle/?res=0.2#z=1&t=0.1', keys: ALL, ready: () => !!window.__bottle && window.__bottle.st.stage === 'go' && !document.getElementById('play').disabled, before: () => { window.__bottle.st.play = false; },      // t: the lid is open, so that Play and the time slider work
+    look: () => [window.__bottle.st.yaw, window.__bottle.st.tilt].join(), zoom: () => window.__bottle.st.z, settle: () => { window.__bottle.st.play = false; window.__bottle.redraw(); }, idle: () => !window.__bottle.busy, stage: () => (window.__bottle.busy ? null : Math.round(window.__bottle.st.z * 1000) / 1000),
+  },
   balls: {
     path: 'balls/?res=0.2', keys: ALL, ready: () => !!window.__balls, before: () => { window.__balls.st.play = false; },      // the right stick pulls the lower ball, which can be done only down to the Air scale
     look: () => { if (window.__balls.st.z > 0) window.__balls.set(0); return window.__balls.S.balls.map((b) => b.p.join()).join(); }, zoom: () => window.__balls.st.z, settle: () => { window.__balls.st.play = false; window.__balls.settle(); }, idle: () => !window.__balls.busy, stage: () => (window.__balls.busy ? null : Math.round(window.__balls.st.z * 1000) / 1000),
