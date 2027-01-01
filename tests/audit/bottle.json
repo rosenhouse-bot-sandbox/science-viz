@@ -1,0 +1,283 @@
+{
+ "page": "bottle",
+ "query": "?res=1",
+ "about": "About half a second a frame in software. __bottle.set({ trip: 'up'|'down', lid: 'straw'|'wide', fill: 'half'|'full', pose: 'stand'|'lie', stage: 'open'|'shut'|'there'|'free'|'held'|'go', t, z, yaw, tilt, high, loop, press, cover }) is async and poses the page: z is the zoom, 0 to 2 (0 Seat, 1 Bottle, 2 Lid); t the time after the button was pressed, in seconds, for the stage 'go'; high is 0 on the ground and 1 in flight. __bottle.step(dt) lets dt seconds pass on the screen and draws.",
+ "ready": "window.__bottle && window.__bottle.now",
+ "settle": "__bottle.redraw()",
+ "text": "#panel",
+ "sizes": [
+  "desktop",
+  "phone"
+ ],
+ "sets": [
+  {
+   "name": "zoom",
+   "note": "From the seat to the lid with the bottle locked in the air. Expect one camera move, the near half to fade where it is, and the dots of air to come in everywhere at once.",
+   "js": "__bottle.set({ trip: 'up', lid: 'straw', fill: 'half', pose: 'stand', stage: 'there', z: {v} })",
+   "values": [
+    0,
+    0.15,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9,
+    1,
+    1.15,
+    1.3,
+    1.45,
+    1.6,
+    1.8,
+    2
+   ]
+  },
+  {
+   "name": "steps",
+   "note": "The story before the button. Expect each part to be where the words say, and the loop over the button until it is unlocked.",
+   "js": "__bottle.set({ trip: 'up', lid: 'straw', fill: 'half', pose: 'stand', z: 2, stage: '{v}' })",
+   "values": [
+    "open",
+    "shut",
+    "there",
+    "free"
+   ]
+  },
+  {
+   "name": "fly",
+   "note": "The climb. Expect the ground to drop away, clouds to pass and the outside air's color and dots to change, and nothing inside the bottle to change.",
+   "js": "__bottle.set({ trip: 'up', lid: 'straw', fill: 'half', pose: 'stand', z: 0.6, stage: 'shut', high: {v} })",
+   "values": [
+    0,
+    0.02,
+    0.05,
+    0.1,
+    0.2,
+    0.3,
+    0.5,
+    0.7,
+    0.9,
+    1
+   ]
+  },
+  {
+   "name": "spray",
+   "note": "The main case. Expect the water to rise in the straw, spray, slow and fall back, the level to fall by what has left, and the air inside to thin and change color.",
+   "js": "__bottle.set({ trip: 'up', lid: 'straw', fill: 'half', pose: 'stand', stage: 'go', z: 1, t: {v} })",
+   "values": [
+    0,
+    0.005,
+    0.01,
+    0.02,
+    0.03,
+    0.04,
+    0.05,
+    0.065,
+    0.08,
+    0.1,
+    0.15,
+    0.25,
+    0.5,
+    1.2
+   ]
+  },
+  {
+   "name": "spray-full",
+   "note": "Less air, so a shorter spray.",
+   "js": "__bottle.set({ trip: 'up', lid: 'straw', fill: 'full', pose: 'stand', stage: 'go', z: 1, t: {v} })",
+   "values": [
+    0,
+    0.005,
+    0.01,
+    0.02,
+    0.03,
+    0.04,
+    0.05,
+    0.065,
+    0.08,
+    0.1,
+    0.15,
+    0.25,
+    0.5,
+    1.2
+   ]
+  },
+  {
+   "name": "puff",
+   "note": "Air leaves through the wide opening and the water stays.",
+   "js": "__bottle.set({ trip: 'up', lid: 'wide', fill: 'half', pose: 'stand', stage: 'go', z: 1, t: {v} })",
+   "values": [
+    0,
+    0.005,
+    0.01,
+    0.02,
+    0.03,
+    0.04,
+    0.05,
+    0.065,
+    0.08,
+    0.1,
+    0.15,
+    0.25,
+    0.5,
+    1.2
+   ]
+  },
+  {
+   "name": "lying",
+   "note": "Water covers both openings and goes first, then pours.",
+   "js": "__bottle.set({ trip: 'up', lid: 'wide', fill: 'full', pose: 'lie', stage: 'go', z: 1, t: {v} })",
+   "values": [
+    0,
+    0.005,
+    0.01,
+    0.02,
+    0.03,
+    0.04,
+    0.05,
+    0.065,
+    0.08,
+    0.1,
+    0.15,
+    0.25,
+    0.5,
+    1.2
+   ]
+  },
+  {
+   "name": "landed",
+   "note": "Air bursts in through the straw and out of its end, and throws the water up.",
+   "js": "__bottle.set({ trip: 'down', lid: 'straw', fill: 'half', pose: 'stand', stage: 'go', z: 1, t: {v} })",
+   "values": [
+    0,
+    0.005,
+    0.01,
+    0.02,
+    0.03,
+    0.04,
+    0.05,
+    0.065,
+    0.08,
+    0.1,
+    0.15,
+    0.25,
+    0.5,
+    1.2
+   ]
+  },
+  {
+   "name": "landed-full",
+   "note": "The water in the straw is driven down, swings back and a little spills.",
+   "js": "__bottle.set({ trip: 'down', lid: 'straw', fill: 'full', pose: 'stand', stage: 'go', z: 1, t: {v} })",
+   "values": [
+    0,
+    0.005,
+    0.01,
+    0.02,
+    0.03,
+    0.04,
+    0.05,
+    0.065,
+    0.08,
+    0.1,
+    0.15,
+    0.25,
+    0.5,
+    1.2
+   ]
+  },
+  {
+   "name": "landed-lying",
+   "note": "The water in the opening is pushed in, splashes back and then pours.",
+   "js": "__bottle.set({ trip: 'down', lid: 'wide', fill: 'full', pose: 'lie', stage: 'go', z: 1, t: {v} })",
+   "values": [
+    0,
+    0.005,
+    0.01,
+    0.02,
+    0.03,
+    0.04,
+    0.05,
+    0.065,
+    0.08,
+    0.1,
+    0.15,
+    0.25,
+    0.5,
+    1.2
+   ]
+  },
+  {
+   "name": "seat",
+   "note": "The spray in real time from the seat. Expect a fountain that rises, falls back on the lid and wets the tray.",
+   "js": "__bottle.set({ trip: 'up', lid: 'straw', fill: 'half', pose: 'stand', stage: 'go', z: 0, t: {v} })",
+   "values": [
+    0.05,
+    0.1,
+    0.15,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9,
+    1,
+    1.2,
+    1.4,
+    1.6,
+    1.8
+   ]
+  },
+  {
+   "name": "lid",
+   "note": "The lid opens. Expect the hook to be off, the cover to turn about its pin, the coil to widen, and the cover to bounce off the loop.",
+   "js": "__bottle.set({ trip: 'up', lid: 'straw', fill: 'half', pose: 'stand', stage: 'go', z: 2, t: {v} })",
+   "values": [
+    0,
+    0.002,
+    0.004,
+    0.006,
+    0.009,
+    0.012,
+    0.016,
+    0.02,
+    0.025,
+    0.03,
+    0.04,
+    0.06,
+    0.09,
+    0.13
+   ]
+  },
+  {
+   "name": "play-fall",
+   "note": "The spray comes down, played in real time from the seat. Expect drops to fall faster and faster, hit the lid and the tray, break up there and leave water.",
+   "before": "__bottle.set({ trip: 'up', lid: 'straw', fill: 'half', pose: 'stand', z: 0, t: 0.62, stage: 'go', play: true })",
+   "play": {
+    "from": 0.1,
+    "frames": 12
+   }
+  },
+  {
+   "name": "play-puff",
+   "note": "The wide lid opens in the air, played at the Bottle stop. Expect the dots inside to stream to the opening and to leave there as fast streaks, and the inside to lose dots only as they pass the opening.",
+   "before": "__bottle.set({ trip: 'up', lid: 'wide', fill: 'half', pose: 'stand', z: 1, t: 0, stage: 'go', play: true })",
+   "play": {
+    "from": 0.1,
+    "frames": 12
+   }
+  },
+  {
+   "name": "play-bubble",
+   "note": "The straw lid opens on the ground, played at the Bottle stop as the air reaches the straw's end. Expect the water in the straw to go down, then a bubble at its end that lifts the water.",
+   "before": "__bottle.set({ trip: 'down', lid: 'straw', fill: 'half', pose: 'stand', z: 1, t: 0.028, stage: 'go', play: true })",
+   "play": {
+    "from": 0.1,
+    "frames": 12
+   }
+  }
+ ]
+}

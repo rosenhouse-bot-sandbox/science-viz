@@ -13,7 +13,7 @@ experience is and where its code lives.
 - Run it with `python3 -m http.server 8000` from the repository root. ES modules do not load from
   `file://`.
 - Each experience is self-contained: `rainbows/` (Rainbows), `vesicle/`, `optics/` (Optics workshop),
-  `dag/` (Graph layout), `maple/` (Japanese maple), `engine/` (Engine), `jet/` (Jet engine), `plasma/` (Plasma globe), `balls/` (Floating balls), `shadows/` (Colored shadows), `holo/` (Holotheater), `shoulder/` (Shoulder), `saccade/` (Overshoot saccades), `gears/` (Gear fidget) and `sky/` (Sun, Earth and Moon, two pages) have their own page, stylesheet (`css/`) and modules (`js/`). Do not change one while working on
+  `dag/` (Graph layout), `maple/` (Japanese maple), `engine/` (Engine), `jet/` (Jet engine), `plasma/` (Plasma globe), `balls/` (Floating balls), `bottle/` (Bottle on a plane), `shadows/` (Colored shadows), `holo/` (Holotheater), `shoulder/` (Shoulder), `saccade/` (Overshoot saccades), `gears/` (Gear fidget) and `sky/` (Sun, Earth and Moon, two pages) have their own page, stylesheet (`css/`) and modules (`js/`). Do not change one while working on
   another.
   The one thing they share is controller support, `js/gamepad/gamepad.js` and `css/gamepad.css`: each
   page gives it a short mapping onto its own camera, zoom and scale functions.
@@ -34,7 +34,7 @@ experience is and where its code lives.
 - The browser tests share `tests/lib/serve.mjs` (the web server, Playwright and the software-WebGL flags) and
   `tests/lib/pages.mjs` (every page of the site by name). A new page goes in `PAGES` in `pages.mjs`; then the
   iPad, touch, gamepad and Home Screen tests stop and say so until each has an entry for it.
-- Maple, Engine, Jet engine, Plasma globe, Floating balls, Colored shadows, Holotheater, Shoulder, Overshoot saccades, Gear fidget and Sun, Earth and Moon are version-stamped: every address that loads a
+- Maple, Engine, Jet engine, Plasma globe, Floating balls, Bottle on a plane, Colored shadows, Holotheater, Shoulder, Overshoot saccades, Gear fidget and Sun, Earth and Moon are version-stamped: every address that loads a
   file of one of these pages ends in `?v=...`, so that a browser never pairs a new file with an old cached copy
   of another. After changing a file one of these pages loads (the page's `js/` folder, stylesheet or `data/`, or a
   shared module the page imports, such as `js/gl/gl.js` or `js/touch/slider.js`), run `node tests/stamp.mjs`.
@@ -215,6 +215,13 @@ Before pushing:
   simulation does not show. Then `node tests/balls/page.mjs` (`--quick` for the desktop only; run it in parts, such as `desktop sweep` and `phone press`, to finish sooner). The one
   slider zooms and slows time together, and time waits while it moves; a hand that drags a ball is slowed with everything else. After changing any file under `js/balls/` or
   `css/balls.css`, run `node tests/stamp.mjs balls`.
+- For Bottle on a plane, run `node tests/bottle/model.mjs` (no browser, a few seconds) after changing the sizes, the lid, the solver, the data, the flight of
+  the drops or the text: it fails if water or air is lost, the lid does not open as in the film, a straw does not fill as measured, a dot or a drop is in the steel
+  or the tray, or a sentence is not so in its case. What happens after the press is worked out beforehand: after changing `js/bottle/model.js`, `tests/bottle/flow.mjs`
+  or `tests/bottle/air.mjs`, bake the 16 cases again (`bottle/data/README.md`, about 5 minutes on four cores). Do not edit the data by hand or fit it to a sentence.
+  After changing a part's shape in `tests/bottle/bake/lid.py`, run it with `check`. Then `node tests/bottle/page.mjs` (`--quick` for the desktop only; run it in parts,
+  such as `desktop press`, `desktop cases`, `desktop sweep` and `phone press`, to finish sooner). The one slider zooms and slows time together, and time waits while it moves.
+  One button does the next step of the story. After changing any file under `js/bottle/`, `css/bottle.css` or `bottle/data/`, run `node tests/stamp.mjs bottle`.
 - For Colored shadows, run `node tests/shadows/model.mjs` (no browser, about half a minute) after changing the lamps, the light, the colors, the
   person, the chip, the photons or the text: it fails if the three lamps are not white together, a shadow is not where a straight line from the lamp puts it or
   its edge is not as soft as the lamp makes it, a colored button's place is not lit by just those lamps, the wave in a chip has the wrong length or gains energy, more or
@@ -268,12 +275,12 @@ Before pushing:
   run `node tests/stamp.mjs sky`.
 - After changing `js/gamepad/`, `css/gamepad.css`, a page's `gamepad({ ... })` mapping, or which
   controls a page has, run `node tests/gamepad/run.mjs` (or with page names: `home`, `rainbows`,
-  `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `plasma`, `balls`, `shadows`, `holo`, `shoulder`, `saccade`, `gears`, `gearsmake`, `sky`, `skybeaches`, `deck`). It drives each page with a simulated Xbox
+  `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `plasma`, `balls`, `bottle`, `shadows`, `holo`, `shoulder`, `saccade`, `gears`, `gearsmake`, `sky`, `skybeaches`, `deck`). It drives each page with a simulated Xbox
   controller at 1280 × 800 and fails if the ring cannot reach a control, a stick, trigger or bumper
   does nothing, or the picture of the pad does not list exactly what the page maps. A new page
   needs a mapping, and an entry in `PAGES` there.
 - After changing how a page zooms, or what a finger on its picture does, run `node tests/pinch/run.mjs`
-  (or with page names: `maple`, `engine`, `jet`, `plasma`, `balls`, `shadows`, `vesicle`, `rainbows`, `shoulder`, `saccade`, `sky`, `skybeaches`). It puts two simulated fingers on the
+  (or with page names: `maple`, `engine`, `jet`, `plasma`, `balls`, `bottle`, `shadows`, `vesicle`, `rainbows`, `shoulder`, `saccade`, `sky`, `skybeaches`). It puts two simulated fingers on the
   picture at a phone size and fails if spreading them does not zoom in, the slider does not move with
   them, the browser zooms the whole page, or the zoom and the time move in the same frame. A pinch
   must go through the same state as the page's Zoom slider. It cannot stand in for a real phone.
@@ -283,14 +290,14 @@ Before pushing:
   worker does not keep, loads anything from another host but the web fonts, or does not work
   offline. A new page needs an entry in `PAGES` there.
 - After changing `css/slider.css`, `js/touch/slider.js`, or a page's sliders, run `node tests/touch/run.mjs` (or
-  with page names: `home`, `rainbows`, `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `plasma`, `balls`, `shadows`, `holo`, `shoulder`, `saccade`, `gears`, `gearsmake`, `sky`, `skybeaches`;
+  with page names: `home`, `rainbows`, `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `plasma`, `balls`, `bottle`, `shadows`, `holo`, `shoulder`, `saccade`, `gears`, `gearsmake`, `sky`, `skybeaches`;
   `--quick` for one slider a page). It works every slider with a finger at an iPad size, with and without reduced
   motion, and fails if a tap away from the knob does not take hold, jumps, turns back or ends away from the finger,
   a finger on the knob moves it, a drag does not follow or scrolls the panel, letting go does not send one `change`,
   or a mouse press on the line stops working. On every page it also fails if two quick taps can zoom the page, a
   long press can select text, or a `:hover` rule is outside `@media (hover:hover)`. Its touches are Chromium's, not iPad Safari's: look at a real iPad too.
 - After changing a page's layout, its panel or its controls, run `node tests/ipad/run.mjs` (or with page
-  names: `home`, `rainbows`, `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `plasma`, `balls`, `shadows`, `holo`, `shoulder`, `saccade`, `gears`,
+  names: `home`, `rainbows`, `vesicle`, `optics`, `graph`, `maple`, `engine`, `jet`, `plasma`, `balls`, `bottle`, `shadows`, `holo`, `shoulder`, `saccade`, `gears`,
   `gearsmake`, `sky`, `skybeaches`; `--quick` for the iPad Air only; `--shots` writes pictures to `tests/ipad/out/`). It opens the
   page with touch at eight iPad sizes, upright, sideways and in split view, and turns it without a reload. It
   fails if the page is wider than the screen, a control is off the screen or under something, a control is

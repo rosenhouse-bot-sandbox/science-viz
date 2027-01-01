@@ -338,8 +338,8 @@ Nothing is added to a page until a controller connects.
 | Left stick, D-pad | Move a gold ring between the page's controls. On a slider, left and right change it: one notch, then faster the longer it is held. With nowhere to go, the panel scrolls. |
 | A | Press the ringed control |
 | B | Close what is open (the picture of the pad, a dialog, a picked node), else back to the landing page |
-| Right stick | Rainbows, Vesicle fusion and Shoulder: turn the camera. Graph layout: pick out a node. Plasma globe: move the finger on the glass. Floating balls: pull the lower ball. Colored shadows: move the hand. |
-| Triggers | Zoom, as hard as they are pressed (Rainbows, Vesicle fusion, Japanese maple, Engine, Jet engine, Plasma globe, Floating balls, Colored shadows, Shoulder) |
+| Right stick | Rainbows, Vesicle fusion and Shoulder: turn the camera. Graph layout: pick out a node. Plasma globe: move the finger on the glass. Floating balls: pull the lower ball. Bottle on a plane: turn the view. Colored shadows: move the hand. |
+| Triggers | Zoom, as hard as they are pressed (Rainbows, Vesicle fusion, Japanese maple, Engine, Jet engine, Plasma globe, Floating balls, Bottle on a plane, Colored shadows, Shoulder) |
 | Bumpers | The scale, stage, challenge or step before and after |
 | View | Show or hide a picture of the pad that says what each part does on this page |
 | Menu | Back to the Deck, on a visit that started there |
@@ -415,6 +415,7 @@ every push to `main`. In the repository settings, set Pages → Source to
 - `jet/index.html`, `css/jet.css`, `js/jet/*.js`: Jet engine (see its section below).
 - `plasma/index.html`, `css/plasma.css`, `js/plasma/*.js`: Plasma globe (see its section below).
 - `balls/index.html`, `css/balls.css`, `js/balls/*.js`: Floating balls (see its section below).
+- `bottle/index.html`, `css/bottle.css`, `js/bottle/*.js`, `bottle/data/`: Bottle on a plane (see its section below).
 - `shadows/index.html`, `css/shadows.css`, `js/shadows/*.js`, `shadows/data/`: Colored shadows (see its section below).
 - `holo/index.html`, `css/holo.css`, `js/holo/*.js`, `holo/data/`: Holotheater (see its section below).
 - `shoulder/index.html`, `css/shoulder.css`, `js/shoulder/*.js`, `shoulder/data/`: Shoulder (see its section below).
@@ -1177,6 +1178,85 @@ the screen is at the exhibit.
 - Hussein, Capp and George 1994, Journal of Fluid Mechanics 258, 31: how a jet widens and slows.
 - Homann 1936, Zeitschrift für Angewandte Mathematik und Mechanik 16, 153: flow straight at a surface.
 - Feng and Joseph 1996, Journal of Fluid Mechanics 315, 367: how a ball held up by a jet moves.
+
+## Bottle on a plane
+
+A page at `bottle/`: a steel water bottle on an airplane's tray table. It is filled and locked on the ground and opened in the air, or
+filled and locked in the air and opened on the ground. The one slider, "Zoom, and slow down time", does both.
+
+| Stop | One second here is | What you see |
+| --- | --- | --- |
+| Seat | one second | The tray, the window and the spray. The climb and the landing are sped up to a few seconds |
+| Bottle | 40 milliseconds | The bottle cut open: the water, the air inside and the air around it |
+| Lid | 3 milliseconds | The loop that locks the button, the button's hook, the spring at the hinge and the seal |
+
+- **One button** tells the story: close and lock, take off, unlock, press the button. A tap on the lid does the same.
+- **Four choices:** which way the trip goes, the lid, how much water, and whether the bottle stands or lies down when it is opened. That makes 16 cases.
+- **The two lids.** "Straw + wide" is laid out like Owala's FreeSip: a straw and a wide opening under one cover. "Straw" has only the straw, and a small valve that lets air in but not out.
+- **A dot's color** is the pressure of that air, and so is the tint of the air: orange is the ground's pressure, violet is the cabin's. Each dot stands for the same amount of air, so dense air has more dots.
+- The chart shows the pressure in the bottle against time. The dotted line is the pressure outside.
+
+### Why it sprays
+
+- An airplane's cabin is kept at the pressure of a mountain about 6,300 feet high. That is 11.6 psi, against 14.7 psi on the ground.
+- Air that is sealed in on the ground keeps its pressure. In the air it pushes on the water with 3 psi more than the cabin does.
+- When the lid opens, that air has to get out. If the only way out is a straw whose end is under the water, it pushes the water out first. A half full bottle has more air than a full one, so it sprays more: 3.1 oz against 0.6 oz.
+- With a wide opening above the water, the air leaves by itself in a few thousandths of a second. If the bottle lies down and the water covers the opening, the water goes first.
+- **The other way round** the air outside is denser, so it pushes in. It drives the water down the straw, and air bursts out of the straw's end. In a half full bottle that throws the water up inside. In a full one the water swings back up the straw and a little spills. The model gives far less spray on this trip than on the other one, because the air's first push is inward.
+- With the wide opening the seal is large. After landing, the air outside holds the cover down with 2.2 pounds, and the spring cannot lift it. It needs a push.
+
+### The lid
+
+The parts and the order they move in follow the patent of the lid ([US 11,136,170 B2](https://patents.google.com/patent/US11136170B2/en)):
+
+1. The carry loop, folded down, covers the button. While it is there the button cannot be pressed.
+2. The loop swings up. Pressing the button turns it 4° against its own small spring, and its hook comes off the edge of the cover.
+3. A wound spring at the hinge throws the cover open. In a film of a real one this takes 35 to 45 milliseconds. The cover then bounces off the raised loop and settles after about 130 milliseconds.
+
+The outside is 10.68 inches tall and 3.12 inches wide, as [the maker gives it](https://owalalife.com/products/freesip). The page is not made by or for Owala.
+
+### The model
+
+`js/bottle/model.js` has the sizes, the air, the lid and the springs. What happens after the button is pressed takes minutes to work out, so it
+was worked out beforehand for each of the 16 cases (`tests/bottle/bake.mjs`) and the page plays it back (`bottle/data/`).
+
+- **The cabin's pressure** is the standard atmosphere's at 6,309 feet, the mean measured on 113 airline flights ([Aerospace Medicine and Human Performance 91, 715](https://asma.kglmeridian.com/view/journals/amhp/91/9/article-p715.xml)). The flights ranged from 4,232 to 7,956 feet. The rules allow 8,000 feet at most ([14 CFR 25.841](https://www.ecfr.gov/current/title-14/section-25.841)).
+- **The water** (`tests/bottle/flow.mjs`) is a cloud of small particles that carry their motion onto a grid of 4 mm cubes, where the pressure is found that keeps the water's volume (the affine particle-in-cell method). One half of the bottle is worked out and the other half is its mirror image.
+- **The air inside** is one body of gas with one pressure. It cools as it spreads and takes heat back from the walls in about a quarter of a second. Through an opening it goes as fast as the pressure drives it, up to 437 mph.
+- **The straw's water** is one column that is pushed from both ends. When it has all gone down, air blows into a bubble at the straw's end. An empty straw that fills passes the outside level by half its depth, as measured by [Lorenceau, Quéré, Ollitrault and Clanet 2002](https://arxiv.org/abs/physics/0106096). `tests/bottle/model.mjs` checks this.
+- **The spray** leaves with the speed the model gives it. The page then works out the flight of every drop, with the drag of the air, bounces off the cover and splashes where it lands.
+- **The size of a cube matters little.** With 3 mm cubes, 44.9 mL has left the half full bottle after 446 milliseconds, the same as with 4 mm cubes.
+
+### What is simplified
+
+- The spring, the seal's stiffness and the small valve are our own estimates. The spring is set so that the cover opens as fast as in the film.
+- Inside sizes are read off the patent's drawings and photos.
+- The straw's water moves as one column, also when the bottle lies down. Real water would run out along the lower side of a straw that lies level.
+- Drops that fall close in front of the bottle are left out where its near half is cut away.
+- The straw's wall takes no room in the water, and the bottle does not stretch or squeeze.
+- The air inside moves toward an opening or away from it, without swirls. Its push on the water as wind is left out: at most a few hundred pascals, for a few thousandths of a second.
+- The air that blows out from under the cover is drawn as a jet that slows as it spreads. Real cabin air would also turn hazy for a moment as the moist air cools. The page does not draw that.
+- Water is tinted blue and air is tinted by its pressure. Real air has no color.
+- The near half is cut away. The springs and the near end of the hinge pin are drawn whole.
+- No hand is drawn. The button, the loop and the cover move as if one worked them.
+- Playback stops after 1.2 seconds (1.8 for the longest spray). Drops that are still in the air stay there.
+- The cabin around the tray is made up. It has no passengers.
+
+### Files and tests
+
+- `model.js` sizes, air, lid and springs; `play.js` reads a case and works out the flight of the drops; `parts.js` the solid parts; `look.js` the shaders; `scene.js` draws; `words.js` every sentence and number; `main.js` the camera, the clock, the steps and the panel.
+- `node tests/bottle/model.mjs` (no browser, a few seconds; `--table` prints the 16 cases) checks the air, the lid, the solver against the straw experiment, every file in `bottle/data/` and every sentence.
+- `node tests/bottle/page.mjs` goes through the story at a desktop and a phone size, opens all 16 bottles, and compares each picture with the one before through the whole zoom and through the opening. It takes sizes and parts (`desktop sweep`), so that several can run side by side.
+- `python3 tests/bottle/bake/lid.py check` fails if two parts of the lid share space while they move. `bottle/data/README.md` says how the data was made.
+- After changing any file under `js/bottle/`, `css/bottle.css` or `bottle/data/`, run `node tests/stamp.mjs bottle`.
+- A link can open at a moment: `#z=1&case=up-straw-half-stand&t=0.12`. `?res=0.3` draws a coarser picture.
+
+### Sources
+
+- Aerospace Medicine and Human Performance 2020, volume 91, page 715: the cabin pressure on 113 flights (above).
+- US 11,136,170 B2, "Container lid with button release and lock".
+- Lorenceau, Quéré, Ollitrault and Clanet 2002, Physics of Fluids 14, 1985: water that swings in a straw.
+- Jiang, Schroeder, Selle, Teran and Stomakhin 2015, ["The affine particle-in-cell method"](https://doi.org/10.1145/2766996).
 
 ## Colored shadows
 
