@@ -6,7 +6,7 @@
 //   node tests/home/thumbs.mjs [page ...]
 //
 // Pages draw WebGL in software here, so each one is given time to settle before the shot.
-import { findChromium } from '../lib/serve.mjs';
+import { findChromium, opened } from '../lib/serve.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const chromium = findChromium();
@@ -41,7 +41,7 @@ const browser = await chromium.launch();
 for (const [name, s] of Object.entries(SHOTS)) {
   if (only.length && !only.includes(name)) continue;
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  await page.goto(BASE + s.url);
+  await page.goto(BASE + s.url); await opened(page);
   if (s.hide) await page.evaluate((h) => { for (const e of document.querySelectorAll(h)) e.style.visibility = 'hidden'; }, s.hide);
   await page.waitForTimeout(s.wait);
   const [x, y, width] = s.clip;

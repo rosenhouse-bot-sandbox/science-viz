@@ -11,7 +11,7 @@
 //   node tests/sky/page.mjs one desktop zoom        # one page (one, two), one size (desktop, phone), some parts (play, zoom, time, beaches, press); a few of these can run at the same time
 //   node tests/sky/page.mjs --quick                 # desktop only, coarser steps
 import { staleStamp } from '../stamp.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 { const e = staleStamp('sky'); if (e) { console.error(e); process.exit(1); } }
 const args = process.argv.slice(2), quick = args.includes('--quick'), has = (list) => { const some = list.filter((k) => args.includes(k)); return some.length ? some : list; };
 const { base, close } = await serve({ at: 'sky/' }), browser = await findChromium().launch({ args: SOFT_GL });
@@ -27,7 +27,7 @@ async function run(which, size, parts) {
   const [width, height, motion] = SIZES[size], [file, p] = PAGE[which], name = `${which}, ${size}`, t0 = Date.UTC(2027, 7, 2, 8, 0) / 1000;
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); }); page.on('pageerror', (e) => fail(`${name}: ${e.stack.split('\n').slice(0, 3).join(' ')}`));
-  await page.goto(`${base}${file}?res=${size === 'desktop' ? .22 : .28}#z=5&t=${t0}&${p}&look=sea`); await page.waitForFunction(() => window.__sky && (window.__sky.st.ready || window.__sky.st.failed), null, { timeout: 90000 });
+  await page.goto(`${base}${file}?res=${size === 'desktop' ? .22 : .28}#z=5&t=${t0}&${p}&look=sea`); await opened(page); await page.waitForFunction(() => window.__sky && (window.__sky.st.ready || window.__sky.st.failed), null, { timeout: 90000 });
   if (!(await page.$eval('#oops', (e) => e.hidden))) { fail(`${name}: the picture could not start`); return page.close(); }
   const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))), st = () => page.evaluate(() => { const { z, t, play, ids, look } = window.__sky.st; return { z, t, play, ids: [...ids], look, flying: window.__sky.app.flying }; });
   const settle = async () => { await page.evaluate(() => window.__sky.settle()); await frame(); }, till = (f, arg = null, ms = 40000) => page.waitForFunction(f, arg, { timeout: ms }).then(() => true, () => false);
@@ -57,7 +57,7 @@ async function run(which, size, parts) {
   }
   // every beach
   await page.evaluate((t) => window.__sky.app.setTime(t * 1000), t0); await settle();
-  const all = await page.evaluate(async () => (await import(document.querySelector('script[src*="js/sky/"]').src.replace(/(main|beaches)\.js.*/, 'places.js'))).ORDER);
+  const all = await page.evaluate(async () => (await import(document.getElementById('pageScript').href.replace(/(main|beaches)\.js.*/, 'places.js'))).ORDER);
   if (parts.includes('beaches')) for (const id of all) { if (which === 'one') await page.click(`.chip:nth-child(${all.indexOf(id) + 1})`); else await page.selectOption('#pickA', id); await till((id) => window.__sky.app.flying || window.__sky.st.ids[0] === id, id, 5000); if (!(await till((id) => !window.__sky.app.flying && window.__sky.st.ids[0] === id && window.__sky.st.ready, id, 60000))) { fail(`${name}: the view does not get to ${id}`); await settle(); } const s = await page.evaluate(SNAP), q = await st(); if (spread(s) < 60) fail(`${name}: the picture is blank at ${id}`); if (Math.abs(q.z - 5) > 1e-6) fail(`${name}: the flight to ${id} ends at zoom ${q.z}`); await same(b0, `at ${id}`); await tidy(`at ${id}`); }
   if (which === 'two' && parts.includes('beaches')) { await page.selectOption('#pickA', 'eastport'); await settle(); await page.selectOption('#pickB', 'eastport'); await settle(); const q = await st(); if (q.ids[1] !== 'eastport' || q.ids[0] === 'eastport') fail(`${name}: choosing the other half's beach does not trade the two (${q.ids})`); }
   // what to look at, the eclipses, and the button for now

@@ -1,16 +1,17 @@
 // Shoulder: the controller. The state is the zoom (0 Shoulder, 1 Joint, 2 Tendon), a condition or an exercise,
 // and the arm's lift and turn. Everything drawn and every number shown comes from model.js.
-import { unpack, makeModel, MUSCLES, TEAR, TORN, clamp, smooth, apply, turn as turnDir } from './model.js?v=75555b2f';
-import { V } from './geom.js?v=75555b2f';
-import { makeView, COL } from './view.js?v=75555b2f';
-import { SRC, DOES, ALONE, CONDITIONS, EXERCISES, MODEL_NOTE, MODEL_SRC } from './facts.js?v=75555b2f';
-import { EX_POSE, EX_STILL, EX_SECONDS } from './exercises.js?v=75555b2f';
-import { gamepad } from '../gamepad/gamepad.js?v=75555b2f';
-import { touchSliders } from '../touch/slider.js?v=75555b2f';
+import { unpack, makeModel, MUSCLES, TEAR, TORN, clamp, smooth, apply, turn as turnDir } from './model.js?v=218b3c38';
+import { V } from './geom.js?v=218b3c38';
+import { makeView, COL } from './view.js?v=218b3c38';
+import { SRC, DOES, ALONE, CONDITIONS, EXERCISES, MODEL_NOTE, MODEL_SRC } from './facts.js?v=218b3c38';
+import { EX_POSE, EX_STILL, EX_SECONDS } from './exercises.js?v=218b3c38';
+import { gamepad } from '../gamepad/gamepad.js?v=218b3c38';
+import { touchSliders } from '../touch/slider.js?v=218b3c38';
+import { loaded } from '../loading/loaded.js?v=218b3c38';
 
 const PINCH = 0.9;   // scales of zoom for each e-fold of finger spread: one full spread is about one scale, as on Maple and Engine
 
-const STAMP = '75555b2f';                                        // written by tests/stamp.mjs: the data files' version
+const STAMP = '218b3c38';                                        // written by tests/stamp.mjs: the data files' version
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv = $('view'), gl = cv.getContext('webgl2', { antialias: true, alpha: false, stencil: true, powerPreference: 'high-performance' });
@@ -403,7 +404,7 @@ function tick(now) {
     const d = fly.to - st.z, step = Math.sign(d) * Math.min(Math.abs(d), dt * (0.6 + 3 * Math.abs(d)));
     st.z += step; if (Math.abs(fly.to - st.z) < 0.002) { st.z = fly.to; fly = null; } dirty = true;
   }
-  if (dirty) { dirty = false; try { compute(); draw(); labels(); sync(); } catch (e) { oops(e); } }
+  if (dirty) { dirty = false; try { compute(); draw(); labels(); sync(); loaded(gl); } catch (e) { oops(e); } }
   const now1 = looks(), easing = Object.keys(now1).some((k) => look[k] !== now1[k]);
   if (st.play || fly || pull || easing) kick(); else last = 0;
 }
@@ -503,7 +504,6 @@ async function start() {
   CUT0 = { p: s.c, n };
   const maxSlide = Math.max(...Object.values(pj.planes).flat().flatMap((r) => r.glide));
   modelNote = MODEL_NOTE.replace('slide down in its socket.', `slide down in its socket (up to ${maxSlide.toFixed(1)} mm).`);
-  $('loading').hidden = true;
 }
 controls(); makeLabels(); readHash(); measure();
 start().then(() => { measure(); }).catch(oops);

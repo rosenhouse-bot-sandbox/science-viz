@@ -1,19 +1,20 @@
 // Colored shadows: the controller. One slider follows the light: 0 is inside a lamp's chip, 1 the lamp, 2 the whole room, 3 the shadows, 4 a few millimeters of the wall.
 // The visitor moves the hand, chooses a place on the wall, and sets the lamps. Everything on the screen follows from those.
-import * as M from './model.js?v=caeb45ee';
-import { unpack } from './body.js?v=caeb45ee';
-import { figure, inside, HAND, VIEW } from './figure.js?v=caeb45ee';
-import { scene } from './scene.js?v=caeb45ee';
-import { wave, DT } from './wave.js?v=caeb45ee';
-import { flights, SETS } from './flight.js?v=caeb45ee';
-import { chart } from './chart.js?v=caeb45ee';
-import { STOPS as NAMES, MIXES, caption, numbers, note, chartWords, mixName, stateOf, colorName, spanOfTime, span as spanText } from './words.js?v=caeb45ee';
-import { gamepad } from '../gamepad/gamepad.js?v=caeb45ee';
-import { touchSliders } from '../touch/slider.js?v=caeb45ee';
+import * as M from './model.js?v=8d01f04c';
+import { unpack } from './body.js?v=8d01f04c';
+import { figure, inside, HAND, VIEW } from './figure.js?v=8d01f04c';
+import { scene } from './scene.js?v=8d01f04c';
+import { wave, DT } from './wave.js?v=8d01f04c';
+import { flights, SETS } from './flight.js?v=8d01f04c';
+import { chart } from './chart.js?v=8d01f04c';
+import { STOPS as NAMES, MIXES, caption, numbers, note, chartWords, mixName, stateOf, colorName, spanOfTime, span as spanText } from './words.js?v=8d01f04c';
+import { gamepad } from '../gamepad/gamepad.js?v=8d01f04c';
+import { touchSliders } from '../touch/slider.js?v=8d01f04c';
+import { loaded } from '../loading/loaded.js?v=8d01f04c';
 
 const { clamp, mix, smooth, sub, add, dot, cross, unit, len, START } = M;
 const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const STAMP = 'caeb45ee';      // written by tests/stamp.mjs
+const STAMP = '8d01f04c';      // written by tests/stamp.mjs
 const cv = $('view'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
 const lerp3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)], D = Math.PI / 180;
 
@@ -157,7 +158,7 @@ function frame(now) {
     if (raw > 0.030) { fastFrames = 0; if (++slowFrames > 4 && scale > 0.45) { scale = Math.max(0.45, scale * 0.85); slowFrames = 0; } }
     else if (raw < 0.019) { slowFrames = 0; if (++fastFrames > 90 && scale < 1) { scale = Math.min(1, scale * 1.12); fastFrames = 0; } }
   }
-  if (dirty) { dirty = false; try { draw(); sync(); } catch (e) { oops(e); } }
+  if (dirty) { dirty = false; try { draw(); sync(); loaded(gl); } catch (e) { oops(e); } }
   if (alive() || fly || (keep && !press) || hop || warming() || side !== M.LAMPS[st.lamp].side) kick(); else last = 0;
 }
 // the lamp to go into: from inside one lamp to inside another, the way is out, along the row and in again
@@ -248,7 +249,7 @@ async function start() {
   B = unpack(await r.arrayBuffer()); F = figure(B); picture = scene(gl, B);
   F.set(st); findSpots(); if (spots[3]) st.spot = spots[3].p; settle();
 }
-const ready = start().catch((e) => oops(e, 'The 3D picture could not start on this device.'));
+const ready = start().catch((e) => oops(e, gl ? '' : 'The 3D picture could not start on this device.'));
 // for the tests: a coarser picture, a flight ended at once, a redraw that waits for the graphics card
 window.__shadows = { st, view, drawn, model: M, TINT, SHEET, set bare(v) { bare = v; }, ready, free: () => free, under, project, moveHand, choose, get F() { return F; }, get B() { return B; }, get now() { return now1; }, get spots() { return spots; }, get sim() { return sim; }, get side() { return side; }, get flying() { return flying(); }, get info() { return picture?.info; }, get picture() { return picture; }, gl,
   redraw() { if (broken) return; draw(); sync(); gl.finish(); }, get busy() { return !!(fly || keep || hop || alive() || calm || !picture || warming() || side !== M.LAMPS[st.lamp].side); }, still: () => !!picture && !fly && !keep && !hop && !calm && !moving && !warming() && side === M.LAMPS[st.lamp].side,

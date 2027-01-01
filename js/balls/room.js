@@ -5,8 +5,8 @@
 // How fast it goes, at each place of the slice:  near the stream as the stream's own air there (air.js), less and less over the width of the rim's slowed air;
 // farther out the flow without friction toward the stream, which takes in DRAWN of the tube's air for each tube's width of height, round the balls and along the table.
 // tests/balls/model.mjs compares its speeds with the flow simulation's (tests/balls/les.c).
-import * as M from './model.js?v=9b83c750';
-import { flow, lines, trace, swirl, pressed, STIRS, LOW, NY, DY } from './air.js?v=9b83c750';
+import * as M from './model.js?v=2f7cc713';
+import { flow, lines, trace, swirl, pressed, STIRS, LOW, NY, DY } from './air.js?v=2f7cc713';
 const { R, TUBE, TABLE, SIDE, clamp, mix, smooth, hash } = M;
 export const DRAWN = 0.32, THICK = 0.03;                   // DRAWN: Ricou and Spalding 1961. THICK: of the slice, m
 const GX = 101, GS = 0.008, GL = -0.4, N = GX * NY;        // the stream in the slice: places across, their step and the first one, m; and up as in air.js

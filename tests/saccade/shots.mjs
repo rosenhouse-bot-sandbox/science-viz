@@ -5,7 +5,7 @@
 //   node tests/saccade/shots.mjs <out dir>
 import fs from 'node:fs';
 import path from 'node:path';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 const out = path.resolve(process.argv[2] || path.join(import.meta.dirname, 'out'));
 fs.mkdirSync(out, { recursive: true });
@@ -14,7 +14,7 @@ const browser = await findChromium().launch({ args: SOFT_GL });
 for (const [tag, w, h, dsf] of [['desktop', 1280, 800, 1], ['phone', 390, 844, 2]]) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dsf, hasTouch: w < 600 });
   const errs = []; page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto(base);
+  await page.goto(base); await opened(page);
   await page.waitForFunction(() => window.__saccade?.frame, null, { timeout: 60000 });
   const go = (o) => page.evaluate((o) => {
     const s = window.__saccade; s.st.play = false; s.settle();

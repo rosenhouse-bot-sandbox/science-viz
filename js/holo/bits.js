@@ -2,9 +2,9 @@
 // They are part of the same film, so the same projectors draw them. Where each one is follows from the time alone.
 // A mark is 12 numbers: where it is and how thick (feet), where it was when the film's shutter opened and how blurred, its light and how solid.
 // A leaf is 12 numbers: where it is and its size, how it is turned (a quaternion), then its shape plus how blurred it is, tint, bend and how solid it is.
-import * as M from './model.js?v=4f13785b';
-import * as D from './dino.js?v=4f13785b';
-import * as W from './whale.js?v=4f13785b';
+import * as M from './model.js?v=f5089bfb';
+import * as D from './dino.js?v=f5089bfb';
+import * as W from './whale.js?v=f5089bfb';
 const { SCRIM, SEAT, clamp, mix, smooth } = M, FT = M.FT, TAU = 2 * Math.PI;
 const EYE = [0, SEAT.y, SEAT.z], wide = (d) => SCRIM.hw * d / EYE[2], top = (d) => EYE[1] + (SCRIM.y1 - EYE[1]) * d / EYE[2], foot = (d) => EYE[1] + (SCRIM.y0 - EYE[1]) * d / EYE[2];      // the part of the film's world seen through the cloth, d feet from the seat
 const rnd = (a, b = 0) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15; return (h >>> 0) / 4294967296; }, mod = (a, b) => a - b * Math.floor(a / b);

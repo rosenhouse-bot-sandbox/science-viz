@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { staleStamp } from '../stamp.mjs';
 import { EX_STILL } from '../../js/shoulder/exercises.js';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('shoulder'); if (e) { console.error(e); process.exit(1); } }
 
@@ -39,7 +39,7 @@ for (const [name, width, height, motion] of process.argv.includes('--phone') ? S
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  await page.goto(base + '?res=0.25');
+  await page.goto(base + '?res=0.25'); await opened(page);
   await page.waitForFunction(() => window.__shoulder?.frame && document.getElementById('capTitle').textContent, null, { timeout: 120000 });
   if (!(await page.$eval('#oops', (e) => e.hidden))) { fail(`${name}: the picture could not start`); await page.close(); continue; }
   const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));

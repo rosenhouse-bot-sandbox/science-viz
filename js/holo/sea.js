@@ -1,6 +1,6 @@
 // Holotheater: the shaders for the undersea film, and for the small things in both films.
-import * as W from './whale.js?v=4f13785b';
-import { HEAD0, NOISE, f, v3 } from './look.js?v=4f13785b';
+import * as W from './whale.js?v=f5089bfb';
+import { HEAD0, NOISE, f, v3 } from './look.js?v=f5089bfb';
 const J = W.JOINTS, P = W.FLIPPER.at, SUN = (() => { const s = [0.40, 0.84, -0.30], l = Math.hypot(...s); return s.map((v) => v / l); })();      // the way to the sun as seen under water; it is never more than 49 degrees from straight up there
 
 // What the water does to light. Surface light is 1. TAKES: the part of red, green and blue that each foot of very clear ocean water takes away.

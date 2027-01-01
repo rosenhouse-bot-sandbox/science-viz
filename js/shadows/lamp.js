@@ -1,6 +1,6 @@
 // Colored shadows: the half of a lamp that is left when the near half is cut away: the mirror, the board, the chip and the clear drop over it.
 // In meters from the middle of the layer that gives light: across (x), out of the cut (y, 0 and below here), and forward along the lamp (s). Each corner: place, the way it faces, stuff and two spares.
-import { CUP, DIE, LAYER, cupAt } from './model.js?v=caeb45ee';
+import { CUP, DIE, LAYER, cupAt } from './model.js?v=8d01f04c';
 export function inside() {
   const v = [], idx = [];
   const sheet = (nu, nv, at, stuff) => { const o = v.length / 9; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [p, n] = at(i / nu, j / nv); v.push(...p, ...n, stuff, 0, 0); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = o + j * (nu + 1) + i, b = a + nu + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } };

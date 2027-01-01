@@ -1,9 +1,9 @@
 // What the pages say. Every number here is worked out by the model at the moment shown; nothing is typed in but the sentences.
-import { at, look, phase, sunCovered, moonCovered, earthShadow, shadowMiss, dot, norm, D, H, RE } from './astro.js?v=6378c046';
-import { PLACES } from './places.js?v=6378c046';
-import { seaLevel } from './tides.js?v=6378c046';
-import { dayLength, say } from './tape.js?v=6378c046';
-import { between } from './almanac.js?v=6378c046';
+import { at, look, phase, sunCovered, moonCovered, earthShadow, shadowMiss, dot, norm, D, H, RE } from './astro.js?v=2ebba8fe';
+import { PLACES } from './places.js?v=2ebba8fe';
+import { seaLevel } from './tides.js?v=2ebba8fe';
+import { dayLength, say } from './tape.js?v=2ebba8fe';
+import { between } from './almanac.js?v=2ebba8fe';
 const { abs, round, floor, max, min } = Math;
 export const FULL = ['Solar system', 'Earth’s year', 'Earth and Moon', 'Earth', 'Coast', 'Beach'];
 export const day = (t, p) => say(t, p.tz, { month: 'short', day: 'numeric', year: 'numeric' }), clock = (t, p) => say(t, p.tz, { hour: 'numeric', minute: '2-digit' });

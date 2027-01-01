@@ -1,12 +1,13 @@
 // Gears on a cube and an octahedron: the controller. The state is which solid, how far the gears have turned, and
 // the camera. Dragging a gear turns it about its own axis, and every gear it meshes with follows.
-import { SHAPES, angles, rest, drive, dot, cross, norm, R_IN, R_OUT, MM, unitMM } from './model.js?v=13067550';
-import { makeScene, deskOf } from './scene.js?v=13067550';
-import { makeLook } from './look.js?v=13067550';
-import { KEY, PLAIN } from './facts.js?v=13067550';
-import { perspective, lookAt, mul4 } from '../gl/gl.js?v=13067550';
-import { gamepad } from '../gamepad/gamepad.js?v=13067550';
-import { touchSliders } from '../touch/slider.js?v=13067550';
+import { SHAPES, angles, rest, drive, dot, cross, norm, R_IN, R_OUT, MM, unitMM } from './model.js?v=1ba8ec95';
+import { makeScene, deskOf } from './scene.js?v=1ba8ec95';
+import { makeLook } from './look.js?v=1ba8ec95';
+import { KEY, PLAIN } from './facts.js?v=1ba8ec95';
+import { perspective, lookAt, mul4 } from '../gl/gl.js?v=1ba8ec95';
+import { gamepad } from '../gamepad/gamepad.js?v=1ba8ec95';
+import { touchSliders } from '../touch/slider.js?v=1ba8ec95';
+import { loaded } from '../loading/loaded.js?v=1ba8ec95';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -147,7 +148,7 @@ function tick(now) {
   const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now;
   const moving = st.play && st.e === 0 && st.held < 0;
   if (moving) { st.t += SPEED * dt; dirty = true; }
-  if (dirty) { dirty = false; try { draw(); sync(); drawn.t = st.t; drawn.shape = st.shape; } catch (e) { oops(e); } }
+  if (dirty) { dirty = false; try { draw(); sync(); drawn.t = st.t; drawn.shape = st.shape; loaded(gl); } catch (e) { oops(e); } }
   if (moving) kick(); else last = 0;
 }
 function oops(e) { console.error(e); if (broken) return; broken = true; st.play = false; $('oops').hidden = false; }
@@ -231,7 +232,6 @@ function start() {
   $('plain').textContent = PLAIN; $('plain').hidden = !!look;
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); scene = null; });
   cv.addEventListener('webglcontextrestored', () => { look = makeLook(gl); scene = makeScene(gl, SHAPES, !!look); touch(); });
-  $('loading').hidden = true;
   touch();
 }
 readHash(); controls(); measure();

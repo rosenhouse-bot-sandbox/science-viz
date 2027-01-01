@@ -1,0 +1,36 @@
+/* The loading screen of every page that draws a picture. It covers the page from the first paint until the first picture
+   is drawn, so that no control shows over an empty background. It is the first thing in <body>, and while it is there
+   everything after it is hidden, except the way back to the home page and a message that something went wrong.
+   js/loading/start.js loads the page's own code behind it; js/loading/loaded.js takes it away. */
+.loading{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;box-sizing:border-box;
+  background:var(--bg,#05070F);color:#AAB6D6;font:400 1rem/1.4 system-ui,-apple-system,sans-serif;text-align:center}   /* not a web font: that would change in the middle of a wait */
+.loading p{margin:0;max-width:34ch}
+.loading:not(.done) ~ *{visibility:hidden}
+.loading ~ .back{visibility:visible;z-index:21}
+.loading ~ .pwa-note{visibility:visible}
+
+/* A page that is ready at once shows no spinner: it comes in after 0.3 s. */
+.loading > *{animation:loading-in .2s .3s both}
+.loading-ring{display:block;width:36px;height:36px;box-sizing:border-box;border:3px solid rgba(234,240,255,.16);border-top-color:#EAF0FF;border-radius:50%;
+  animation:loading-in .2s .3s both,loading-turn .9s linear infinite}
+@keyframes loading-in{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}
+@keyframes loading-turn{to{transform:rotate(1turn)}}
+
+/* After 20 s, or when the code did not arrive, a way to start over. */
+.loading-slow{position:absolute;top:calc(50% + 64px);left:24px;right:24px;display:grid;justify-items:center;gap:14px;animation-delay:20s}
+.loading a{display:grid;place-items:center;min-block-size:44px;padding:0 20px;box-sizing:border-box;border:1px solid rgba(234,240,255,.14);border-radius:10px;background:rgba(234,240,255,.14);color:#EAF0FF;font-weight:600;text-decoration:none}
+.loading a:focus-visible{outline:2px solid #9FB4FF;outline-offset:2px}
+@media (hover:hover){.loading a:hover{background:rgba(234,240,255,.22)}}
+.loading a:active{background:rgba(234,240,255,.3)}
+.loading.failed .loading-ring,.loading.failed .loading-slow p{display:none}
+.loading.failed .loading-slow{position:static;animation:none}
+
+/* The page's own message, when the picture could not be drawn: in place of the spinner, with the controls still hidden. */
+.loading ~ .oops{visibility:visible;z-index:20;top:50%;transform:translate(-50%,-50%)}
+.loading ~ .fail{visibility:visible;z-index:20}
+.loading:has(~ :is(.oops,.fail):not([hidden])) > *{display:none}
+
+/* The picture is drawn: the screen fades off it. */
+.loading.done{opacity:0;pointer-events:none;transition:opacity .3s}
+@media (prefers-reduced-motion:reduce){.loading-ring{animation-duration:.2s,6s}.loading.done{transition:none}}
+@media (forced-colors:active){.loading-ring{border-color:GrayText;border-top-color:Highlight}}

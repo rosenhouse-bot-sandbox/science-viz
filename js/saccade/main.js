@@ -1,10 +1,11 @@
 // Overshoot saccades: the controller. The state is the zoom (0 Screen, 1 Eyes, 2 Muscles), healthy or poor pursuit,
 // how fast time runs, and the target. The simulation in model.js moves the eyes; scene.js draws them.
-import { makeSim, STEP, INSET_DEG, TRACE_S, SCREEN, MUSCLES, PURSUIT, learnTime, onScreen, gazeOf, eyeGaze, listing, turnOf, rate, musclePath, rot } from './model.js?v=5f7524ea';
-import { makeScene, camera } from './scene.js?v=5f7524ea';
-import { SRC, CONDITIONS, SACCADES, CAPTIONS, NOTE, NOTE_SRC, MODEL, MODEL_SRC, INSET, COUNT, TRACE } from './facts.js?v=5f7524ea';
-import { gamepad } from '../gamepad/gamepad.js?v=5f7524ea';
-import { touchSliders } from '../touch/slider.js?v=5f7524ea';
+import { makeSim, STEP, INSET_DEG, TRACE_S, SCREEN, MUSCLES, PURSUIT, learnTime, onScreen, gazeOf, eyeGaze, listing, turnOf, rate, musclePath, rot } from './model.js?v=43766c28';
+import { makeScene, camera } from './scene.js?v=43766c28';
+import { SRC, CONDITIONS, SACCADES, CAPTIONS, NOTE, NOTE_SRC, MODEL, MODEL_SRC, INSET, COUNT, TRACE } from './facts.js?v=43766c28';
+import { gamepad } from '../gamepad/gamepad.js?v=43766c28';
+import { touchSliders } from '../touch/slider.js?v=43766c28';
+import { loaded } from '../loading/loaded.js?v=43766c28';
 
 const PINCH = 0.9;   // scales of zoom for each e-fold of finger spread: one full spread is about one scale, as on Maple and Engine
 
@@ -203,7 +204,7 @@ function tick(now) {
       dirty = true;
     } else if (n) { sim.advance(n * STEP, held); dirty = true; }
   }
-  if (dirty) { dirty = false; try { compute(); draw(); trace(); sync(); drawn.z = st.z; drawn.t = sim.s.t; } catch (e) { oops(e); } }
+  if (dirty) { dirty = false; try { compute(); draw(); trace(); sync(); drawn.z = st.z; drawn.t = sim.s.t; loaded(gl); } catch (e) { oops(e); } }
   if (st.play || fly || zooming) kick(); else last = 0;
 }
 function oops(e) { console.error(e); if (broken) return; broken = true; st.play = false; fly = null; $('oops').hidden = false; }
@@ -310,7 +311,6 @@ function start() {
   cv.addEventListener('webglcontextrestored', () => { scene = makeScene(gl); touch(); });
   // start with the target already swinging and the eyes following: two swings in, so that the swing is learned
   sim.advance(2 * learnTime(st.tspeed));
-  $('loading').hidden = true;
   touch();
 }
 controls(); readHash(); measure();

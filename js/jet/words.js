@@ -1,5 +1,5 @@
 // Jet engine: every sentence and number on the page. Numbers come from the model.
-import * as M from './model.js?v=4462cdc8';
+import * as M from './model.js?v=617fca7a';
 const F = (K) => K * 9 / 5 - 459.67, num = (v) => Math.round(v).toLocaleString('en-US').replace('-', '−'), about = (v, to) => num(Math.round(v / to) * to);
 const MPH = 2.236936, LBF = 0.2248089, HP = 745.7;
 const C = M.CYCLE, hpt = M.rowOf('hpt'), ngv = M.rowOf('ngv'), hr1 = M.rowOf('hr1');

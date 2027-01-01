@@ -17,22 +17,29 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="modulepreload" href="../js/shadows/model.js?v=caeb45ee">
-<link rel="modulepreload" href="../js/shadows/colordata.js?v=caeb45ee">
-<link rel="modulepreload" href="../js/shadows/body.js?v=caeb45ee">
-<link rel="modulepreload" href="../js/shadows/figure.js?v=caeb45ee">
-<link rel="modulepreload" href="../js/shadows/look.js?v=caeb45ee">
-<link rel="modulepreload" href="../js/shadows/wave.js?v=caeb45ee">
-<link rel="modulepreload" href="../js/shadows/lamp.js?v=caeb45ee">
-<link rel="modulepreload" href="../js/shadows/flight.js?v=caeb45ee">
-<link rel="modulepreload" href="../js/shadows/scene.js?v=caeb45ee">
-<link rel="modulepreload" href="../js/shadows/chart.js?v=caeb45ee">
-<link rel="modulepreload" href="../js/shadows/words.js?v=caeb45ee">
+<link rel="modulepreload" id="pageScript" href="../js/shadows/main.js?v=8d01f04c">
+<link rel="modulepreload" href="../js/shadows/model.js?v=8d01f04c">
+<link rel="modulepreload" href="../js/shadows/colordata.js?v=8d01f04c">
+<link rel="modulepreload" href="../js/shadows/body.js?v=8d01f04c">
+<link rel="modulepreload" href="../js/shadows/figure.js?v=8d01f04c">
+<link rel="modulepreload" href="../js/shadows/look.js?v=8d01f04c">
+<link rel="modulepreload" href="../js/shadows/wave.js?v=8d01f04c">
+<link rel="modulepreload" href="../js/shadows/lamp.js?v=8d01f04c">
+<link rel="modulepreload" href="../js/shadows/flight.js?v=8d01f04c">
+<link rel="modulepreload" href="../js/shadows/scene.js?v=8d01f04c">
+<link rel="modulepreload" href="../js/shadows/chart.js?v=8d01f04c">
+<link rel="modulepreload" href="../js/shadows/words.js?v=8d01f04c">
+<link rel="stylesheet" href="../css/loading.css">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/shadows.css?v=caeb45ee">
+<link rel="stylesheet" href="../css/shadows.css?v=8d01f04c">
 </head>
 <body>
+<div class="loading" id="loading" role="status">
+  <i class="loading-ring"></i>
+  <p>Loading the lamps…</p>
+  <div class="loading-slow"><p>Still loading. Your connection may be slow.</p><a href="">Load again</a></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <canvas id="view" tabindex="0" role="img" aria-label="Picture of three colored lamps, a person whose hand is in their light, and the colored shadows on the wall, or of the inside of a lamp or a close view of the wall, at the chosen place on the slider. At the Room and Shadows stops the arrow keys move the hand. With Shift they move the chosen place on the wall." aria-describedby="capTitle capBody"></canvas>
 <i class="ring" id="ring" hidden></i>
 
@@ -96,7 +103,7 @@
   <p class="fine" id="note"></p>
 </main>
 
-<script type="module" src="../js/shadows/main.js?v=caeb45ee"></script>
+<script type="module" src="../js/loading/start.js"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

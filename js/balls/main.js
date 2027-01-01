@@ -1,13 +1,14 @@
 // Floating balls: the controller. One number, the zoom, sets both how close the picture is and how much slower than real it runs:
 // 0 is the exhibit in real time, 3 is the ball's skin with a second drawn out of 15 picoseconds. While the zoom moves, time waits.
 // A ball can be dragged with a mouse, a finger, the arrow keys or a stick, and it is let go with the speed it had.
-import * as M from './model.js?v=9b83c750';
-import { scene } from './scene.js?v=9b83c750';
-import { dots } from './dots.js?v=9b83c750';
-import { under } from './gas.js?v=9b83c750';
-import { STOPS as NAMES, keysAt, caption, numbers, note, upText, timeText, slowText, num } from './words.js?v=9b83c750';
-import { gamepad } from '../gamepad/gamepad.js?v=9b83c750';
-import { touchSliders } from '../touch/slider.js?v=9b83c750';
+import * as M from './model.js?v=2f7cc713';
+import { scene } from './scene.js?v=2f7cc713';
+import { dots } from './dots.js?v=2f7cc713';
+import { under } from './gas.js?v=2f7cc713';
+import { STOPS as NAMES, keysAt, caption, numbers, note, upText, timeText, slowText, num } from './words.js?v=2f7cc713';
+import { gamepad } from '../gamepad/gamepad.js?v=2f7cc713';
+import { touchSliders } from '../touch/slider.js?v=2f7cc713';
+import { loaded } from '../loading/loaded.js?v=2f7cc713';
 
 const { clamp, mix, smooth, R } = M;
 const $ = (id) => document.getElementById(id);
@@ -152,7 +153,7 @@ function frame(now) {
     if (raw > 0.030) { fastFrames = 0; if (++slowFrames > 4 && scale > 0.45) { scale = Math.max(0.45, scale * 0.85); slowFrames = 0; } }
     else if (raw < 0.019) { slowFrames = 0; if (++fastFrames > 90 && scale < 1) { scale = Math.min(1, scale * 1.12); fastFrames = 0; } }
   }
-  if (dirty) { dirty = false; try { draw(); sync(); if (D.busy) dirty = true; } catch (e) { oops(e); } }
+  if (dirty) { dirty = false; try { draw(); sync(); loaded(gl); if (D.busy) dirty = true; } catch (e) { oops(e); } }
   if (dirty || st.play || fly || busyHands() || grab || restless || still.U !== S.U || still.length !== st.n || Math.abs(wanted() - peak) > 2e-4) kick(); else { last = 0; if (scale < 1 && !fixedScale && !dirty) { scale = 1; dirty = true; kick(); } }      // at rest: once more, sharp
 }
 const touch = () => { dirty = true; kick(); };

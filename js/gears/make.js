@@ -1,22 +1,23 @@
 // Gears on a cube and an octahedron, the workshop: for each part, its dimensioned drawing, and how it is made on a
 // lathe and a mill, step by step. The state is which toy, which part, which view, the machine time, and the camera.
-import { MM, parts, unitMM } from './model.js?v=13067550';
-import { planOf, startOf, MANDREL, PARTS, NAMES, by, SHOWN } from './plan.js?v=13067550';
-import { gearSpec, screwSpec, coreSpec, bearingSpec, cutterProfile, sideSetting } from './spec.js?v=13067550';
-import { VISE, SQUARE, VBLOCK, boxOf, viseSeat, barSides, gripOf } from './fixture.js?v=13067550';
-import { timeline, makeReplay, gapCut, DZ } from './cut.js?v=13067550';
-import { pace, blurOf } from './spin.js?v=13067550';
-import { makeLook } from './look.js?v=13067550';
-import { makeShop, M4, HEAD, TURN, turnedMesh, milledMesh, holeMesh, slotMesh } from './shop.js?v=13067550';
-import { grow, lathe, box, gearMesh, smallParts } from './mesh.js?v=13067550';
-import { collisions, filled, turnedEnvelope } from './collide.js?v=13067550';
-import { cutting, chipMesh, offBit, offCutter, offDrill, land, PILE } from './chips.js?v=13067550';
-import { drawing } from './drawing.js?v=13067550';
-import { PLAIN } from './facts.js?v=13067550';
-import { perspective, lookAt, mul4 } from '../gl/gl.js?v=13067550';
-import { dot, cross, norm, bodyFaces } from './model.js?v=13067550';
-import { gamepad } from '../gamepad/gamepad.js?v=13067550';
-import { touchSliders } from '../touch/slider.js?v=13067550';
+import { MM, parts, unitMM } from './model.js?v=1ba8ec95';
+import { planOf, startOf, MANDREL, PARTS, NAMES, by, SHOWN } from './plan.js?v=1ba8ec95';
+import { gearSpec, screwSpec, coreSpec, bearingSpec, cutterProfile, sideSetting } from './spec.js?v=1ba8ec95';
+import { VISE, SQUARE, VBLOCK, boxOf, viseSeat, barSides, gripOf } from './fixture.js?v=1ba8ec95';
+import { timeline, makeReplay, gapCut, DZ } from './cut.js?v=1ba8ec95';
+import { pace, blurOf } from './spin.js?v=1ba8ec95';
+import { makeLook } from './look.js?v=1ba8ec95';
+import { makeShop, M4, HEAD, TURN, turnedMesh, milledMesh, holeMesh, slotMesh } from './shop.js?v=1ba8ec95';
+import { grow, lathe, box, gearMesh, smallParts } from './mesh.js?v=1ba8ec95';
+import { collisions, filled, turnedEnvelope } from './collide.js?v=1ba8ec95';
+import { cutting, chipMesh, offBit, offCutter, offDrill, land, PILE } from './chips.js?v=1ba8ec95';
+import { drawing } from './drawing.js?v=1ba8ec95';
+import { PLAIN } from './facts.js?v=1ba8ec95';
+import { perspective, lookAt, mul4 } from '../gl/gl.js?v=1ba8ec95';
+import { dot, cross, norm, bodyFaces } from './model.js?v=1ba8ec95';
+import { gamepad } from '../gamepad/gamepad.js?v=1ba8ec95';
+import { touchSliders } from '../touch/slider.js?v=1ba8ec95';
+import { loaded } from '../loading/loaded.js?v=1ba8ec95';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -630,7 +631,7 @@ function tick(now) {
     dirty = false;
     try {
       if (st.view === 'make') { if (shop) { draw(); drawn.t = st.t; drawn.key = cur.key; } } else sheet();
-      sync();
+      sync(); loaded(gl);
     } catch (e) { oops(e); }
   }
   if (moving && shop) kick(); else last = 0;
@@ -733,7 +734,6 @@ function start() {
   $('plain').textContent = PLAIN; $('plain').hidden = !!look;
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shop = null; });
   cv.addEventListener('webglcontextrestored', () => { look = makeLook(gl); shop = makeShop(gl, !!look); meshCache.clear(); partKey = holeKey = slotKey = chipKey = ''; touch(); });
-  $('loading').hidden = true;
   touch();
 }
 readHash(); load(); controls(); resetView(); measure();

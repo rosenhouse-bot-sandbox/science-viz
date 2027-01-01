@@ -10,6 +10,7 @@ import { Dashboard } from './inferui.js';
 import { Camera, CAM, optics, THETA_MAX, LAMBDA_EX, LAMBDA_EM, LAMBDA_EM_O, QUENCH, QUENCH_O, PKA_O, PH_IN, EV, GAP } from './vitro.js';
 import { gamepad } from '../gamepad/gamepad.js';
 import { touchSliders } from '../touch/slider.js';
+import { loaded } from '../loading/loaded.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -588,6 +589,7 @@ function frame(now) {
   scene.draw(cam, view, clock);
   placeLabels();                         // also keeps the scale bar current; hidden labels cost little
   if (st.vitro && !st.infer) drawCamera(now);
+  loaded(gl);
   // If the device cannot keep up, thin the lipids (each one is then drawn a little larger).
   if (++frames > 30 && !params.has('q')) {
     slow = slow * 0.95 + dt * 0.05;

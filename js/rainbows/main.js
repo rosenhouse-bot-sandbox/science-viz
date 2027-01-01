@@ -8,6 +8,7 @@ import surface, { presetAngle, maxAngle } from './stages/surface.js';
 import atoms from './stages/atoms.js';
 import { gamepad } from '../gamepad/gamepad.js';
 import { touchSliders } from '../touch/slider.js';
+import { loaded } from '../loading/loaded.js';
 
 const STAGES = [orbit, rain, drop, surface, atoms];
 const RAIN = STAGES.indexOf(rain), DROP = STAGES.indexOf(drop), SURFACE = STAGES.indexOf(surface), ATOMS = STAGES.indexOf(atoms);
@@ -548,6 +549,7 @@ function frame(now) {
   drawLabels(st.labels ? st.labels(D, labelView) : [], labelView);
   st.figures?.($('readout'), D, time);       // moving pictures in the panel run on the scene's clock
   if (st.liveReadout && (readoutClock += dt) > 0.25 && !tr) { readoutClock = 0; $('readout').innerHTML = st.readout(S); holdReadout(); }
+  loaded(R.gl);
 }
 
 if (!R) { $('fail').hidden = false; }

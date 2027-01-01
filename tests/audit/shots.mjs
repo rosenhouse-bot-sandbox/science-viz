@@ -35,7 +35,7 @@
 //                   each change, find the drawn thing that made it, and see that it was there.
 import fs from 'node:fs';
 import path from 'node:path';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 import { PAGES } from '../lib/pages.mjs';
 
 const args = process.argv.slice(2);
@@ -69,7 +69,7 @@ for (const size of sizeArg || plan.sizes || ['desktop', 'phone']) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch: size !== 'desktop' });
   page.setDefaultTimeout(600000);
   const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(base + (plan.query || ''));
+  await page.goto(base + (plan.query || '')); await opened(page, 600000);
   // a script given as text is run by the browser's debugger, so the page's Content-Security-Policy does not stop it
   // (page.waitForFunction would run its text inside the page, which the policy forbids)
   const run = (script) => page.evaluate(`(() => { ${script} })()`);
@@ -120,7 +120,7 @@ for (const size of sizeArg || plan.sizes || ['desktop', 'phone']) {
     try {
       await p.addInitScript(CLOCK); await p.goto(base + (plan.query || '') + (set.hash ? '#' + set.hash : ''));
       const go = async (s) => { for (let left = s * 1000; left > 1e-6; left -= 1000 / 60) await p.evaluate(`__tick(${Math.min(left, 1000 / 60)})`); };
-      for (const t0 = Date.now(); !(await p.evaluate(`!!(${plan.ready || 'true'})`));) { if (Date.now() - t0 > 600000) throw new Error('the page did not get ready'); await go(1 / 60); await p.waitForTimeout(50); }
+      for (const t0 = Date.now(); !(await p.evaluate(`!!(${plan.ready || 'true'}) && !document.getElementById('loading')`));) { if (Date.now() - t0 > 600000) throw new Error('the page did not get ready'); await go(1 / 60); await p.waitForTimeout(50); }
       await p.waitForTimeout(600); await go(1 / 30);
       if (set.before) await p.evaluate(`(() => { ${set.before} })()`);
       await go(from);

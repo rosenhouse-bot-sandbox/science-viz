@@ -4,7 +4,7 @@
 // curled pieces, so each chip is a short curled strip. A chip leaves the way the edge pushes it: over the top of a
 // lathe's bit, and the way a milling cutter's teeth are going. It lands where its fall ends. How fast it leaves, and how
 // widely chips scatter, are the picture's choice.
-import { grow } from './mesh.js?v=13067550';
+import { grow } from './mesh.js?v=1ba8ec95';
 
 const G = 9810;                 // mm/s², down
 const PER_S = 60;               // chips a second of playing time

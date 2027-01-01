@@ -1,14 +1,15 @@
 // Water bottle: the controller. The visitor closes the bottle, flies, unlocks it and presses the button. From then on the page plays what
 // was worked out for this case (play.js). One number, the zoom, sets how close the picture is and how much slower than real it runs. While the
 // zoom moves, time waits.
-import * as M from './model.js?v=649ac67d';
-import * as P from './play.js?v=649ac67d';
-import { lidParts } from './parts.js?v=649ac67d';
-import { scene } from './scene.js?v=649ac67d';
-import { STOPS as NAMES, CHOICES, action, doing, caption, numbers, note, slowText, clockText } from './words.js?v=649ac67d';
-import { gamepad } from '../gamepad/gamepad.js?v=649ac67d';
-import { touchSliders } from '../touch/slider.js?v=649ac67d';
-const STAMP = '649ac67d';
+import * as M from './model.js?v=1faed9f3';
+import * as P from './play.js?v=1faed9f3';
+import { lidParts } from './parts.js?v=1faed9f3';
+import { scene } from './scene.js?v=1faed9f3';
+import { STOPS as NAMES, CHOICES, action, doing, caption, numbers, note, slowText, clockText } from './words.js?v=1faed9f3';
+import { gamepad } from '../gamepad/gamepad.js?v=1faed9f3';
+import { touchSliders } from '../touch/slider.js?v=1faed9f3';
+import { loaded } from '../loading/loaded.js?v=1faed9f3';
+const STAMP = '1faed9f3';
 const { clamp, mix, smooth, B, LID } = M, $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cv = $('view'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
@@ -147,7 +148,7 @@ function frame(now) {
   if (fly) { const d = fly.to - st.z, step = Math.sign(d) * Math.min(Math.abs(d), dt * Math.max(0.28, Math.abs(d) * 1.7)); st.z += step; if (Math.abs(fly.to - st.z) < 1e-4) { st.z = fly.to; fly = null; zoomAt = now; } dirty = true; }
   if (st.act && !zooming) { advance(dt); dirty = true; } if (st.stage === 'go' && st.play && !zooming && cur) { run1(dt); dirty = true; }
   if (dirty && !fixedScale) { if (raw > 0.030) { fastFrames = 0; if (++slowFrames > 4 && scale > 0.45) { scale = Math.max(0.45, scale * 0.85); slowFrames = 0; } } else if (raw < 0.019) { slowFrames = 0; if (++fastFrames > 90 && scale < 1) { scale = Math.min(1, scale * 1.12); fastFrames = 0; } } }
-  if (dirty) { dirty = false; try { draw(); sync(); } catch (e) { console.error(e); fail(); } }
+  if (dirty) { dirty = false; try { draw(); sync(); if (cur && picture) loaded(gl); } catch (e) { console.error(e); fail(); } }
   if (dirty || st.play || st.act || fly || zooming) kick(); else { last = 0; if (scale < 1 && !fixedScale) { scale = 1; touch(); } }      // at rest: once more, sharp
 }
 function zoomTo(z) { z = clamp(z, 0, LAST); if (reduced) { fly = null; st.z = z; zoomAt = performance.now(); zNew = true; } else fly = { to: z }; touch(); }

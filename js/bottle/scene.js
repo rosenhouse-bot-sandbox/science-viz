@@ -1,10 +1,10 @@
 // Water bottle: draws one moment. The solid parts, the hollow with its water, and the marked air go into one picture with its depths;
 // the flying water is then laid over it.
-import * as M from './model.js?v=649ac67d';
-import * as L from './look.js?v=649ac67d';
-import * as P from './parts.js?v=649ac67d';
-import { program, perspective, mul4 } from '../gl/gl.js?v=649ac67d';
-import { place, TRAY, SEAT } from './play.js?v=649ac67d';
+import * as M from './model.js?v=1faed9f3';
+import * as L from './look.js?v=1faed9f3';
+import * as P from './parts.js?v=1faed9f3';
+import { program, perspective, mul4 } from '../gl/gl.js?v=1faed9f3';
+import { place, TRAY, SEAT } from './play.js?v=1faed9f3';
 const { B, LID, clamp, mix } = M;
 const PAINT = { shell: [[0.045, 0.27, 0.235], 0.42, 0], liner: [[0.60, 0.61, 0.62], 0.35, 1], dome: [[0.055, 0.115, 0.24], 0.45, 0], white: [[0.74, 0.75, 0.74], 0.5, 0], cover: [[0.66, 0.80, 0.16], 0.42, 0], button: [[0.66, 0.80, 0.16], 0.42, 0], loop: [[0.86, 0.20, 0.24], 0.45, 0], gasket: [[0.055, 0.06, 0.07], 0.75, 0], washer: [[0.055, 0.06, 0.07], 0.75, 0], flap: [[0.055, 0.06, 0.07], 0.75, 0], straw: [[0.62, 0.78, 0.20], 0.5, 0], spring: [[0.80, 0.80, 0.82], 0.25, 1], tray: [[0.52, 0.51, 0.49], 0.55, 0], seat: [[0.035, 0.055, 0.12], 0.9, 0] };
 export function scene(gl, lid) {

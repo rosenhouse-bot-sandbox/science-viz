@@ -1,10 +1,10 @@
 // Colored shadows: draws the lamps inside and out, the light on its way, the person and the wall, at one moment from one camera.
 // What stands still is drawn once and kept (still). The moving light is drawn over it in every frame (draw).
-import * as M from './model.js?v=caeb45ee';
-import * as K from './look.js?v=caeb45ee';
-import { inside } from './lamp.js?v=caeb45ee';
-import { GRID, FACE } from './wave.js?v=caeb45ee';
-import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=caeb45ee';
+import * as M from './model.js?v=8d01f04c';
+import * as K from './look.js?v=8d01f04c';
+import { inside } from './lamp.js?v=8d01f04c';
+import { GRID, FACE } from './wave.js?v=8d01f04c';
+import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=8d01f04c';
 const { clamp, WALL, ROOM, BAR, AIM, LENS, sub, dot, unit } = M;
 export const WIDE = { x: 0, y: WALL.h / 2, w: WALL.w / 2, h: WALL.h / 2 };      // the whole wall
 const MAX_LINE = 64, R = K.RAYS, ACROSS = Array.from({ length: R }, (_, k) => { let u = 0; const want = (k + 0.5) / R; for (let lo = -1, hi = 1, n = 0; n < 40; n++) { u = (lo + hi) / 2; if (0.5 + (u * Math.sqrt(1 - u * u) + Math.asin(u)) / Math.PI < want) lo = u; else hi = u; } return u * LENS; });      // places across a lens that share its light evenly

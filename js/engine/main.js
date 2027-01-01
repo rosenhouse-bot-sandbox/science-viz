@@ -1,12 +1,13 @@
 // Engine: the controller. Two numbers drive the page: the zoom (0 = car ... 4 = molecules) and the crank
 // angle of the cylinder we follow (0 to 720 degrees, one cycle). Time runs slower the further in the zoom is.
 // The picture is redrawn only when something changes.
-import * as M from './model.js?v=20bfe3d0';
-import { makeGroup, place, centre, tiles, copies, LAYERS, MAX_COPIES, MAX_ATOMS, ATOM } from './mol.js?v=20bfe3d0';
-import { WORLD_FS, FULL_VS, BLIT_FS, BALL_VS, BALL_FS, DOT_VS, DOT_FS } from './shaders.js?v=20bfe3d0';
-import * as Flow from './flow.js?v=20bfe3d0';
-import { gamepad } from '../gamepad/gamepad.js?v=20bfe3d0';
-import { touchSliders } from '../touch/slider.js?v=20bfe3d0';
+import * as M from './model.js?v=5a1e9624';
+import { makeGroup, place, centre, tiles, copies, LAYERS, MAX_COPIES, MAX_ATOMS, ATOM } from './mol.js?v=5a1e9624';
+import { WORLD_FS, FULL_VS, BLIT_FS, BALL_VS, BALL_FS, DOT_VS, DOT_FS } from './shaders.js?v=5a1e9624';
+import * as Flow from './flow.js?v=5a1e9624';
+import { gamepad } from '../gamepad/gamepad.js?v=5a1e9624';
+import { touchSliders } from '../touch/slider.js?v=5a1e9624';
+import { loaded } from '../loading/loaded.js?v=5a1e9624';
 
 const { clamp, smooth, mix, wrap } = M;
 const $ = (id) => document.getElementById(id);
@@ -652,7 +653,7 @@ function frame(now) {
   } else if (!fixedScale && !sharp && scale < 1 && now - idleAt > 260) { sharp = true; dirty = true; }
   if (dirty) {
     dirty = false;
-    try { draw(); labels(); sync(); } catch (e) { oops(e); }
+    try { draw(); labels(); sync(); loaded(gl); } catch (e) { oops(e); }
   }
   if (st.play || fly || (!sharp && scale < 1 && !fixedScale)) kick(); else last = 0;
 }

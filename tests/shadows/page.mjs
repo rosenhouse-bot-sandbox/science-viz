@@ -20,7 +20,7 @@
 //   node tests/shadows/page.mjs desktop zoom       # one size, one part: run several side by side to finish sooner
 //   node tests/shadows/page.mjs --quick            # desktop only, coarser sweeps
 import { staleStamp } from '../stamp.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('shadows'); if (e) { console.error(e); process.exit(1); } }
 const args = process.argv.slice(2), quick = args.includes('--quick'), only = args.filter((a) => !a.startsWith('--'));
@@ -37,7 +37,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  await page.goto(base + (part === 'light' ? '?res=1' : still ? '?res=0.6' : '?res=0.25'));
+  await page.goto(base + (part === 'light' ? '?res=1' : still ? '?res=0.6' : '?res=0.25')); await opened(page);
   await page.waitForFunction(() => window.__shadows && (window.__shadows.still() || !document.getElementById('oops').hidden), null, { timeout: 120000 });
   if (!(await page.$eval('#oops', (e) => e.hidden))) { fail(`${name}: the picture could not start`); await page.close(); continue; }
   const state = () => page.evaluate(() => { const P = window.__shadows; return { ...P.st, busy: P.busy, side: P.side, bits: P.now.state.reduce((s, v, k) => s + (v === 'on' ? 1 << k : 0), 0), lamps: P.now.state, a: P.now.a }; });
@@ -156,7 +156,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
     await stops[0].click(); await landed(0); const r = await page.$eval('#zoom', (el) => { const b = el.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }), want = (r[2] * 0.6 - 9) / (r[2] - 18) * 4; if (width < 600) await page.touchscreen.tap(r[0] + r[2] * 0.6, r[1] + r[3] / 2); else await page.mouse.click(r[0] + r[2] * 0.6, r[1] + r[3] / 2);
     if (motion !== 'reduce') { const z = (await state()).z; if (z > want * 0.8) fail(`${name}: a press on the Zoom line jumped to ${z} instead of gliding`); } await page.waitForFunction((w) => Math.abs(window.__shadows.st.z - w) < 0.12, want, { timeout: 60000 }).catch(() => fail(`${name}: a press on the Zoom line did not go to ${want.toFixed(2)}`)); await calm();
     await put('zoom', 3); await page.focus('#zoom'); await page.keyboard.press('ArrowRight'); await frame(); if (!((await state()).z > 3)) fail(`${name}: the arrow key did not move the Zoom slider`); if (!/Shadows, scale bar/.test(await page.getAttribute('#zoom', 'aria-valuetext'))) fail(`${name}: the Zoom slider has no spoken value`);
-    await page.goto('about:blank'); await page.goto(base + '?res=0.4#z=2.5'); await page.waitForFunction(() => window.__shadows && window.__shadows.still(), null, { timeout: 60000 }); if ((await state()).z !== 2.5) fail(`${name}: a link to #z=2.5 opened at ${(await state()).z}`); await page.evaluate(() => { location.hash = '#z=nonsense'; }); await frame(); if (!isFinite((await state()).z)) fail(`${name}: a broken link broke the zoom`);
+    await page.goto('about:blank'); await page.goto(base + '?res=0.4#z=2.5'); await opened(page); await page.waitForFunction(() => window.__shadows && window.__shadows.still(), null, { timeout: 60000 }); if ((await state()).z !== 2.5) fail(`${name}: a link to #z=2.5 opened at ${(await state()).z}`); await page.evaluate(() => { location.hash = '#z=nonsense'; }); await frame(); if (!isFinite((await state()).z)) fail(`${name}: a broken link broke the zoom`);
   }
 
   if (!still) {

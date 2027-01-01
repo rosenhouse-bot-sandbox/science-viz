@@ -8,7 +8,7 @@
 //   node tests/gears/contact.mjs octa core       # only these shapes and parts (a minute or two each; run them side by side)
 //   node tests/gears/contact.mjs cube4 core Face # and only the steps whose title starts like this
 import { staleStamp } from '../stamp.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('gears'); if (e) { console.error(e); process.exit(1); } }
 const LIMIT = 0.12;                        // mm: how far from the tool metal may be when it goes (the steps in the drawn curves)
@@ -20,7 +20,7 @@ let fails = 0; const fail = (what) => { fails++; console.log('FAIL ' + what); };
 const browser = await findChromium().launch({ args: SOFT_GL });
 const page = await browser.newPage({ viewport: { width: 800, height: 600 }, reducedMotion: 'reduce' });
 page.on('pageerror', (e) => fail(e.message));
-await page.goto(base + 'make.html?res=0.25&look=0#v=make');
+await page.goto(base + 'make.html?res=0.25&look=0#v=make'); await opened(page);
 await page.waitForFunction(() => window.__make?.cur && document.querySelector('#parts button'), null, { timeout: 120000 });
 for (const shape of pick(SHAPES)) for (const part of pick(PARTS)) {
   await page.click(`#shapes button[data-id="${shape}"]`); await page.click(`#parts button[data-id="${part}"]`);

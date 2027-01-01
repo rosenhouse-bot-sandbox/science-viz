@@ -11,6 +11,7 @@ import { SPECTRUM } from './glass.js';
 import { waveSigma } from './trace.js';
 import { gamepad } from '../gamepad/gamepad.js';
 import { touchSliders } from '../touch/slider.js';
+import { loaded } from '../loading/loaded.js';
 
 const $ = (id) => document.getElementById(id);
 const cv = $('view'), g = cv.getContext('2d');
@@ -381,6 +382,7 @@ function draw() {
     g.strokeStyle = lit ? '#6fe3a1' : `rgba(${INK},.25)`; g.lineWidth = lit ? 2 : 1; g.beginPath(); g.roundRect(ax, ay, aw, ah, 8); g.stroke();
   }
   if (S.fx && performance.now() - S.fx.t0 < FLARE * 1000) invalidate();
+  loaded();
 }
 
 // The inset: a small night scene as the sensor records it, magnified. Each point of the scene is

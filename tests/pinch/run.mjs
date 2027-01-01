@@ -12,7 +12,7 @@
 //   node tests/pinch/run.mjs --shots                           # also writes pictures to tests/pinch/out/
 import fs from 'node:fs';
 import path from 'node:path';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 const { server, base } = await serve();
 const args = process.argv.slice(2), shots = args.includes('--shots'), out = path.join(import.meta.dirname, 'out');
@@ -50,7 +50,7 @@ for (const name of names) {
   const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  await page.goto(base + P.url);
+  await page.goto(base + P.url); await opened(page);
   await page.waitForFunction(P.ready, null, { timeout: 180000 });
   await page.waitForTimeout(600);
   const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));

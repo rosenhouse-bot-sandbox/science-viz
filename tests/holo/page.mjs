@@ -17,7 +17,7 @@
 //   node tests/holo/page.mjs desktop sweep      # one size, one part: run several side by side to finish sooner
 //   node tests/holo/page.mjs --quick            # desktop only, coarser sweeps
 import { staleStamp } from '../stamp.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('holo'); if (e) { console.error(e); process.exit(1); } }
 const args = process.argv.slice(2), quick = args.includes('--quick'), only = args.filter((a) => !a.startsWith('--'));
@@ -34,7 +34,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  await page.goto(base + '?res=0.2');
+  await page.goto(base + '?res=0.2'); await opened(page);
   await page.waitForFunction(() => window.__holo && (window.__holo.ready || window.__holo.broken), null, { timeout: 120000 });
   if (!(await page.$eval('#oops', (e) => e.hidden))) { fail(`${name}: the picture could not start`); await page.close(); continue; }
   const state = () => page.evaluate(() => ({ ...window.__holo.st, busy: window.__holo.busy }));
@@ -101,7 +101,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
       await page.focus('#zoom'); for (let i = 0; i < 8; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(40); }
       const both = await page.evaluate(() => { window.__watch = false; return window.__both; }); if (both) fail(`${name}: the zoom and time moved together in ${both} frames`);
     }
-    await page.keyboard.press('Space'); await page.goto('about:blank'); await page.goto(base + '?res=0.2#z=2.5'); await page.waitForFunction(() => window.__holo && window.__holo.ready, null, { timeout: 60000 });
+    await page.keyboard.press('Space'); await page.goto('about:blank'); await page.goto(base + '?res=0.2#z=2.5'); await opened(page); await page.waitForFunction(() => window.__holo && window.__holo.ready, null, { timeout: 60000 });
     if ((await state()).z !== 2.5) fail(`${name}: a link to #z=2.5 opened at ${(await state()).z}`);
     await page.evaluate(() => { location.hash = '#z=nonsense'; }); await frame(); if (!isFinite((await state()).z)) fail(`${name}: a broken link broke the zoom`);
   }
@@ -141,7 +141,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
     for (const id of ['top', 'bottom', 'jungle', 'sides', 'bits']) { await page.uncheck('#' + id); await frame(); if (change(await pic(), sea) < (id === 'sides' || id === 'bits' ? 0.02 : 0.3)) fail(`${name}: with the whale, turning off "${id}" does not change the picture`); await page.check('#' + id); await frame(); }
     if (change(await pic(), sea) > 0.01) fail(`${name}: turning everything back on does not give the first picture of the whale back`);
     await page.check('input[value=jungle]'); await frame(); if (change(await pic(), land) > 0.01) fail(`${name}: going back to the dinosaur does not give the first picture back`); if (/whale/i.test(await text('capBody') + await text('topK'))) fail(`${name}: the words did not go back to the dinosaur`);
-    await page.goto('about:blank'); await page.goto(base + '?res=0.2#z=1.0&scene=sea'); await page.waitForFunction(() => window.__holo && window.__holo.ready && window.__holo.st.scene === 'sea', null, { timeout: 60000 }).catch(() => fail(`${name}: a link to the whale does not open her`)); if (!(await page.isChecked('input[value=sea]'))) fail(`${name}: a link to the whale leaves the Dinosaur button chosen`);
+    await page.goto('about:blank'); await page.goto(base + '?res=0.2#z=1.0&scene=sea'); await opened(page); await page.waitForFunction(() => window.__holo && window.__holo.ready && window.__holo.st.scene === 'sea', null, { timeout: 60000 }).catch(() => fail(`${name}: a link to the whale does not open her`)); if (!(await page.isChecked('input[value=sea]'))) fail(`${name}: a link to the whale leaves the Dinosaur button chosen`);
     await put0({ z: 0.94 }); await sweep('a zoom in on the whale', line(0.94, 3, 90), 'z'); await put0({ z: 1, side: -1 }); await sweep('a move from left to right with the whale', line(-1, 1, 24), 'side');
     for (const z of [1, 2]) { await put0({ z }); await sweep(`1.5 seconds with the whale at zoom ${z}`, Array.from({ length: 36 }, (_, i) => i), 'time'); }
   }

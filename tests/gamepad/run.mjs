@@ -10,7 +10,7 @@
 //   - B goes back, Menu returns to where a visit that came from the Deck began, and there are no errors.
 //
 //   node tests/gamepad/run.mjs [page ...]     # needs Node 22 and Playwright, installed outside the repository
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 import { covers } from '../lib/pages.mjs';
 
 // /the-deck stands in for the Deck's own page, which opens the site with ?from=deck
@@ -128,7 +128,7 @@ async function open(name, url, blind) {
     Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => (pad.plugged ? [pad] : []) });
   });
   if (blind) await page.addInitScript(() => { for (const k of ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; });
-  await page.goto(url);
+  await page.goto(url); await opened(page);
   return page;
 }
 const frames = (page, n = 3) => page.evaluate((k) => new Promise((r) => { const f = () => (k-- > 0 ? requestAnimationFrame(f) : r()); f(); }), n);

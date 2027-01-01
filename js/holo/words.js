@@ -1,6 +1,6 @@
 // Holotheater: every sentence and number on the page. Numbers come from the model.
-import * as M from './model.js?v=4f13785b';
-import { LENGTH } from './whale.js?v=4f13785b';
+import * as M from './model.js?v=f5089bfb';
+import { LENGTH } from './whale.js?v=f5089bfb';
 export const { STOPS } = M, SCENES = ['jungle', 'sea'];
 const num = (v) => Math.round(v).toLocaleString('en-US'), feet = (v) => `${num(v)} feet`;
 const SAY = { jungle: { animal: 'dinosaur', behind: 'jungle', bits: 'Rain and leaves' }, sea: { animal: 'whale', behind: 'ocean', bits: 'Plankton and seaweed' } };

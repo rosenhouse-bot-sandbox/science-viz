@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { staleStamp } from '../stamp.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('gears'); if (e) { console.error(e); process.exit(1); } }
 
@@ -45,7 +45,7 @@ const SIZES = [['desktop', 1280, 800, 'no-preference'], ['phone, reduced motion'
 {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.on('pageerror', (e) => fail(`gears page: ${e.message}`));
-  await page.goto(base + '?res=0.5&look=0#s=octa', { timeout: 120000 });
+  await page.goto(base + '?res=0.5&look=0#s=octa', { timeout: 120000 }); await opened(page);
   await page.waitForFunction(() => window.__gears?.drawn.shape, null, { timeout: 120000 });
   await page.evaluate(() => new Promise((r) => setTimeout(r, 500)));
   await page.click('#more');
@@ -59,7 +59,7 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  await page.goto(base + 'make.html?res=0.5&look=0', { timeout: 120000 });
+  await page.goto(base + 'make.html?res=0.5&look=0', { timeout: 120000 }); await opened(page);
   await page.waitForFunction(() => window.__make?.cur && document.querySelector('#parts button'), null, { timeout: 120000 });
   if (!(await page.locator('#plain').isVisible())) fail(`${name}: the plain lighting has no shadows, and the page does not say so`);
   const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -152,7 +152,7 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   page.on('console', (m) => { if (m.type() === 'error') fail(`lit: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`lit: ${e.message}`));
-  await page.goto(base + 'make.html?res=0.4#s=octa&p=gear&v=make', { timeout: 120000 });
+  await page.goto(base + 'make.html?res=0.4#s=octa&p=gear&v=make', { timeout: 120000 }); await opened(page);
   await page.waitForFunction(() => window.__make?.cur, null, { timeout: 180000 });
   if (!(await page.evaluate(() => window.__make.lit))) fail('lit: the page fell back to the plain lighting');
   if (await page.locator('#plain').isVisible()) fail('lit: the page says it has no shadows, and it has them');

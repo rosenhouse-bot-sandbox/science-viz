@@ -17,19 +17,26 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="modulepreload" href="../js/maple/model.js?v=c55b1873">
-<link rel="modulepreload" href="../js/maple/tree.js?v=c55b1873">
-<link rel="modulepreload" href="../js/maple/gl.js?v=c55b1873">
-<link rel="modulepreload" href="../js/maple/shaders.js?v=c55b1873">
-<link rel="modulepreload" href="../js/maple/molecules.js?v=c55b1873">
-<link rel="modulepreload" href="../js/maple/light.js?v=c55b1873">
-<link rel="modulepreload" href="../js/maple/world.js?v=c55b1873">
-<link rel="modulepreload" href="../js/maple/figs.js?v=c55b1873">
+<link rel="modulepreload" id="pageScript" href="../js/maple/main.js?v=8b481611">
+<link rel="modulepreload" href="../js/maple/model.js?v=8b481611">
+<link rel="modulepreload" href="../js/maple/tree.js?v=8b481611">
+<link rel="modulepreload" href="../js/maple/gl.js?v=8b481611">
+<link rel="modulepreload" href="../js/maple/shaders.js?v=8b481611">
+<link rel="modulepreload" href="../js/maple/molecules.js?v=8b481611">
+<link rel="modulepreload" href="../js/maple/light.js?v=8b481611">
+<link rel="modulepreload" href="../js/maple/world.js?v=8b481611">
+<link rel="modulepreload" href="../js/maple/figs.js?v=8b481611">
+<link rel="stylesheet" href="../css/loading.css">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/maple.css?v=c55b1873">
+<link rel="stylesheet" href="../css/maple.css?v=8b481611">
 </head>
 <body>
+<div class="loading" id="loading" role="status">
+  <i class="loading-ring"></i>
+  <p>Loading the maple…</p>
+  <div class="loading-slow"><p>Still loading. Your connection may be slow.</p><a href="">Load again</a></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <canvas id="view" role="img" aria-label="Picture of the maple at the chosen zoom and date" aria-describedby="capTitle capBody"></canvas>
 
 <a class="back" href="../" aria-label="Back to all experiences">
@@ -117,7 +124,7 @@
   <p class="fine" id="note"></p>
 </main>
 
-<script type="module" src="../js/maple/main.js?v=c55b1873"></script>
+<script type="module" src="../js/loading/start.js"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

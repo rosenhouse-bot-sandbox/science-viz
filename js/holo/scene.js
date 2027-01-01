@@ -1,12 +1,12 @@
 // Holotheater: draws the films (a dinosaur in a jungle, a whale in the sea) and the theater that shows it, from one camera.
-import * as M from './model.js?v=4f13785b';
-import * as D from './dino.js?v=4f13785b';
-import * as Wh from './whale.js?v=4f13785b';
-import * as B from './bits.js?v=4f13785b';
-import * as Q from './sea.js?v=4f13785b';
-import * as K from './look.js?v=4f13785b';
-import * as S from './shape.js?v=4f13785b';
-import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=4f13785b';
+import * as M from './model.js?v=f5089bfb';
+import * as D from './dino.js?v=f5089bfb';
+import * as Wh from './whale.js?v=f5089bfb';
+import * as B from './bits.js?v=f5089bfb';
+import * as Q from './sea.js?v=f5089bfb';
+import * as K from './look.js?v=f5089bfb';
+import * as S from './shape.js?v=f5089bfb';
+import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=f5089bfb';
 const { SCRIM, SCREEN, SIDE, ROWS, wallX, screenZ, rowZ, mix, smooth, clamp } = M;
 export const SWEET = [0, M.SEAT.y, M.SEAT.z];              // the film is drawn to line up from the middle of the eighth row
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };

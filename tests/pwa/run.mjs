@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from '../../.github/sw.mjs';
-import { root, findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { root, findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 import { PAGES as SITE, covers } from '../lib/pages.mjs';
 
 // A piece of each page's own text to look for once it has loaded.
@@ -77,6 +77,7 @@ async function open(url, name, offline) {
   page.on('request', (r) => seen.push(r.url()));
   page.on('requestfailed', (r) => { const u = new URL(r.url()); if (u.origin + '/' === base) fail(`${name}: ${u.pathname} did not arrive (${r.failure()?.errorText})`); });
   try { await page.goto(base + url, { waitUntil: 'load', timeout: 60000 }); } catch (e) { fail(`${name}: did not open: ${e.message.split('\n')[0]}`); await page.close(); return null; }
+  await opened(page, 90000).catch(() => fail(`${name}: the loading screen stays`));
   await page.waitForTimeout(1500);
   for (const e of errors) fail(`${name}: console: ${e.slice(0, 200)}`);
   return { page, seen };

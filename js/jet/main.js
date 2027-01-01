@@ -1,12 +1,13 @@
 // Jet engine: the controller. One number, the zoom, sets both how close the picture is and how much slower than real it runs:
 // 0 is the airplane in real time, 4 is a turbine blade ten thousand times slower. While the zoom moves, time waits.
 // The picture is redrawn only when something changes.
-import * as M from './model.js?v=4462cdc8';
-import { scene, heatColor, cuts, blurOf, RAMP } from './scene.js?v=4462cdc8';
-import { PLANE } from './shape.js?v=4462cdc8';
-import { STOPS as NAMES, LABELS, caption, numbers, note, through, timeText, slowText, F, num } from './words.js?v=4462cdc8';
-import { gamepad } from '../gamepad/gamepad.js?v=4462cdc8';
-import { touchSliders } from '../touch/slider.js?v=4462cdc8';
+import * as M from './model.js?v=617fca7a';
+import { scene, heatColor, cuts, blurOf, RAMP } from './scene.js?v=617fca7a';
+import { PLANE } from './shape.js?v=617fca7a';
+import { STOPS as NAMES, LABELS, caption, numbers, note, through, timeText, slowText, F, num } from './words.js?v=617fca7a';
+import { gamepad } from '../gamepad/gamepad.js?v=617fca7a';
+import { touchSliders } from '../touch/slider.js?v=617fca7a';
+import { loaded } from '../loading/loaded.js?v=617fca7a';
 
 const { clamp, mix, smooth } = M, TAU = 2 * Math.PI;
 const $ = (id) => document.getElementById(id);
@@ -175,7 +176,7 @@ function frame(now) {
     if (raw > 0.030) { fastFrames = 0; if (++slowFrames > 4 && scale > 0.45) { scale = Math.max(0.45, scale * 0.85); slowFrames = 0; } }
     else if (raw < 0.019) { slowFrames = 0; if (++fastFrames > 90 && scale < 1) { scale = Math.min(1, scale * 1.12); fastFrames = 0; } }
   }
-  if (dirty) { dirty = false; try { draw(); labels(); sync(); } catch (e) { oops(e); } }
+  if (dirty) { dirty = false; try { draw(); labels(); sync(); loaded(gl); } catch (e) { oops(e); } }
   if (st.play || fly) kick(); else { last = 0; if (scale < 1 && !fixedScale && !dirty) { scale = 1; dirty = true; kick(); } }      // at rest: once more, sharp
 }
 const touch = () => { dirty = true; kick(); };

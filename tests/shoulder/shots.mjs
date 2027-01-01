@@ -5,7 +5,7 @@
 //   node tests/shoulder/shots.mjs [count] [seed]     # writes tests/shoulder/out/review/NN.png and states.json
 import fs from 'node:fs';
 import path from 'node:path';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 const { server } = await serve();
 const N = +(process.argv[2] || 30), SEED = +(process.argv[3] || 1);
@@ -15,7 +15,7 @@ const CONDS = ['healthy', 'tendinopathy', 'partial', 'full', 'bursitis', 'imping
 const browser = await findChromium().launch({ args: SOFT_GL });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 page.on('pageerror', (e) => console.log('page error: ' + e.message));
-await page.goto(`http://localhost:${server.address().port}/shoulder/`);
+await page.goto(`http://localhost:${server.address().port}/shoulder/`); await opened(page);
 await page.waitForFunction(() => window.__shoulder?.frame, null, { timeout: 120000 });
 const states = [];
 for (let i = 0; i < N; i++) {

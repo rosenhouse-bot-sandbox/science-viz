@@ -9,6 +9,7 @@ import { measure, midLabels, labelsCovered, passed } from './common.js';
 import { runReal, cancelD2, realLayout } from './real.js';
 import { gamepad } from '../gamepad/gamepad.js';
 import { touchSliders } from '../touch/slider.js';
+import { loaded } from '../loading/loaded.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view'), ctx = canvas.getContext('2d');
@@ -505,6 +506,7 @@ function tick(t) {
   }
   if (was && !moving()) panel();   // the glide has ended: now the words and numbers are this picture's
   draw();
+  if (layout) loaded();
   if (busy || dirty) kick(); else lastT = 0;
 }
 

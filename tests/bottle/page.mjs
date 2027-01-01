@@ -15,7 +15,7 @@
 //   node tests/bottle/page.mjs desktop sweep      # one size, one part: run several side by side to finish sooner
 //   node tests/bottle/page.mjs --quick            # desktop only, coarser sweeps
 import { staleStamp } from '../stamp.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('bottle'); if (e) { console.error(e); process.exit(1); } }
 const args = process.argv.slice(2), quick = args.includes('--quick'), only = args.filter((a) => !a.startsWith('--'));
@@ -31,7 +31,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
   if (part !== 'press' && name === 'reduced' || part === 'cases' && name === 'phone' && !only.includes('cases')) continue;
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); }); page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  const open = async (q = '?res=0.25') => { await page.goto('about:blank'); await page.goto(base + q); await page.waitForFunction(() => window.__bottle && window.__bottle.cur && window.__bottle.now, null, { timeout: 120000 }); };
+  const open = async (q = '?res=0.25') => { await page.goto('about:blank'); await page.goto(base + q); await opened(page); await page.waitForFunction(() => window.__bottle && window.__bottle.cur && window.__bottle.now, null, { timeout: 120000 }); };
   await open(); if (!(await page.$eval('#oops', (e) => e.hidden))) { fail(`${name}: the picture could not start`); await page.close(); continue; }
   const state = () => page.evaluate(() => { const { act, ...s } = window.__bottle.st; return { ...s, act: act && act.name, busy: window.__bottle.busy }; }), frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))), text = (id) => page.textContent('#' + id);
   const put = async (v) => { await page.$eval('#zoom', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, v); await frame(); }, landed = async (z) => { await page.waitForFunction((z) => window.__bottle.st.z === z, z, { timeout: 60000 }); await frame(); };

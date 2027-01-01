@@ -18,7 +18,7 @@
 // status bar (safe-area insets) or how Safari draws. Look at a real iPad as well.
 import fs from 'node:fs';
 import path from 'node:path';
-import { findChromium, serve } from '../lib/serve.mjs';
+import { findChromium, opened, serve } from '../lib/serve.mjs';
 import { PAGES, chosen, covers } from '../lib/pages.mjs';
 
 const { server, base } = await serve();
@@ -89,7 +89,7 @@ for (const pg of pages) {
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) fail(`${where}: console: ${m.text()}`); });
     // (the site has no favicon, and dates.json is written only when the site is published)
     page.on('response', (r) => { if (r.status() >= 400 && !/\/(favicon\.ico|dates\.json)$/.test(r.url())) fail(`${where}: ${r.status()} for ${r.url().replace(base, '/')}`); });
-    await page.goto(base + PAGES[pg], { waitUntil: 'load' });
+    await page.goto(base + PAGES[pg], { waitUntil: 'load' }); await opened(page);
     await page.waitForTimeout(4000);    // pages build their models and lay out in the first frames
     const minTarget = width >= 600 ? 44 : 24;
     const seen = new Set();

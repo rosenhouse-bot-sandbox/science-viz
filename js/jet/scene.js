@@ -1,8 +1,8 @@
 // Jet engine: draws the airplane, the engine and its air at one moment, from one camera.
-import * as M from './model.js?v=4462cdc8';
-import * as S from './shape.js?v=4462cdc8';
-import * as K from './look.js?v=4462cdc8';
-import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=4462cdc8';
+import * as M from './model.js?v=617fca7a';
+import * as S from './shape.js?v=617fca7a';
+import * as K from './look.js?v=617fca7a';
+import { program, perspective, lookAt, mul4 } from '../gl/gl.js?v=617fca7a';
 const { X, ROWS, clamp, mix, smooth } = M, TAU = 2 * Math.PI;
 
 // The dots stand for air. Each stands for the same mass, so where the air is squeezed they are closer together. Closer in, more

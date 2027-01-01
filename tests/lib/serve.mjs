@@ -3,6 +3,7 @@
 //   import { root, findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
 //   const { base, close } = await serve({ at: 'maple/' });
 //   const browser = await findChromium().launch({ args: SOFT_GL });
+//   await page.goto(base); await opened(page);
 //
 // Playwright is not part of the repository (see CLAUDE.md); it is looked for where it is usually installed.
 import { createRequire } from 'node:module';
@@ -50,3 +51,9 @@ export async function serve({ at = '', host = 'localhost', headers = {}, handle,
   const origin = `http://${host}:${server.address().port}`;
   return { server, origin, base: `${origin}/${at}`, close: () => server.close() };
 }
+
+// Waits until the page's loading screen has gone (css/loading.css): its first picture is drawn and its controls can be
+// used. Also returns when the page says that it could not start, so that the test can say so. Call it after every goto
+// and reload: a page's code starts only after the browser's `load` event.
+export const opened = (page, timeout = 180000) => page.waitForFunction(() => document.readyState !== 'loading'
+  && (!document.getElementById('loading') || !!document.querySelector('#loading.failed, #oops:not([hidden]), #fail:not([hidden])')), null, { timeout, polling: 100 });
