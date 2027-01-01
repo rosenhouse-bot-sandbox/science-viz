@@ -953,7 +953,9 @@ export class Scene {
     this.gapBottom = vitro ? -GAP + 1.4 : -CLEFT + D + 1.4;
     this.vitro = vitro; this.belief = st.belief || null;
     if (this.belief) this.labels.push({ id: 'ghost', q: [-(Math.min(S.Rc, 60) + D + 4) * 0.72, Math.max(6, Math.min(top * 0.72, 70)), 0], max: 2500, free: true });
-    this.focusY = Math.max(-3, Math.min(13, 0.3 * (top - S.approach) - 2)) + 0.45 * S.approach;   // follow the vesicle part of the way up while it arrives
+    // The camera comes down with the arriving vesicle, which stays near one place in the picture while the membrane rises to meet it.
+    const dock = Math.max(-3, Math.min(13, 0.3 * (top - S.approach) - 2)), far = sstep(0, 100, S.approach), side = 0.85 * sstep(5, 60, S.approach);
+    this.focus = [side * this.vesMove.off[0], dock + S.approach + (S.hV - S.approach - 12 - dock) * far, side * this.vesMove.off[2]];
     this.kept = kept;
   }
 
