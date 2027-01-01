@@ -12,6 +12,7 @@
 //   - the gap, the neck or the SNAREs move before calcium has bound, or calcium is in the cell before the channels open;
 //   - a tether's link is not one fixed length in every frame, holds the vesicle beyond its length, or is let go of;
 //   - the arriving vesicle's path is not a random walk alike in all three directions, or it tumbles without its proteins;
+//   - played at 60 frames a second, the arriving vesicle jumps or turns sharply between two frames;
 //   - the same vesicle carries different proteins in the two views;
 //   - the camera's trace is not made from the tags the picture draws;
 //   - the top sheet of lipid has a hole;
@@ -187,17 +188,23 @@ check('a tether\'s link is one fixed length, holds only within it, and stays on 
 });
 
 check('the arrival is a random walk alike in every direction, and the vesicle tumbles with all it carries', () => {
-  // The free part of the arrival: the first 40% of it, before any tether can hold.
-  const ps = range(-ARRIVE, -0.6 * ARRIVE, 400), R = 18.6, st = [0, 0, 0];
-  let up = 0, down = 0, prev = null;
-  for (const p of ps) {
-    const dr = PR.drift(p, R), q = [dr.x, PR.shape(p, R).approach, dr.z];
-    if (prev) { for (let a = 0; a < 3; a++) st[a] += (q[a] - prev[a]) ** 2; if (q[1] > prev[1] + 1e-9) up++; else if (q[1] < prev[1] - 1e-9) down++; }
-    prev = q;
+  // The free part of the arrival: the first 40% of it, before any tether can hold, for the walk of every vesicle size on the
+  // slider. Each walk keeps its heading for a few steps, so one walk alone can be lopsided; taken together they are not.
+  // Every walk must come down 95 to 145 nm in the time it has, which shows as more frames going down than up, but not
+  // twice as many.
+  const st = [0, 0, 0];
+  let up = 0, down = 0, n = 0;
+  for (let d = 30; d <= 90; d++) {
+    const R = d / 2 - 2.4; let prev = null;
+    for (const p of range(-ARRIVE, -0.6 * ARRIVE, 400)) {
+      const dr = PR.drift(p, R), q = [dr.x, PR.shape(p, R).approach, dr.z];
+      if (prev) { for (let a = 0; a < 3; a++) st[a] += (q[a] - prev[a]) ** 2; n++; if (q[1] > prev[1] + 1e-9) up++; else if (q[1] < prev[1] - 1e-9) down++; }
+      prev = q;
+    }
   }
-  const rms = st.map((v) => Math.sqrt(v / (ps.length - 1)));
+  const rms = st.map((v) => Math.sqrt(v / n));
   if (Math.max(...rms) > 1.3 * Math.min(...rms)) fail(`steps of the free walk are ${rms.map((v) => v.toFixed(2)).join(', ')} nm in x, height and z`);
-  if (down > 1.6 * up) fail(`the free walk goes down ${down} times and up ${up} times: something steers it`);
+  if (down > 2 * up) fail(`the free walk goes down ${down} times and up ${up} times: something steers it`);
   if ('arrival' in PR) for (let d = 30; d <= 90; d++) {
     const Rd = d / 2 - 2.4, W = PR.arrival(Rd);
     if (!W) { fail(`${d} nm: no arrival walk`); continue; }
@@ -211,6 +218,25 @@ check('the arrival is a random walk alike in every direction, and the vesicle tu
     const V = scene.vesMove, sb = balls().filter((q) => q.cat === 5).map((q) => uncarry(q, V));
     const m = sb.reduce((t, q) => [t[0] + q[0] / sb.length, t[1] + q[1] / sb.length, t[2] + q[2] / sb.length], [0, 0, 0]);
     if (!ref) ref = m; else if (Math.hypot(m[0] - ref[0], m[1] - ref[1], m[2] - ref[2]) > 1) fail(`progress ${p.toFixed(3)}: the synaptobrevins move ${Math.hypot(m[0] - ref[0], m[1] - ref[1], m[2] - ref[2]).toFixed(1)} nm against the tumbling vesicle`);
+  }
+});
+
+check('the arriving vesicle moves smoothly from frame to frame when played', () => {
+  // Played at 60 frames a second, it may wander far, but between one frame and the next it moves a little, its
+  // velocity changes a little and it turns a little: it does not jump. Its velocity changes most where it bounces off
+  // the membrane or a taut tether.
+  const n = Math.round(ARRIVE * PR.PLAY * 60), ang = (A, B) => { let t = 0; for (let i = 0; i < 9; i++) t += A[i] * B[i]; return Math.acos(Math.min(1, Math.max(-1, (t - 1) / 2))) * 180 / Math.PI; };
+  for (let d = 30; d <= 90; d++) {
+    const R = d / 2 - 2.4, F = range(-ARRIVE, 0, n).map((p) => PR.drift(p, R));
+    let mv = 0, dv = 0, tn = 0;
+    for (let k = 1; k <= n; k++) {
+      const a = F[k - 1], b = F[k];
+      mv = Math.max(mv, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)); tn = Math.max(tn, ang(a.M, b.M));
+      if (k < n) { const c = F[k + 1]; dv = Math.max(dv, Math.hypot(c.x - 2 * b.x + a.x, c.y - 2 * b.y + a.y, c.z - 2 * b.z + a.z)); }
+    }
+    if (mv > 5) fail(`${d} nm: the vesicle moves ${mv.toFixed(1)} nm between two frames`);
+    if (dv > 2.5) fail(`${d} nm: the vesicle's velocity changes by ${dv.toFixed(1)} nm a frame between two frames`);
+    if (tn > 15) fail(`${d} nm: the vesicle turns ${tn.toFixed(0)} degrees between two frames`);
   }
 });
 

@@ -133,10 +133,11 @@ fewer pixels to keep the frame rate.
 A second experience, at `vesicle/`: a real-time 3D model of a synaptic vesicle fusing with the
 presynaptic membrane, drawn lipid by lipid and to scale in nanometres.
 
-- **Fusion progress** starts with the vesicle's arrival: one fixed random walk, the same on every visit, with steps of
-  the same size up, down and sideways, and the vesicle tumbles with everything it carries. Tethers on the active zone
-  (Munc13 and RIM, drawn as rods with a flexible link, under 40 nm in all) bind it when it comes within reach, about
-  16 nm above its docked place for a 42 nm vesicle, and the SNAREs pull it the last 12 nm. It then scrubs from a docked
+- **Fusion progress** starts with the vesicle's arrival: one fixed random walk, the same on every visit, as far
+  sideways as up or down, and the vesicle tumbles with everything it carries. Each step keeps most of the one before,
+  so the path curves instead of jumping from frame to frame. A real vesicle jitters faster than any frame could show:
+  the path drawn is smoothed, and the page says so. Tethers on the active zone (Munc13 and RIM, drawn as rods with a
+  flexible link, under 40 nm in all) bind it when it comes within reach, 12 to 16 nm above its docked place, and the SNAREs pull it the last 12 nm. It then scrubs from a docked
   vesicle through SNARE zippering, which waits until calcium has bound, the hemifusion stalk, the opening and widening
   of the fusion pore, to full collapse into the membrane.
 - **One clock.** The stages differ a thousand times in length, so the slider runs each at its own pace, and
@@ -258,7 +259,7 @@ of one fusion event from hidden parameters, then infers them back with Bayes' ru
 - Six unknowns: the moment of arrival, the moment of fusion, vesicle diameter, number of tag
   copies, collapse time and the tags' diffusion coefficient, each with a prior (log-normal; flat
   for the fusion time; for the arrival, any time before the fusion).
-- Until it arrives the vesicle hangs about 95 nm above its docked height, where the page's Arrival stage begins (for a 42 nm vesicle), and then it is docked: one step, not the wander and reeling-in of the
+- Until it arrives the vesicle hangs about 105 nm above its docked height, where the page's Arrival stage begins (for a 42 nm vesicle), and then it is docked: one step, not the wander and reeling-in of the
   3D view.
 - The forward model gives the expected photons in every pixel of every frame of each band. The
   bands share every unknown and the evanescent field, and differ only in how much the acid dims
