@@ -425,6 +425,10 @@ every push to `main`. In the repository settings, set Pages → Source to
 - `css/slider.css`, `js/touch/slider.js`: every slider on every page. A finger can take hold anywhere on a
   slider's row (iPad Safari's own slider only grabs on its knob), a press away from the knob glides there, the
   knob grows while held, and a long press does not select text.
+- `css/loading.css`, `js/loading/`: the loading screen on every page but the home page. It hides the controls until the
+  first picture is drawn. The way back home stays, and if the page cannot load, the screen says so and offers to
+  load it again. `start.js` loads the page's own code after the loading screen has been drawn, and `loaded.js`
+  takes the screen away.
 - `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `img/app/`, `.github/sw.mjs`: the Home Screen app
   and its offline copy, shared by every page (see On an iPad above).
 - `drafts/`: review boards from each design round.
@@ -434,6 +438,8 @@ every push to `main`. In the repository settings, set Pages → Source to
   anything off the screen or covered, a control smaller than a finger, cut-off text, or a page that stops zooming.
 - `tests/touch/run.mjs`: works every slider on every page with a finger at an iPad size, and fails if a tap or
   a drag does not land where the finger is, the knob jumps, or a drag scrolls the panel.
+- `tests/loading/run.mjs`: opens every page on a slow connection and fails if a control shows before the picture. It
+  also stops the page's code, its data or WebGL, and fails if the page does not say what went wrong.
 - `<page>/REALISM.md` (`engine/REALISM.md`, `rainbows/REALISM.md` and so on): the laws that page must obey and what
   each forces the picture to show, used and kept by the `realism-audit` skill (`.claude/skills/realism-audit/`).
   These notes are not part of the offline copy.

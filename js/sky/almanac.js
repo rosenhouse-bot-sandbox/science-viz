@@ -1,6 +1,6 @@
 // The eclipses each beach can see, worked out a little at a time between frames, so that the picture never waits for them.
-import { eclipseAt, halfMonth, T_MIN, T_MAX } from './astro.js?v=6378c046';
-import { PLACES } from './places.js?v=6378c046';
+import { eclipseAt, halfMonth, T_MIN, T_MAX } from './astro.js?v=2ebba8fe';
+import { PLACES } from './places.js?v=2ebba8fe';
 const done = new Map(), queue = [], waiting = new Set(); let running = false;
 const slot = (id, k) => id + '|' + k;
 function work() {

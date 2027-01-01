@@ -1,6 +1,6 @@
 // Colored shadows: which photons are drawn on their way, for one view. A set is a number of streaks that all lie in the slice and repeat after a while, each time along another way.
 // The first set covers the whole room. Closer in, sets that hold more of the photons there take over, so that there are always some to see. On the wall itself the last set holds every one.
-import * as M from './model.js?v=caeb45ee';
+import * as M from './model.js?v=8d01f04c';
 const { START, SLAB, RAIN, C, WALL, smooth, clamp } = M;
 export const MOST = 1.72;                     // the most light that a lamp sends anywhere on the wall, against a lamp at START at the place where it points
 // n: how many streaks. r: half the width and height of the part of the wall that they go to. most: how far from the chip they are followed. back: or how far before the wall they start. out: how far they are followed after it. close: the height of the view that the set is made for. Meters.

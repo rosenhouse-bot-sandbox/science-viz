@@ -1,5 +1,5 @@
 // Water bottle: every sentence and number on the page. Numbers come from the model or from what was worked out for the case.
-import * as M from './model.js?v=649ac67d';
+import * as M from './model.js?v=1faed9f3';
 export const STOPS = ['Seat', 'Bottle', 'Lid'];
 export const num = (v) => Math.round(v).toLocaleString('en-US'), psi = (p) => (p / M.PSI).toFixed(1), oz = (m3) => { const v = m3 / M.OZ; return v < 0.005 ? '0' : v < 0.095 ? v.toFixed(2) : v.toFixed(1); };
 export const FACTS = { gap: (M.SEA - M.CABIN) / M.PSI, feet: Math.round(M.CABIN_FT / 100) * 100, hold: (M.SEA - M.CABIN) * M.SEAL.wide.A / 4.44822 };      // psi; feet; pounds that the outside air presses a shut cover down with

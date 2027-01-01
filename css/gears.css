@@ -73,7 +73,6 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 }
 
 
-.loading{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;color:var(--ink3);font-size:0.9rem;z-index:1}
 .credit a{color:var(--ink2)}
 .sources{border-top:1px solid var(--line);padding-top:10px}
 .sources summary{cursor:pointer;font-size:0.8125rem;color:var(--ink2)}

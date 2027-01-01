@@ -1,8 +1,8 @@
 // Jet engine: the solids, as triangles. Every size that touches the air comes from model.js, so what is drawn is what
 // the air's paths were worked out for. A corner carries its place, the way its surface faces, and three numbers for the
 // shader: the material, how open it is to the sky (1: fully), and one more that some materials use.
-import * as M from './model.js?v=4462cdc8';
-import { normals } from '../gl/gl.js?v=4462cdc8';
+import * as M from './model.js?v=617fca7a';
+import { normals } from '../gl/gl.js?v=617fca7a';
 
 export const MAT = { paint: 0, lip: 1, duct: 2, cut: 3, fan: 4, core: 5, still: 6, liner: 7, plane: 8, glass: 9, dome: 10, hot: 11, pylon: 12, tail: 13 };
 const TAU = 2 * Math.PI, { X } = M;

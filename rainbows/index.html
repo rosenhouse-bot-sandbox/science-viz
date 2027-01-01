@@ -18,6 +18,7 @@
 <meta name="text-scale" content="scale">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="modulepreload" id="pageScript" href="../js/rainbows/main.js?v=1">
 <link rel="modulepreload" href="../js/rainbows/gl.js">
 <link rel="modulepreload" href="../js/rainbows/optics.js">
 <link rel="modulepreload" href="../js/rainbows/stages/common.js">
@@ -27,10 +28,16 @@
 <link rel="modulepreload" href="../js/rainbows/stages/drop.js">
 <link rel="modulepreload" href="../js/rainbows/stages/surface.js">
 <link rel="modulepreload" href="../js/rainbows/stages/atoms.js">
+<link rel="stylesheet" href="../css/loading.css">
 <link rel="stylesheet" href="../css/slider.css">
 <link rel="stylesheet" href="../css/rainbows.css">
 </head>
 <body>
+<div class="loading" id="loading" role="status">
+  <i class="loading-ring"></i>
+  <p>Loading the rainbow…</p>
+  <div class="loading-slow"><p>Still loading. Your connection may be slow.</p><a href="">Load again</a></div>
+</div>
 <canvas id="view" tabindex="0" role="application" aria-label="Rainbow 3D view" aria-describedby="hint capBody"></canvas>
 <div id="labels" aria-hidden="true"></div>
 
@@ -141,7 +148,7 @@
   <p>Your browser could not start the 3D view. A recent version of Chrome, Firefox, Edge or Safari will run it.</p>
 </div>
 
-<script type="module" src="../js/rainbows/main.js"></script>
+<script type="module" src="../js/loading/start.js"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

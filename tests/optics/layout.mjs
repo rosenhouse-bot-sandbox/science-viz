@@ -8,7 +8,7 @@
 // What is allowed to change: the text of a number, the fill of a bar, the marker on a scale, and
 // the Submit button coming and going (it is fixed to the screen and pushes nothing).
 
-import { findChromium, serve } from '../lib/serve.mjs';
+import { findChromium, opened, serve } from '../lib/serve.mjs';
 
 
 const { server, origin: base } = await serve();
@@ -55,11 +55,11 @@ const browser = await findChromium().launch();
 for (const [name, viewport, touch] of [['desktop', { width: 1280, height: 800 }, false], ['phone', { width: 390, height: 844 }, true], ['short phone', { width: 390, height: 700 }, true]]) {
   const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
-  await page.goto(`${base}/optics/`);
+  await page.goto(`${base}/optics/`); await opened(page);
   const ids = await page.evaluate(() => window.__optics.LEVELS.map((l) => l.id));
   await page.evaluate((all) => localStorage.setItem('optics.solved', JSON.stringify(all)), ids);   // every challenge open
   for (const id of ids) {
-    await page.goto(`${base}/optics/#l=${id}`); await page.reload();
+    await page.goto(`${base}/optics/#l=${id}`); await page.reload(); await opened(page);
     await page.waitForFunction(() => window.__optics && window.__optics.S.out);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(150);

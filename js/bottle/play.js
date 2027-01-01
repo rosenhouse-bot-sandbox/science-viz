@@ -1,6 +1,6 @@
 // Water bottle: plays back what happened when the lid opened. tests/bottle/flow.mjs worked it out step by step beforehand, and
 // tests/bottle/bake.mjs wrote it to bottle/data/<case>.bin. Here it is read, and the flight of the water that got out is worked out.
-import * as M from './model.js?v=649ac67d';
+import * as M from './model.js?v=1faed9f3';
 const { B, G, RHO, LID, clamp, mix } = M;
 export const nameOf = (o) => `${o.trip}-${o.lid}-${o.fill}-${o.pose}`;
 export const TRACK = ['t', 'p', 'V', 'bp', 'bV', 'lid', 'z', 'zv', 'airOut', 'airIn', 'straw', 'hole', 'mdot', 'sdot', 'wind', 'joined'];

@@ -8,7 +8,7 @@
 // panel change while the nodes are still moving.
 //
 //   node tests/dag/page.mjs         # needs Node 22 and Playwright, installed outside the repository
-import { findChromium, serve } from '../lib/serve.mjs';
+import { findChromium, opened, serve } from '../lib/serve.mjs';
 
 const { server, base } = await serve({ at: 'dag/' });
 
@@ -19,7 +19,7 @@ for (const [name, width, height, motion] of [['desktop', 1280, 800, 'no-preferen
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  await page.goto(base);
+  await page.goto(base); await opened(page);
   await page.waitForFunction(() => document.getElementById('graphFacts').textContent.includes('55 nodes'));
   const inked = () => page.evaluate(() => { const c = document.getElementById('view'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 40) n++; return n; });
   const fits = async (when) => { const w = await page.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('panel').scrollWidth, document.getElementById('panel').clientWidth]); if (w[0] > width || w[1] > w[2]) fail(`${name}: wider than the screen ${when}`); };

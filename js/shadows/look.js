@@ -1,8 +1,8 @@
 // Colored shadows: the shaders. Three lamps are the only light in the room, so a place is described by how much of each lamp's light reaches it.
 // One matrix, uMix, turns those three amounts into the screen's red, green and blue, with the lamps' sliders in it. Those numbers can fall
 // below 0, because LEDs make purer colors than a screen can. The last step finds the nearest color that the screen has.
-import { BAR, CUP, DIE, LAYER, LENS, WALL, STRAY_WALL, LUM, KNEE, TIP } from './model.js?v=caeb45ee';
-import { FACE, STEP } from './wave.js?v=caeb45ee';
+import { BAR, CUP, DIE, LAYER, LENS, WALL, STRAY_WALL, LUM, KNEE, TIP } from './model.js?v=8d01f04c';
+import { FACE, STEP } from './wave.js?v=8d01f04c';
 const f = (v, d = 5) => v.toFixed(d), v3 = (a) => `vec3(${a.map((v) => f(v)).join(', ')})`;
 export const PATCH = 12;      // the wall, as this many squares that send light back into the room
 

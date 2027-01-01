@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { staleStamp } from '../stamp.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('engine'); if (e) { console.error(e); process.exit(1); } }
 
@@ -40,7 +40,7 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  await page.goto(base + '?res=0.2');                             // a fifth of the pixels each way: drawn in software, the full picture takes seconds a frame
+  await page.goto(base + '?res=0.2'); await opened(page);                             // a fifth of the pixels each way: drawn in software, the full picture takes seconds a frame
   await page.waitForFunction(() => window.__engine && document.getElementById('capTitle').textContent, null, { timeout: 120000 });
   await page.waitForFunction(() => window.__engine.flow, null, { timeout: 300000 });      // the paths of the gas dots take a few seconds to work out; the pictures are compared with them in
   if (!(await page.$eval('#oops', (e) => e.hidden))) { fail(`${name}: the picture could not start`); await page.close(); continue; }

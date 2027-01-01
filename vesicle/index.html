@@ -14,11 +14,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="modulepreload" id="pageScript" href="../js/vesicle/main.js?v=1">
+<link rel="stylesheet" href="../css/loading.css">
 <link rel="stylesheet" href="../css/slider.css">
 <link rel="stylesheet" href="../css/vesicle.css">
 </head>
 <body>
+<div class="loading" id="loading" role="status">
+  <i class="loading-ring"></i>
+  <p>Loading the vesicle…</p>
+  <div class="loading-slow"><p>Still loading. Your connection may be slow.</p><a href="">Load again</a></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <canvas id="view" aria-label="Three-dimensional view of a synaptic vesicle fusing with the cell membrane. Drag to orbit, pinch or scroll to zoom."></canvas>
 <div id="labels" aria-hidden="true"></div>
 
@@ -287,7 +294,7 @@
   <p>Your browser or device could not start 3D graphics. Try a current version of Chrome, Safari, Firefox or Edge.</p>
 </div>
 
-<script type="module" src="../js/vesicle/main.js"></script>
+<script type="module" src="../js/loading/start.js"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

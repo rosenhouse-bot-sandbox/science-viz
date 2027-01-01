@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scenarios } from './scenarios.mjs';
 import { analyze, writeReport } from './analyze.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 const here = import.meta.dirname, out = path.join(here, 'out');
 const args = process.argv.slice(2), flag = n => args.includes('--' + n), opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
@@ -31,6 +31,9 @@ if (!flag('analyze')) {
   fs.mkdirSync(path.join(out, 'traces'), { recursive: true });
   const { server: srv, origin: base } = await serve({ host: '127.0.0.1', headers: { 'cache-control': 'no-store' } });
   const VIEW = { desk: { width: 960, height: 600 }, phone: { width: 390, height: 844 } };
+
+  // The loading screen goes once the page has drawn a frame, and the test's clock draws one only when told to.
+  const begun = async (page) => { await page.evaluate(() => window.__smooth.skip(1, 1000 / 60)); await opened(page); };
 
   // ---------- what a scenario can do ----------
   class Hand {
@@ -99,7 +102,7 @@ if (!flag('analyze')) {
       await new Promise(r => setTimeout(r, 500));      // the address bar is written a moment after the last change
       const url = await this.page.evaluate(() => location.href);
       await this.page.goto('about:blank'); await this.page.goto(url);
-      await this.page.waitForFunction(() => window.__smooth?.ready(), null, { timeout: 120000, polling: 100 });
+      await this.page.waitForFunction(() => window.__smooth?.ready(), null, { timeout: 120000, polling: 100 }); await begun(this.page);
       if (this.sc.paused) { const b = await this.box('#pause'); await this.page.mouse.move(b.x + b.w / 2, b.y + b.h / 2); await this.page.mouse.down(); await this.page.mouse.up(); }
       await this.page.evaluate(() => window.__smooth.skip(4, 1000 / 60));
       this.event(`load ${url.split('#')[1]}`, { resize: true, reload: true });
@@ -119,7 +122,7 @@ if (!flag('analyze')) {
     const t0 = Date.now();
     try {
       await page.goto(`${base}/rainbows/#${sc.hash ?? ''}`);
-      await page.waitForFunction(() => window.__smooth?.ready(), null, { timeout: 120000, polling: 100 });
+      await page.waitForFunction(() => window.__smooth?.ready(), null, { timeout: 120000, polling: 100 }); await begun(page);
       if (sc.paused) await h.click('#pause');
       await page.evaluate(() => window.__smooth.skip(4, 1000 / 60));
       await sc.run(h);
@@ -138,7 +141,7 @@ if (!flag('analyze')) {
     await ctx.addInitScript({ path: path.join(here, 'inject.js') });
     const page = await ctx.newPage();
     await page.goto(`${base}/rainbows/`);
-    await page.waitForFunction(() => window.__smooth?.ready(), null, { timeout: 120000, polling: 100 });
+    await page.waitForFunction(() => window.__smooth?.ready(), null, { timeout: 120000, polling: 100 }); await begun(page);
     const model = await page.evaluate(async () => {
       const r = window.__rainbows, buttons = [...document.querySelectorAll('#stages button')], stages = [];
       const hashOf = async () => { await new Promise(f => setTimeout(f, 400)); return Object.fromEntries(new URLSearchParams(location.hash.slice(1))); };
@@ -162,7 +165,7 @@ if (!flag('analyze')) {
     });
     for (const st of model.stages) {      // how long a frame of each scale takes here
       await page.goto(`${base}/rainbows/#s=${st.id}`); await page.reload();
-      await page.waitForFunction(() => window.__smooth?.ready(), null, { timeout: 120000, polling: 100 });
+      await page.waitForFunction(() => window.__smooth?.ready(), null, { timeout: 120000, polling: 100 }); await begun(page);
       await page.evaluate(() => window.__smooth.skip(3, 16.7));
       const t = Date.now(); for (let i = 0; i < 4; i++) await page.evaluate(() => window.__smooth.step(16.7));
       st.frameMs = (Date.now() - t) / 4;

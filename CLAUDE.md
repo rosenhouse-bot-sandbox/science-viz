@@ -23,6 +23,12 @@ experience is and where its code lives.
   `touchSliders()` once; a page with a Zoom line passes `{ zoom: { glideTo: zoomTo } }` so that a press away
   from the knob flies there as a press on a scale's name does. Do not add slider styling or pointer handling
   for sliders to a page; change the shared files and run `node tests/touch/run.mjs`.
+  They also share the loading screen: `css/loading.css`, `js/loading/start.js` and `js/loading/loaded.js`. No control may show
+  over an empty background while a page loads. A new page copies three things: `<link rel="modulepreload" id="pageScript">`
+  (it names the page's main module, which has no `<script>` of its own) and `css/loading.css` in `<head>`, the `#loading`
+  block first in `<body>` with the web fonts' stylesheet after it, and `js/loading/start.js` as its script. The page calls
+  `loaded(gl)` after each drawing, and not before everything in its first picture has arrived. When the picture cannot be
+  drawn it shows `#oops`, which then stands in place of the spinner. Name no class `loading...` in a page's stylesheet.
   They also share the Home Screen app: `manifest.webmanifest`, `sw.js` and `js/pwa.js`. A new page
   copies the block from `<link rel="manifest">` to `apple-mobile-web-app-status-bar-style` into its
   `<head>`, adds `manifest-src 'self'` to its Content-Security-Policy, and loads `js/pwa.js` last in
@@ -284,6 +290,12 @@ Before pushing:
   picture at a phone size and fails if spreading them does not zoom in, the slider does not move with
   them, the browser zooms the whole page, or the zoom and the time move in the same frame. A pinch
   must go through the same state as the page's Zoom slider. It cannot stand in for a real phone.
+- After adding a page, or changing `css/loading.css`, `js/loading/`, how a page starts or what its first picture needs, run
+  `node tests/loading/run.mjs` (or with page names, as in `tests/lib/pages.mjs`; about 7 minutes for all, so run a few
+  pages at a time side by side). It opens each page on a slow connection and fails if a control shows before the picture,
+  the loading screen goes too early or stays, or the page does not say so when its code, its data or WebGL is missing. In
+  every browser test, `await opened(page)` (`tests/lib/serve.mjs`) after each `goto` and `reload`: until then the controls
+  are hidden.
 - After adding a page, a file a page loads from a new place, or a change to `sw.js`, `js/pwa.js` or
   the manifest, run `node tests/pwa/run.mjs` (about 3 minutes; `--quick` for two pages). It opens
   every page online and then with the server stopped, and fails if a page loads a file the service

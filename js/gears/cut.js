@@ -4,9 +4,9 @@
 // A lathe part is kept as two radii along its axis, sampled every 0.01 mm: the outside (ro) and the inside (ri).
 // Where ro <= ri there is no metal. A mill part is a list of planes (it stays convex), with holes, gear gaps and a
 // slot on top.
-import { dot, cross, norm } from './model.js?v=13067550';
-import { bodyFaces } from './model.js?v=13067550';
-import { turnsOf, spindle } from './spin.js?v=13067550';
+import { dot, cross, norm } from './model.js?v=1ba8ec95';
+import { bodyFaces } from './model.js?v=1ba8ec95';
+import { turnsOf, spindle } from './spin.js?v=1ba8ec95';
 
 export const DZ = 0.01;
 const LEAD = 0.5;                       // how far short of the metal a drill starts its feed, in mm

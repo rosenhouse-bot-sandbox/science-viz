@@ -7,7 +7,7 @@
 //   node tests/gears/collide.mjs              # needs Node 22 and Playwright, installed outside the repository
 //   node tests/gears/collide.mjs octa screw   # only these shapes and parts (a core or a gear takes a few minutes: run them side by side)
 import { staleStamp } from '../stamp.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('gears'); if (e) { console.error(e); process.exit(1); } }
 
@@ -21,7 +21,7 @@ const pick = (all) => (all.some((x) => args.includes(x)) ? all.filter((x) => arg
 // plain lighting, and paused: the lit look takes seconds a frame without a graphics card, and only the geometry is checked
 const page = await browser.newPage({ viewport: { width: 800, height: 600 }, reducedMotion: 'reduce' });
 page.on('pageerror', (e) => fail(e.message));
-await page.goto(base + 'make.html?res=0.25&look=0#v=make');
+await page.goto(base + 'make.html?res=0.25&look=0#v=make'); await opened(page);
 await page.waitForFunction(() => window.__make?.cur && document.querySelector('#parts button'), null, { timeout: 120000 });
 for (const shape of pick(SHAPES)) for (const part of pick(PARTS)) {
   await page.click(`#shapes button[data-id="${shape}"]`); await page.click(`#parts button[data-id="${part}"]`);

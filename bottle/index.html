@@ -17,17 +17,24 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="modulepreload" href="../js/bottle/model.js?v=649ac67d">
-<link rel="modulepreload" href="../js/bottle/play.js?v=649ac67d">
-<link rel="modulepreload" href="../js/bottle/parts.js?v=649ac67d">
-<link rel="modulepreload" href="../js/bottle/look.js?v=649ac67d">
-<link rel="modulepreload" href="../js/bottle/scene.js?v=649ac67d">
-<link rel="modulepreload" href="../js/bottle/words.js?v=649ac67d">
+<link rel="modulepreload" id="pageScript" href="../js/bottle/main.js?v=1faed9f3">
+<link rel="modulepreload" href="../js/bottle/model.js?v=1faed9f3">
+<link rel="modulepreload" href="../js/bottle/play.js?v=1faed9f3">
+<link rel="modulepreload" href="../js/bottle/parts.js?v=1faed9f3">
+<link rel="modulepreload" href="../js/bottle/look.js?v=1faed9f3">
+<link rel="modulepreload" href="../js/bottle/scene.js?v=1faed9f3">
+<link rel="modulepreload" href="../js/bottle/words.js?v=1faed9f3">
+<link rel="stylesheet" href="../css/loading.css">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/bottle.css?v=649ac67d">
+<link rel="stylesheet" href="../css/bottle.css?v=1faed9f3">
 </head>
 <body>
+<div class="loading" id="loading" role="status">
+  <i class="loading-ring"></i>
+  <p>Loading the bottle…</p>
+  <div class="loading-slow"><p>Still loading. Your connection may be slow.</p><a href="">Load again</a></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <canvas id="view" tabindex="0" role="img" aria-label="Picture of a water bottle on an airplane’s tray table, cut open to show the water, the air and the lid’s parts. The arrow keys turn the view." aria-describedby="capTitle capBody"></canvas>
 
 <a class="back" href="../" aria-label="Back to all experiences">
@@ -90,7 +97,7 @@
   <p class="fine" id="note"></p>
 </main>
 
-<script type="module" src="../js/bottle/main.js?v=649ac67d"></script>
+<script type="module" src="../js/loading/start.js"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

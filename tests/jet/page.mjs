@@ -14,7 +14,7 @@
 //   node tests/jet/page.mjs desktop sweep      # one size, one part: run several side by side to finish sooner
 //   node tests/jet/page.mjs --quick            # desktop only, coarser sweeps
 import { staleStamp } from '../stamp.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('jet'); if (e) { console.error(e); process.exit(1); } }
 const args = process.argv.slice(2), quick = args.includes('--quick'), only = args.filter((a) => !a.startsWith('--'));
@@ -31,7 +31,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  await page.goto(base + '?res=0.2');
+  await page.goto(base + '?res=0.2'); await opened(page);
   await page.waitForFunction(() => window.__jet && document.getElementById('capTitle').textContent, null, { timeout: 120000 });
   await page.waitForFunction(() => window.__jet.paths, null, { timeout: 120000 });      // the dots' paths are worked out while the airplane is on the screen
   if (!(await page.$eval('#oops', (e) => e.hidden))) { fail(`${name}: the picture could not start`); await page.close(); continue; }
@@ -94,7 +94,7 @@ for (const [name, width, height, motion] of sizes) for (const part of parts) {
       await page.focus('#zoom'); for (let i = 0; i < 8; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(40); }
       const both = await page.evaluate(() => { window.__watch = false; return window.__both; }); if (both) fail(`${name}: the zoom and time moved together in ${both} frames`);
     }
-    await page.keyboard.press('Space'); await page.goto('about:blank'); await page.goto(base + '?res=0.2#z=2.5'); await page.waitForFunction(() => window.__jet, null, { timeout: 60000 });
+    await page.keyboard.press('Space'); await page.goto('about:blank'); await page.goto(base + '?res=0.2#z=2.5'); await opened(page); await page.waitForFunction(() => window.__jet, null, { timeout: 60000 });
     if ((await state()).z !== 2.5) fail(`${name}: a link to #z=2.5 opened at ${(await state()).z}`);
     await page.evaluate(() => { location.hash = '#z=nonsense'; }); await frame(); if (!isFinite((await state()).z)) fail(`${name}: a broken link broke the zoom`);
   }

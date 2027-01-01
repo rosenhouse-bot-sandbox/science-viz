@@ -1,7 +1,7 @@
 // What stands on each beach. The landmarks are where they really are, at their real height and in their real proportions,
 // built from simple solids; the houses stand on real built-up land but each single one is made up.
-import { Solid, MAT, seeded, hex } from './shapes.js?v=6378c046';
-import { PLACES } from './places.js?v=6378c046';
+import { Solid, MAT, seeded, hex } from './shapes.js?v=2ebba8fe';
+import { PLACES } from './places.js?v=2ebba8fe';
 const { sin, cos, PI, hypot, max, min, floor, abs } = Math, DEG = PI / 180;
 export const local = (id, lat, lon) => { const p = PLACES[id]; return [(lon - p.lon) * 111320 * cos(p.lat * DEG), (lat - p.lat) * 111320]; };
 

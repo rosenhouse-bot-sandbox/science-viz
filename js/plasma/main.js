@@ -1,15 +1,16 @@
 // Plasma globe: the controller. One number, the zoom, sets both how close the picture is and how much slower than real it runs:
 // 0 is the globe in real time, 3 is one atom with a second drawn out of three femtoseconds. While the zoom moves, time waits.
 // A finger on the glass pulls a streamer over: the visitor's own on a touch screen, or a drawn one that goes where the mouse presses, or that the arrow keys or a stick move.
-import * as M from './model.js?v=c81e4d9c';
-import { scene, show, CORE } from './scene.js?v=c81e4d9c';
-import { OUT, TOP, lie } from './shape.js?v=c81e4d9c';
-import { globe, curve } from './streamers.js?v=c81e4d9c';
-import { atoms, balls, moment, pair, tryOf, FS } from './close.js?v=c81e4d9c';
-import { chart } from './chart.js?v=c81e4d9c';
-import { STOPS as NAMES, TRIES, KEYS, SKIPS, caption, numbers, note, chartWords, timeText, slowText } from './words.js?v=c81e4d9c';
-import { gamepad } from '../gamepad/gamepad.js?v=c81e4d9c';
-import { touchSliders } from '../touch/slider.js?v=c81e4d9c';
+import * as M from './model.js?v=791f6093';
+import { scene, show, CORE } from './scene.js?v=791f6093';
+import { OUT, TOP, lie } from './shape.js?v=791f6093';
+import { globe, curve } from './streamers.js?v=791f6093';
+import { atoms, balls, moment, pair, tryOf, FS } from './close.js?v=791f6093';
+import { chart } from './chart.js?v=791f6093';
+import { STOPS as NAMES, TRIES, KEYS, SKIPS, caption, numbers, note, chartWords, timeText, slowText } from './words.js?v=791f6093';
+import { gamepad } from '../gamepad/gamepad.js?v=791f6093';
+import { touchSliders } from '../touch/slider.js?v=791f6093';
+import { loaded } from '../loading/loaded.js?v=791f6093';
 
 const { clamp, mix, smooth } = M;
 const $ = (id) => document.getElementById(id);
@@ -147,7 +148,7 @@ function frame(now) {
     if (raw > 0.030) { fastFrames = 0; if (++slowFrames > 4 && scale > 0.40) { scale = Math.max(0.40, scale * 0.85); slowFrames = 0; } }
     else if (raw < 0.019) { slowFrames = 0; if (++fastFrames > 90 && scale < 1) { scale = Math.min(1, scale * 1.12); fastFrames = 0; } }
   }
-  if (dirty) { dirty = false; try { draw(); sync(); } catch (e) { oops(e); } }
+  if (dirty) { dirty = false; try { draw(); sync(); loaded(gl); } catch (e) { oops(e); } }
   if (st.play || fly) kick(); else { last = 0; if (scale < 1 && !fixedScale && !dirty) { scale = 1; dirty = true; kick(); } }      // at rest: once more, sharp
 }
 const touch = () => { dirty = true; kick(); };

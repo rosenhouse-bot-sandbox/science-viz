@@ -1,7 +1,7 @@
 // Holotheater: the shaders. Brightness is counted in one unit everywhere: 1 is a white patch of the film on the scrim, seen from a seat.
 // A surface that catches light E (1: what the scrim catches there) sends back E x its whiteness / 0.15, because the gauze sends back only 0.15.
-import * as M from './model.js?v=4f13785b';
-import { STAND, GROUND, JOINTS, HEAD } from './dino.js?v=4f13785b';
+import * as M from './model.js?v=f5089bfb';
+import { STAND, GROUND, JOINTS, HEAD } from './dino.js?v=f5089bfb';
 export const FILM = [1536, 918];      // how many dots the film for the cloth has
 export const f = (v) => { const t = Number.isInteger(v) ? v + '.0' : String(v); return v < 0 ? `(${t})` : t; }, v3 = (a) => `vec3(${a.map(f).join(', ')})`;
 export const HEAD0 = `#version 300 es

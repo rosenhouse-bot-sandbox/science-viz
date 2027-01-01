@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { staleStamp } from '../stamp.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('gears'); if (e) { console.error(e); process.exit(1); } }
 
@@ -36,7 +36,7 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  await page.goto(base + '?res=0.5&look=0');   // the plain lighting: the lit one is checked on its own below
+  await page.goto(base + '?res=0.5&look=0'); await opened(page);   // the plain lighting: the lit one is checked on its own below
   await page.waitForFunction(() => window.__gears?.drawn.shape && document.querySelector('#shapes button'), null, { timeout: 120000 });
   if (!(await page.locator('#plain').isVisible())) fail(`${name}: the plain lighting has no shadows, and the page does not say so`);
   if (!(await page.$eval('#oops', (e) => e.hidden))) { fail(`${name}: the picture could not start`); await page.close(); continue; }
@@ -130,7 +130,7 @@ for (const [name, width, height, motion] of quick ? SIZES.slice(0, 1) : SIZES) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   page.on('console', (m) => { if (m.type() === 'error') fail(`lit: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`lit: ${e.message}`));
-  await page.goto(base + '?res=0.4#s=cube4');
+  await page.goto(base + '?res=0.4#s=cube4'); await opened(page);
   await page.waitForFunction(() => window.__gears?.drawn.shape, null, { timeout: 180000 });
   if (!(await page.evaluate(() => window.__gears.lit))) fail('lit: the page fell back to the plain lighting');
   if (await page.locator('#plain').isVisible()) fail('lit: the page says it has no shadows, and it has them');

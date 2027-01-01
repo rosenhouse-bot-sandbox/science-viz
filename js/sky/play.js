@@ -1,11 +1,12 @@
 // What the two pages share: the clock, the zoom, the camera's aim, fingers on the picture, and drawing no more often than needed.
 // Time and zoom never move together: time waits while the zoom moves.
-import { stage } from './render.js?v=6378c046';
-import { view, lens, ball, project, hidden, homeDir } from './camera.js?v=6378c046';
-import { overlay, ballRim, glass, disc } from './overlay.js?v=6378c046';
-import { at, frame, look, sunCovered, clamp, mix, smooth, norm, dot, cross, rot, add, mul, len, D, H, DAY, RE, T_MIN, T_MAX } from './astro.js?v=6378c046';
-import { PLACES, ORDER } from './places.js?v=6378c046';
-import { between, onNews } from './almanac.js?v=6378c046';
+import { stage } from './render.js?v=2ebba8fe';
+import { view, lens, ball, project, hidden, homeDir } from './camera.js?v=2ebba8fe';
+import { overlay, ballRim, glass, disc } from './overlay.js?v=2ebba8fe';
+import { at, frame, look, sunCovered, clamp, mix, smooth, norm, dot, cross, rot, add, mul, len, D, H, DAY, RE, T_MIN, T_MAX } from './astro.js?v=2ebba8fe';
+import { PLACES, ORDER } from './places.js?v=2ebba8fe';
+import { between, onNews } from './almanac.js?v=2ebba8fe';
+import { loaded } from '../loading/loaded.js?v=2ebba8fe';
 const { min, max, abs, exp, log, hypot, round, acos, PI } = Math;
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEED = [30 * 24 * H, 15 * 24 * H, 1.5 * 24 * H, 1.5 * H, 20 * 6e4, 40 * 6e4];      // how much time goes by in a second, at each stop
@@ -19,7 +20,7 @@ export async function play({ canvas, lines, base, stamp, first, layout, sync, mo
   const G = await stage(canvas, base, stamp), g2 = lines.getContext('2d');
   const S = { z: 3, t: Date.now(), time: 3.3, play: false, ids: ['cadiz'], look: 'sea', busy: false, ready: false, wait: false, alone: [null, null], ...first };
   const eye = S.ids.map(() => ({ ...HOME, orbit: [0, 0], coast: 24 * D, earthDir: null, free: false }));
-  let raf = 0, last = 0, dirty = true, fly = null, movedAt = -1e9, scale = matchMedia('(pointer:coarse)').matches ? .62 : .75, fixed = 0, sharpAt = 0, sharp = false, slow = 0, quick = 0, dpr = 1, W = 1, HT = 1, L = null, views = [], broken = false, ticking = false;
+  let raf = 0, last = 0, dirty = true, fly = null, movedAt = -1e9, scale = matchMedia('(pointer:coarse)').matches ? .62 : .75, fixed = 0, sharpAt = 0, sharp = false, slow = 0, quick = 0, dpr = 1, W = 1, HT = 1, L = null, views = [], broken = false, ticking = false, maps = false;
   const beaches = (k) => G.beaches[S.ids[k]], touch = () => { dirty = true; if (!raf && !ticking && !broken) { last = 0; raf = requestAnimationFrame(tick); } };
   const load = (id) => { const b = G.beach(id); if (!b.told) { b.told = true; b.loading.then(touch, (e) => { console.error(e); S.failed = true; touch(); }); } return b; };
   const home = (k) => homeDir(PLACES[S.ids[k]], S.t);
@@ -86,7 +87,7 @@ export async function play({ canvas, lines, base, stamp, first, layout, sync, mo
     if (S.z > 4.2 && !(fly && fly.swap && !fly.down && eye.length < 2)) { if (turnEyes(reduced ? Infinity : dt || .016)) busy = true; }
     S.busy = busy; if (S.z > 3.2 && S.ids.some((id) => !G.beaches[id] || !G.beaches[id].ready)) S.ids.forEach(load);
     if (busy) { sharp = false; sharpAt = now + 170; if (gap > 0 && gap < 400 && !fixed) { if (gap > 24) { slow++; quick = 0; } else if (gap < 18.5) { quick++; slow = max(0, slow - .34); } if (slow > 7 && scale > .34) { scale = max(.34, scale * .84); slow = 0; quick = 0; } if (quick > 150 && scale < 1) { scale = min(1, scale * 1.12); quick = 0; } } }
-    if (busy || dirty) { dirty = false; draw(busy); sync(S); }
+    if (busy || dirty) { dirty = false; draw(busy); sync(S); if (S.ready && (maps || S.z > 4.3) && !S.failed) loaded(G.gl); }      // from a beach the whole Earth is not in view, so its pictures may come later
     ticking = false; if (broken) return; if (busy || dirty) raf = requestAnimationFrame(tick); else if (!sharp) { if (now >= sharpAt) { sharp = true; draw(false); } else raf = requestAnimationFrame(tick); }
   }
   // Which body the round picture magnifies: the one looked at, or else the Sun during an eclipse and the Moon the rest of the time.
@@ -135,7 +136,7 @@ export async function play({ canvas, lines, base, stamp, first, layout, sync, mo
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); broken = true; S.lost = true; sync(S); });
   canvas.addEventListener('webglcontextrestored', () => location.reload());
   addEventListener('resize', measure); document.addEventListener('visibilitychange', () => { last = 0; if (!document.hidden) touch(); }); onNews(touch);
-  G.first.then(touch, (e) => { console.error(e); S.failed = true; touch(); });
+  G.first.then(() => { maps = true; touch(); }, (e) => { console.error(e); S.failed = true; touch(); });
   eye.forEach((e, k) => { e.earthDir = home(k); }); if (S.z > 3.2) S.ids.forEach(load); turnEyes(Infinity); measure();
 
   return { S, eye, G, drawn, touch, setZoom, zoomTo, pick, setTime, goto, lookAt, pan, rate, toggle() { S.play = !S.play; if (S.play && S.t >= T_MAX) S.play = false; touch(); }, swap() { finish(); S.ids.reverse(); eye.reverse(); touch(); }, aimHome() { eye.forEach((e, k) => { e.earthDir = home(k); }); touch(); }, views: () => views, get flying() { return !!fly; }, res(k) { fixed = k; touch(); },

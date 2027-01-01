@@ -1,6 +1,6 @@
 // Colored shadows: the room, the lamps, what is inside a lamp, and the light, as numbers. Nothing here draws. Lengths are in meters unless a name says otherwise.
 // x runs to the right of someone who faces the wall, y runs up, and z runs from the wall (0) into the room.
-import { EYE, FROM, STEP } from './colordata.js?v=caeb45ee';
+import { EYE, FROM, STEP } from './colordata.js?v=8d01f04c';
 
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];

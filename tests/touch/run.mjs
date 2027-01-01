@@ -17,7 +17,7 @@
 //
 // What it cannot see: these are Chromium's touches, not iPad Safari's. Safari's own slider grabs only on the knob and
 // Chromium's does not, so a pass here says that our handling works, not that Safari leaves it alone. Try a real iPad.
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 import { covers, chosen } from '../lib/pages.mjs';
 
 const { server, base } = await serve({ host: '127.0.0.1' });   // 127.0.0.1, not localhost: js/pwa.js skips the service worker on localhost only, and the worker is not wanted here either way
@@ -90,7 +90,7 @@ for (const name of names) {
     page.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) fail(`${name}: console: ${m.text()}`); });
     page.on('response', (r) => { if (r.status() >= 400 && !/favicon\.ico|dates\.json/.test(r.url())) fail(`${name}: ${r.status()} for ${r.url()}`); });   // dates.json is written only on publish
     page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-    await page.goto(base + P.url);
+    await page.goto(base + P.url); await opened(page);
     await page.waitForFunction(P.ready, null, { timeout: 300000, polling: 500 });
     await page.waitForTimeout(800);
     await page.evaluate(() => { window.__changes = {}; addEventListener('change', (e) => { if (e.target.id) window.__changes[e.target.id] = (window.__changes[e.target.id] || 0) + 1; }, true); });

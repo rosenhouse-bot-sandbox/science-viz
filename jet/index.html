@@ -17,16 +17,23 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="modulepreload" href="../js/jet/model.js?v=4462cdc8">
-<link rel="modulepreload" href="../js/jet/shape.js?v=4462cdc8">
-<link rel="modulepreload" href="../js/jet/look.js?v=4462cdc8">
-<link rel="modulepreload" href="../js/jet/scene.js?v=4462cdc8">
-<link rel="modulepreload" href="../js/jet/words.js?v=4462cdc8">
+<link rel="modulepreload" id="pageScript" href="../js/jet/main.js?v=617fca7a">
+<link rel="modulepreload" href="../js/jet/model.js?v=617fca7a">
+<link rel="modulepreload" href="../js/jet/shape.js?v=617fca7a">
+<link rel="modulepreload" href="../js/jet/look.js?v=617fca7a">
+<link rel="modulepreload" href="../js/jet/scene.js?v=617fca7a">
+<link rel="modulepreload" href="../js/jet/words.js?v=617fca7a">
+<link rel="stylesheet" href="../css/loading.css">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/jet.css?v=4462cdc8">
+<link rel="stylesheet" href="../css/jet.css?v=617fca7a">
 </head>
 <body>
+<div class="loading" id="loading" role="status">
+  <i class="loading-ring"></i>
+  <p>Loading the jet engine…</p>
+  <div class="loading-slow"><p>Still loading. Your connection may be slow.</p><a href="">Load again</a></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <canvas id="view" role="img" aria-label="Picture of the airplane, its engine or the air inside it, at the chosen zoom" aria-describedby="capTitle capBody"></canvas>
 <div class="labels" id="labels" aria-hidden="true"><svg id="leaders"></svg></div>
 
@@ -86,7 +93,7 @@
   <p class="fine" id="note"></p>
 </main>
 
-<script type="module" src="../js/jet/main.js?v=4462cdc8"></script>
+<script type="module" src="../js/loading/start.js"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

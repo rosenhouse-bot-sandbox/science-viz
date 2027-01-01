@@ -1,6 +1,6 @@
 // Colored shadows: who stands where, and what each lamp's light runs into on its way to the wall. No drawing here.
-import * as M from './model.js?v=caeb45ee';
-import { pose, carry, solid, PARTS } from './body.js?v=caeb45ee';
+import * as M from './model.js?v=8d01f04c';
+import { pose, carry, solid, PARTS } from './body.js?v=8d01f04c';
 const { clamp, sub, len, WALL } = M;
 export const HAND = { d: [0.06, 1.2] }, EDGE = 0.03;      // how far the hand can be from the wall (m); a chosen place is at least this far inside the wall's edge
 

@@ -1,6 +1,6 @@
 // Colored shadows: every sentence and number on the page. Numbers and color names come from the model.
-import * as M from './model.js?v=caeb45ee';
-import { SETS, standsFor } from './flight.js?v=caeb45ee';
+import * as M from './model.js?v=8d01f04c';
+import { SETS, standsFor } from './flight.js?v=8d01f04c';
 export const STOPS = ['Chip', 'Lamp', 'Room', 'Shadows', 'Wall'];
 export const num = (v) => Math.round(v).toLocaleString('en-US'), about = (v, d = 2) => (v < 1 ? '0' : num(+v.toPrecision(d)));
 const list = (a) => (a.length < 2 ? a[0] || '' : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`), cap = (s) => s[0].toUpperCase() + s.slice(1);

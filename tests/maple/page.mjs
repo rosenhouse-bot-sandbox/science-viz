@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { staleStamp } from '../stamp.mjs';
-import { findChromium, serve, SOFT_GL } from '../lib/serve.mjs';
+import { findChromium, opened, serve, SOFT_GL } from '../lib/serve.mjs';
 
 { const e = staleStamp('maple'); if (e) { console.error(e); process.exit(1); } }
 
@@ -36,7 +36,7 @@ for (const [name, width, height, motion] of [['desktop', 1280, 800, 'no-preferen
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 600 });
   page.on('console', (m) => { if (m.type() === 'error') fail(`${name}: console: ${m.text()}`); });
   page.on('pageerror', (e) => fail(`${name}: ${e.message}`));
-  await page.goto(base);
+  await page.goto(base); await opened(page);
   await page.waitForFunction(() => window.__maple && document.getElementById('capTitle').textContent, null, { timeout: 60000 });
   await page.evaluate(() => window.__maple.res(0.25));         // a quarter of the pixels each way: drawn in software, the full picture takes seconds a frame
   const state = () => page.evaluate(() => ({ ...window.__maple.st, busy: window.__maple.busy }));

@@ -17,11 +17,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="modulepreload" id="pageScript" href="../js/shoulder/main.js?v=218b3c38">
+<link rel="stylesheet" href="../css/loading.css">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/shoulder.css?v=75555b2f">
+<link rel="stylesheet" href="../css/shoulder.css?v=218b3c38">
 </head>
 <body>
+<div class="loading" id="loading" role="status">
+  <i class="loading-ring"></i>
+  <p>Loading the scanned bones…</p>
+  <div class="loading-slow"><p>Still loading. Your connection may be slow.</p><a href="">Load again</a></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <canvas id="view" role="img" aria-label="Picture of the right shoulder at the chosen zoom, condition and arm position" aria-describedby="capTitle capBody"></canvas>
 <div class="labels" id="labels" aria-hidden="true"><svg id="leaders"></svg></div>
 
@@ -34,7 +41,6 @@
   <p id="oopsText">The picture could not be drawn. Loading the page again usually fixes it.</p>
   <button type="button" id="reload">Load again</button>
 </div>
-<p class="loading" id="loading">Loading the scanned bones…</p>
 
 <main class="panel" id="panel">
   <header class="title">
@@ -113,7 +119,7 @@
   <details class="sources"><summary>Sources for what this page says</summary><ol id="sources"></ol></details>
 </main>
 
-<script type="module" src="../js/shoulder/main.js?v=75555b2f"></script>
+<script type="module" src="../js/loading/start.js"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

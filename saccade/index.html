@@ -17,11 +17,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="modulepreload" id="pageScript" href="../js/saccade/main.js?v=43766c28">
+<link rel="stylesheet" href="../css/loading.css">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/saccade.css?v=5f7524ea">
+<link rel="stylesheet" href="../css/saccade.css?v=43766c28">
 </head>
 <body>
+<div class="loading" id="loading" role="status">
+  <i class="loading-ring"></i>
+  <p>Loading the eyes…</p>
+  <div class="loading-slow"><p>Still loading. Your connection may be slow.</p><a href="">Load again</a></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <canvas id="view" role="img" aria-label="Two eyes, with the muscles that turn them, following a target on a screen, at the chosen zoom" aria-describedby="capTitle capBody"></canvas>
 <div class="inset" id="inset" aria-hidden="true"><i id="fovea"></i><span id="insetLabel"></span></div>
 
@@ -33,7 +40,6 @@
   <p id="oopsText">The picture could not be drawn. Loading the page again usually fixes it.</p>
   <button type="button" id="reload">Load again</button>
 </div>
-<p class="loading" id="loading">Loading…</p>
 
 <main class="panel" id="panel">
   <header class="title">
@@ -99,7 +105,7 @@
   <details class="sources"><summary>Sources for what this page says</summary><ol id="sources"></ol></details>
 </main>
 
-<script type="module" src="../js/saccade/main.js?v=5f7524ea"></script>
+<script type="module" src="../js/loading/start.js"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

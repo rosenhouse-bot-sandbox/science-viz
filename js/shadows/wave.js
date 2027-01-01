@@ -1,6 +1,6 @@
 // Colored shadows: the light inside a lamp's chip. A slice through its layers, a few micrometers across, as a grid of points. The light's electric field at each point follows
 // Maxwell's equations, step by step: it slows in the crystal, comes back from the mirror, and bends or turns back at the rough face. No drawing here. Micrometers and femtoseconds.
-import { LAYER, INDEX, DROP, LAMPS, C, train, clamp, mix } from './model.js?v=caeb45ee';
+import { LAYER, INDEX, DROP, LAMPS, C, train, clamp, mix } from './model.js?v=8d01f04c';
 export const GRID = { d: 0.018, ns: 372, nx: 340, from: LAYER.mirror - 0.018 }, S = 0.9, DT = S * GRID.d / (C * 1e-9);      // the distance between points; how many along s and across; where s begins; a step in time
 const EDGE = 38, rng = (seed) => { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 

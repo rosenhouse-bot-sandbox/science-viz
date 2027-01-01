@@ -17,11 +17,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="modulepreload" id="pageScript" href="../js/gears/main.js?v=1ba8ec95">
+<link rel="stylesheet" href="../css/loading.css">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/gears.css?v=13067550">
+<link rel="stylesheet" href="../css/gears.css?v=1ba8ec95">
 </head>
 <body>
+<div class="loading" id="loading" role="status">
+  <i class="loading-ring"></i>
+  <p>Loading the gears…</p>
+  <div class="loading-slow"><p>Still loading. Your connection may be slow.</p><a href="">Load again</a></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <canvas id="view" tabindex="0" role="img" aria-label="Gears on the faces of the chosen solid. Drag a gear to turn it; drag elsewhere, or use the arrow keys, to turn the view." ></canvas>
 
 <a class="back" href="../" aria-label="Back to all experiences">
@@ -32,7 +39,6 @@
   <p id="oopsText">The picture could not be drawn. Loading the page again usually fixes it.</p>
   <button type="button" id="reload">Load again</button>
 </div>
-<p class="loading" id="loading">Loading…</p>
 
 <main class="panel" id="panel">
   <header class="title">
@@ -67,7 +73,7 @@
 
 </main>
 
-<script type="module" src="../js/gears/main.js?v=13067550"></script>
+<script type="module" src="../js/loading/start.js"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

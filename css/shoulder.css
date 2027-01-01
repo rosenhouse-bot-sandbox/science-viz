@@ -91,7 +91,6 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family
 }
 @media (prefers-reduced-motion:reduce){.cap{transition:none}}
 
-.loading{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;color:var(--ink3);font-size:0.9rem;z-index:1}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:rgba(234,240,255,.06);color:var(--ink2);font:inherit;font-size:0.8438rem;font-weight:600;cursor:pointer}
 @media (hover:hover){.chips button:hover{color:var(--ink);background:rgba(234,240,255,.12)}}

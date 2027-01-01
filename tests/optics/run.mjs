@@ -11,7 +11,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { findChromium, serve } from '../lib/serve.mjs';
+import { findChromium, opened, serve } from '../lib/serve.mjs';
 import { PLAYS } from './plays.mjs';      // a known solution of each challenge
 
 const here = import.meta.dirname, out = path.join(here, 'out');
@@ -47,7 +47,7 @@ for (const [name, viewport, touch] of [['desktop', { width: 1280, height: 800 },
     console.log(`${name}: ${id}`);
     // The challenges are played in order: each one is locked until those before it are solved.
     await page.goto(`${base}/optics/#l=${id}`);
-    await page.reload();
+    await page.reload(); await opened(page);
     await page.waitForFunction(() => window.__optics && window.__optics.S.out);
     await page.waitForTimeout(150);
     await page.screenshot({ path: path.join(out, `${name}-${id}-start.png`) });
@@ -151,7 +151,7 @@ if (wanted('short')) { // a phone with the browser's bars showing
   await ctx.addInitScript((ids) => { try { localStorage.setItem('optics.solved', JSON.stringify(ids)); } catch { /* none */ } }, Object.keys(PLAYS));
   const page = await ctx.newPage();
   for (const id of Object.keys(PLAYS)) {
-    await page.goto(`${base}/optics/#l=${id}`); await page.reload();
+    await page.goto(`${base}/optics/#l=${id}`); await page.reload(); await opened(page);
     await page.waitForFunction(() => window.__optics && window.__optics.S.out);
     await page.waitForTimeout(150);
     check(await landing(page), `short phone/${id}: a control is cut off or hidden when the challenge opens`);

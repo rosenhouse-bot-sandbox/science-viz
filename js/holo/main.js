@@ -1,12 +1,13 @@
 // Holotheater: the controller. The zoom goes from the whole theater to your seat, up to the cloth and down to its threads.
 // While the zoom moves, time waits. The picture is redrawn only when something changes.
-import * as M from './model.js?v=4f13785b';
-import { unpack } from './dino.js?v=4f13785b';
-import { scene, HZ } from './scene.js?v=4f13785b';
-import { STOPS as NAMES, SCENES, caption, names, numbers, note, sideText, sideName, strayOf } from './words.js?v=4f13785b';
-import { gamepad } from '../gamepad/gamepad.js?v=4f13785b';
-import { touchSliders } from '../touch/slider.js?v=4f13785b';
-const STAMP = '4f13785b';
+import * as M from './model.js?v=f5089bfb';
+import { unpack } from './dino.js?v=f5089bfb';
+import { scene, HZ } from './scene.js?v=f5089bfb';
+import { STOPS as NAMES, SCENES, caption, names, numbers, note, sideText, sideName, strayOf } from './words.js?v=f5089bfb';
+import { gamepad } from '../gamepad/gamepad.js?v=f5089bfb';
+import { touchSliders } from '../touch/slider.js?v=f5089bfb';
+import { loaded } from '../loading/loaded.js?v=f5089bfb';
+const STAMP = 'f5089bfb';
 
 const { clamp, mix, smooth, LAST, SEAT, JOIN, NECK_X } = M;
 const $ = (id) => document.getElementById(id), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -108,7 +109,7 @@ function frame(now) {
   if (dirty && !fixedScale) {      // draw smaller when frames are slow, larger again when they are quick
     if (raw > 0.030) { fastFrames = 0; if (++slowFrames > 5 && scale > 0.45) { scale = Math.max(0.45, scale * 0.85); slowFrames = 0; } } else if (raw < 0.019) { slowFrames = 0; if (++fastFrames > 90 && scale < 1) { scale = Math.min(1, scale * 1.12); fastFrames = 0; } }
   }
-  if (dirty) { dirty = false; try { draw(); sync(); } catch (e) { oops(e); } }
+  if (dirty) { dirty = false; try { draw(); sync(); if (st.scene === wants) loaded(gl); } catch (e) { oops(e); } }
   if (st.play || fly) kick(); else { last = 0; if (scale < 1 && !fixedScale && !dirty) { scale = 1; dirty = true; kick(); } }      // at rest: once more, sharp
 }
 const touch = () => { dirty = true; kick(); };

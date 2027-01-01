@@ -18,17 +18,24 @@
 <meta name="text-scale" content="scale">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap">
+<link rel="modulepreload" id="pageScript" href="../js/optics/main.js?v=1">
 <link rel="modulepreload" href="../js/optics/glass.js">
 <link rel="modulepreload" href="../js/optics/trace.js">
 <link rel="modulepreload" href="../js/optics/levels.js">
 <link rel="modulepreload" href="../js/optics/chart.js">
 <link rel="modulepreload" href="../js/optics/picture.js">
 <link rel="modulepreload" href="../js/optics/scene.js">
+<link rel="stylesheet" href="../css/loading.css">
 <link rel="stylesheet" href="../css/slider.css">
 <link rel="stylesheet" href="../css/optics.css">
 </head>
 <body>
+<div class="loading" id="loading" role="status">
+  <i class="loading-ring"></i>
+  <p>Loading the workshop…</p>
+  <div class="loading-slow"><p>Still loading. Your connection may be slow.</p><a href="">Load again</a></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap">
 <canvas id="view" role="img" aria-label="Side view of the bench. The panel describes it and holds every control." aria-describedby="capTask"></canvas>
 
 <a class="back" href="../" aria-label="Back to all experiences">
@@ -71,7 +78,7 @@
   </div>
 </main>
 
-<script type="module" src="../js/optics/main.js"></script>
+<script type="module" src="../js/loading/start.js"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>

@@ -11,8 +11,8 @@
 // How many dots fall goes with the light reaching the leaf on that date (k, a share of the year's most: lightAt in
 // model.js). A dot that has finished waits before it sets out again: not at all in the most light of the year, longer
 // the less light there is.
-import { thickness, wavelengthRGB, bright, encode, clamp, mix } from './model.js?v=c55b1873';
-import { rng, qrot, qconj } from './gl.js?v=c55b1873';
+import { thickness, wavelengthRGB, bright, encode, clamp, mix } from './model.js?v=8b481611';
+import { rng, qrot, qconj } from './gl.js?v=8b481611';
 
 // how many at most, where along the wall, from and to what height, micrometres a second, a dot's radius, seconds a flash lasts;
 // where a dot meets the tall cells and the loose cells (the tall cells stand 41 um tall about the leaf's middle; the loose cells begin right under them)

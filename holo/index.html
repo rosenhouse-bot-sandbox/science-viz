@@ -17,20 +17,27 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="modulepreload" href="../js/holo/model.js?v=4f13785b">
-<link rel="modulepreload" href="../js/holo/whale.js?v=4f13785b">
-<link rel="modulepreload" href="../js/holo/bits.js?v=4f13785b">
-<link rel="modulepreload" href="../js/holo/sea.js?v=4f13785b">
-<link rel="modulepreload" href="../js/holo/dino.js?v=4f13785b">
-<link rel="modulepreload" href="../js/holo/shape.js?v=4f13785b">
-<link rel="modulepreload" href="../js/holo/look.js?v=4f13785b">
-<link rel="modulepreload" href="../js/holo/scene.js?v=4f13785b">
-<link rel="modulepreload" href="../js/holo/words.js?v=4f13785b">
+<link rel="modulepreload" id="pageScript" href="../js/holo/main.js?v=f5089bfb">
+<link rel="modulepreload" href="../js/holo/model.js?v=f5089bfb">
+<link rel="modulepreload" href="../js/holo/whale.js?v=f5089bfb">
+<link rel="modulepreload" href="../js/holo/bits.js?v=f5089bfb">
+<link rel="modulepreload" href="../js/holo/sea.js?v=f5089bfb">
+<link rel="modulepreload" href="../js/holo/dino.js?v=f5089bfb">
+<link rel="modulepreload" href="../js/holo/shape.js?v=f5089bfb">
+<link rel="modulepreload" href="../js/holo/look.js?v=f5089bfb">
+<link rel="modulepreload" href="../js/holo/scene.js?v=f5089bfb">
+<link rel="modulepreload" href="../js/holo/words.js?v=f5089bfb">
+<link rel="stylesheet" href="../css/loading.css">
 <link rel="stylesheet" href="../css/slider.css">
-<link rel="stylesheet" href="../css/holo.css?v=4f13785b">
+<link rel="stylesheet" href="../css/holo.css?v=f5089bfb">
 </head>
 <body>
+<div class="loading" id="loading" role="status">
+  <i class="loading-ring"></i>
+  <p>Loading the theater…</p>
+  <div class="loading-slow"><p>Still loading. Your connection may be slow.</p><a href="">Load again</a></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <canvas id="view" role="img" aria-label="Picture of the theater, the animal or the cloth, at the chosen zoom" aria-describedby="capTitle capBody"></canvas>
 
 <a class="back" href="../" aria-label="Back to all experiences">
@@ -110,7 +117,7 @@
   <p class="fine"><a href="https://patents.google.com/patent/US20260059078A1/en">Patent application US 2026/0059078</a></p>
 </main>
 
-<script type="module" src="../js/holo/main.js?v=4f13785b"></script>
+<script type="module" src="../js/loading/start.js"></script>
 <script type="module" src="../js/pwa.js"></script>
 </body>
 </html>
