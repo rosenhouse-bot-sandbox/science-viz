@@ -46,6 +46,12 @@ function watch() {
   const look = () => {
     const box = document.getElementById('loading');
     if (document.body) { L.frames++; if (!L.first) L.first = { screen: !!box, controls: L.controls().length }; }
+    if (box && !box.classList.contains('done')) {                                 // the loading screen as it is in this frame; the last one stays
+      const b = box.getBoundingClientRect(), r = box.querySelector('.loading-ring').getBoundingClientRect(), back = document.querySelector('.back');
+      L.screen = { full: b.left <= 0 && b.top <= 0 && b.right >= innerWidth && b.bottom >= innerHeight, text: box.querySelector('p').textContent,
+        middle: Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 60 };
+      if (back) { const k = back.getBoundingClientRect(), t = document.elementFromPoint(k.left + k.width / 2, k.top + k.height / 2); L.screen.back = !!t && back.contains(t) && k.width >= 44 && k.height >= 40; }
+    }
     if (!L.drawn && !L.early) L.early = L.controls().slice(0, 4).join(', ');
     if (document.readyState !== 'loading' && !box && !L.left) L.left = performance.now();
     requestAnimationFrame(look);
@@ -79,20 +85,18 @@ for (const name of chosen(PAGES)) {
   // 1. A slow first visit.
   {
     const size = 'phone', { page, ctx, errors } = await open(name, size);
-    await page.waitForFunction(() => document.getElementById('loading') && performance.now() > performance.getEntriesByName('first-contentful-paint')[0]?.startTime + 600 || window.__loading?.left, null, { polling: 30, timeout: 60000 });
-    const mid = await page.evaluate(() => { const b = document.getElementById('loading')?.getBoundingClientRect(); return b && { full: b.left <= 0 && b.top <= 0 && b.right >= innerWidth && b.bottom >= innerHeight, text: document.querySelector('#loading p').textContent, middle: (() => { const r = document.querySelector('.loading-ring').getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 60; })() }; });
-    if (!mid) fail(`${name}: no loading screen on a slow connection`);
-    else {
-      if (!mid.full) fail(`${name}: the loading screen does not fill the screen`);
-      if (!mid.middle) fail(`${name}: the spinner is not in the middle`);
-      if (!/^Loading .+…$/.test(mid.text)) fail(`${name}: the loading screen says "${mid.text}"`);
-      const back = await pressable(page, '.back'); if (back) fail(`${name}: the way back home ${back} while the page loads`);
-      await shoot(page, name + '-loading');
-    }
+    if (shots) { await page.waitForFunction(() => window.__loading.left || performance.now() > performance.getEntriesByName('first-contentful-paint')[0]?.startTime + 600, null, { polling: 30, timeout: 60000 }); await shoot(page, name + '-loading'); }
     await opened(page).catch(() => fail(`${name}: the loading screen stays`));
     await page.waitForFunction(() => window.__loading.left, null, { timeout: 60000 }).catch(() => fail(`${name}: the page did not start`));
     const L = await page.evaluate(() => ({ ...window.__loading, seen: window.__loading.controls().length, fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime, late: !!document.querySelector('.done') }));
     if (!L.first.screen || L.first.controls) fail(`${name}: the first frame is not the loading screen`);
+    if (!L.screen) fail(`${name}: no loading screen on a slow connection`);
+    else {
+      if (!L.screen.full) fail(`${name}: the loading screen does not fill the screen`);
+      if (!L.screen.middle) fail(`${name}: the spinner is not in the middle`);
+      if (!/^Loading .+…$/.test(L.screen.text)) fail(`${name}: the loading screen says "${L.screen.text}"`);
+      if (!L.screen.back) fail(`${name}: the way back home cannot be pressed while the page loads`);
+    }
     if (L.early) fail(`${name}: controls show before the picture is drawn: ${L.early}`);
     if (!L.drawn || L.left < L.drawn) fail(`${name}: the loading screen went before the picture was drawn`);
     if (!L.seen) fail(`${name}: no control shows when the page is ready`);
